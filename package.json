@@ -1,0 +1,20 @@
+{
+  "name": "blackswampfablab",
+  "version": "1.0.0",
+  "description": "Black Swamp Fab Lab — 3D scanning, printing and parts store",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --env-file=.env --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.7.0",
+    "express": "^4.21.2",
+    "multer": "^2.0.2",
+    "sharp": "^0.33.5",
+    "stripe": "^17.5.0"
+  }
+}

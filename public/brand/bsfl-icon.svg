@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><rect width="256" height="256" rx="56" fill="#2E4A3B"/><defs><clipPath id="bsflhead8"><rect x="105.50" y="56.50" width="45.00" height="90.00" rx="22.50"/></clipPath></defs>
+<g clip-path="url(#bsflhead8)"><rect x="105.50" y="56.50" width="45.00" height="8.49" fill="#F4F1EA"/><rect x="105.50" y="70.09" width="45.00" height="8.49" fill="#F4F1EA"/><rect x="105.50" y="83.67" width="45.00" height="8.49" fill="#F4F1EA"/><rect x="105.50" y="97.26" width="45.00" height="8.49" fill="#F4F1EA"/><rect x="105.50" y="110.84" width="45.00" height="8.49" fill="#F4F1EA"/><rect x="105.50" y="124.43" width="45.00" height="8.49" fill="#F4F1EA"/><rect x="105.50" y="138.01" width="45.00" height="8.49" fill="#F4F1EA"/></g>
+<line x1="128.00" y1="38.50" x2="128.00" y2="58.00" stroke="#F4F1EA" stroke-width="7.80" stroke-linecap="round"/>
+<line x1="128.00" y1="145.00" x2="128.00" y2="217.00" stroke="#F4F1EA" stroke-width="9.60" stroke-linecap="round"/>
+<path d="M131.00,218.50 C137.00,184.00 158.00,142.00 185.00,97.00 C171.50,148.00 150.50,187.00 138.80,218.50 Z" fill="#E8742A"/>
+<path d="M125.00,218.50 C119.00,193.00 101.00,166.00 71.00,142.00 C90.50,169.00 110.00,191.50 117.80,218.50 Z" fill="#F4F1EA"/></svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><defs><clipPath id="bsflhead9"><rect x="24.50" y="7.50" width="15.00" height="30.00" rx="7.50"/></clipPath></defs>
+<g clip-path="url(#bsflhead9)"><rect x="24.50" y="7.50" width="15.00" height="2.83" fill="#151816"/><rect x="24.50" y="12.03" width="15.00" height="2.83" fill="#151816"/><rect x="24.50" y="16.56" width="15.00" height="2.83" fill="#151816"/><rect x="24.50" y="21.09" width="15.00" height="2.83" fill="#151816"/><rect x="24.50" y="25.61" width="15.00" height="2.83" fill="#151816"/><rect x="24.50" y="30.14" width="15.00" height="2.83" fill="#151816"/><rect x="24.50" y="34.67" width="15.00" height="2.83" fill="#151816"/></g>
+<line x1="32.00" y1="1.50" x2="32.00" y2="8.00" stroke="#151816" stroke-width="2.60" stroke-linecap="round"/>
+<line x1="32.00" y1="37.00" x2="32.00" y2="61.00" stroke="#151816" stroke-width="3.20" stroke-linecap="round"/>
+<path d="M33.00,61.50 C35.00,50.00 42.00,36.00 51.00,21.00 C46.50,38.00 39.50,51.00 35.60,61.50 Z" fill="#E8742A"/>
+<path d="M31.00,61.50 C29.00,53.00 23.00,44.00 13.00,36.00 C19.50,45.00 26.00,52.50 28.60,61.50 Z" fill="#151816"/></svg>
