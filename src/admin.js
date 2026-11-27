@@ -6,6 +6,7 @@ const multer = require('multer');
 const { db, UPLOAD_DIR, FILE_DIR, REQUEST_DIR, getSetting, setSetting, getCategories, parseProduct, token, slugify } = require('./db');
 const { layout, esc, money, nl2br, REQUEST_TYPES, REQUEST_STATUS, ORDER_STATUS } = require('./views');
 const email = require('./email');
+const shipping = require('./shipping');
 
 const router = express.Router();
 const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
@@ -112,6 +113,7 @@ router.get('/orders/:id', (req, res) => {
     ${addr?.address ? `<h3>Ship to</h3><p class="addr">${esc(addr.name)}<br>${esc(addr.address.line1)}${addr.address.line2 ? '<br>' + esc(addr.address.line2) : ''}<br>${esc(addr.address.city)}, ${esc(addr.address.state)} ${esc(addr.address.postal_code)}</p>` : o.has_physical ? '<p class="muted">No shipping address (pickup).</p>' : ''}
     <p class="small muted">Created ${dt(o.created_at)}${o.paid_at ? ` · Paid ${dt(o.paid_at)}` : ''}${o.shipped_at ? ` · Shipped ${dt(o.shipped_at)}` : ''}</p>
     <p class="small"><a target="_blank" href="${base}/order/${o.number}?k=${o.access_key}">Customer's order page ↗</a>${o.stripe_payment_intent ? ` · <a target="_blank" href="https://dashboard.stripe.com/payments/${esc(o.stripe_payment_intent)}">Stripe ↗</a>` : ''}</p>
+    ${labelBox(o, addr)}
     <form class="form" method="post" action="/admin/orders/${o.id}">
       <label>Status<select name="status">${Object.entries(ORDER_STATUS).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <div class="row2"><label>Carrier<input name="carrier" value="${esc(o.carrier || '')}" placeholder="USPS"></label><label>Tracking #<input name="tracking" value="${esc(o.tracking || '')}"></label></div>
@@ -119,6 +121,52 @@ router.get('/orders/:id', (req, res) => {
       <label class="check"><input type="checkbox" name="notify" checked> Email customer when marked shipped</label>
       <button class="btn">Save</button></form>
   </div></div>`));
+});
+
+function labelBox(o, addr) {
+  if (!o.has_physical || !addr?.address) return '';
+  if (o.label_url) return `<p><a class="btn" target="_blank" href="${esc(o.label_url)}">Print shipping label</a></p>`;
+  if (!['paid', 'printing'].includes(o.status)) return '';
+  if (!shipping.enabled()) return '<p class="small muted">Add SHIPPO_API_KEY in Railway to buy labels here.</p>';
+  const p = shipping.defaultParcel();
+  return `<form class="form label-box" method="get" action="/admin/orders/${o.id}/rates">
+    <h3>Shipping label${shipping.isTest() ? ' <span class="pill">test mode</span>' : ''}</h3>
+    <div class="row4"><label>L (in)<input name="l" type="number" step="0.1" min="1" value="${esc(p.l)}"></label><label>W<input name="w" type="number" step="0.1" min="1" value="${esc(p.w)}"></label>
+    <label>H<input name="h" type="number" step="0.1" min="0.5" value="${esc(p.h)}"></label><label>Weight (lb)<input name="lb" type="number" step="0.05" min="0.05" value="${esc(p.lb)}"></label></div>
+    <button class="btn line">Get rates</button></form>`;
+}
+
+router.get('/orders/:id/rates', async (req, res) => {
+  const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(parseInt(req.params.id, 10));
+  if (!o) return res.sendStatus(404);
+  const p = { l: +req.query.l || 10, w: +req.query.w || 8, h: +req.query.h || 4, lb: +req.query.lb || 1 };
+  try {
+    const list = await shipping.rates(o, p);
+    res.send(page(`Label for ${o.number}`, `<p><a href="/admin/orders/${o.id}">← ${esc(o.number)}</a></p>
+      <h1 class="page">Pick a rate</h1><p class="muted">${p.l}×${p.w}×${p.h} in, ${p.lb} lb${shipping.isTest() ? ' · test mode, no real postage' : ''}</p>
+      <form class="form" method="post" action="/admin/orders/${o.id}/label"><table class="tbl">
+      ${list.map((r, i) => `<tr><td><label class="check"><input type="radio" name="rate" value="${esc(r.id)}" ${i === 0 ? 'checked' : ''}> ${esc(r.provider)} ${esc(r.service)}</label></td><td>${r.days ? r.days + ' days' : ''}</td><td class="r">${money(r.amount)}</td></tr>`).join('')}
+      </table><label class="check"><input type="checkbox" name="notify" checked> Mark shipped and email the customer tracking</label>
+      <button class="btn">Buy label</button></form>`));
+  } catch (e) {
+    res.send(page('Label error', `<p><a href="/admin/orders/${o.id}">← ${esc(o.number)}</a></p><div class="notice err">${esc(e.message)}</div>`));
+  }
+});
+
+router.post('/orders/:id/label', async (req, res) => {
+  const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(parseInt(req.params.id, 10));
+  if (!o) return res.sendStatus(404);
+  try {
+    await shipping.buy(o, String(req.body.rate || ''));
+    if (req.body.notify) {
+      db.prepare("UPDATE orders SET status = 'shipped', shipped_at = COALESCE(shipped_at, CURRENT_TIMESTAMP) WHERE id = ?").run(o.id);
+      if (o.status !== 'shipped') email.orderShipped(db.prepare('SELECT * FROM orders WHERE id = ?').get(o.id)).catch(e => console.error(e.message));
+      if (o.request_id) db.prepare("UPDATE requests SET status = 'done' WHERE id = ?").run(o.request_id);
+    }
+    res.redirect(`/admin/orders/${o.id}`);
+  } catch (e) {
+    res.send(page('Label error', `<p><a href="/admin/orders/${o.id}">← ${esc(o.number)}</a></p><div class="notice err">${esc(e.message)}</div>`));
+  }
 });
 
 router.get('/orders/:id/baseplate/:line.zip', (req, res) => {
@@ -383,10 +431,13 @@ router.post('/photos/:key/clear', (req, res) => {
 // ---------- settings ----------
 const SETTINGS = [
   ['store_name', 'Store name'], ['tagline', 'Tagline (home headline)'], ['announcement', 'Announcement bar (blank = hidden)'],
-  ['intro', 'Homepage intro', 'textarea'], ['about', 'About text', 'textarea'], ['contact_email', 'Public contact email (footer)'], ['categories', 'Categories — one per line: key|Label', 'textarea'],
+  ['intro', 'Homepage intro', 'textarea'], ['about', 'About text', 'textarea'], ['contact_email', 'Public contact email (footer)'], ['contact_phone', 'Public phone (text/call)'], ['categories', 'Categories — one per line: key|Label', 'textarea'],
   ['shipping_flat', 'Flat shipping (cents)', 'number'], ['free_shipping_over', 'Free shipping over (cents, 0 = never)', 'number'],
   ['download_days', 'Download link lifetime (days)', 'number'], ['download_max', 'Downloads allowed per purchase', 'number'],
   ['local_pickup', 'Pickup location'],
+  ['ship_from_name', 'Label return address: name'], ['ship_from_street', 'Return address: street'], ['ship_from_city', 'Return address: city'],
+  ['ship_from_state', 'Return address: state (2 letters)'], ['ship_from_zip', 'Return address: ZIP'], ['ship_from_phone', 'Return address: phone'],
+  ['parcel_default', 'Default box for labels: LxWxH inches, weight lb (e.g. 8x4x3, 0.5)'],
   ['bin_colors', 'Gridfinity rim colors (comma-separated)'],
   ['bin_prices', 'Gridfinity bin sizes and prices, one per line: size|price (e.g. 2x3|11.00)', 'textarea'],
   ['drawer_rate_full', 'Custom drawer, baseplate + bins: $ per sq ft'],
@@ -406,6 +457,7 @@ router.get('/settings', (req, res) => res.send(page('Settings', `<h1 class="page
    <li>Stripe: ${process.env.STRIPE_SECRET_KEY ? (process.env.STRIPE_SECRET_KEY.startsWith('sk_live') ? '✅ live' : '🧪 test mode') : '❌ STRIPE_SECRET_KEY missing'}</li>
    <li>Stripe webhook secret: ${process.env.STRIPE_WEBHOOK_SECRET ? '✅' : '❌ STRIPE_WEBHOOK_SECRET missing'}</li>
    <li>Email (Resend): ${process.env.RESEND_API_KEY ? '✅' : '⚠️ RESEND_API_KEY missing — emails only logged'}</li>
+   <li>Shippo labels: ${process.env.SHIPPO_API_KEY ? (shipping.isTest() ? '🧪 test mode' : '✅ live') : '⚠️ SHIPPO_API_KEY missing'}</li>
    <li>BASE_URL: ${esc(process.env.BASE_URL || '❌ not set')}</li>
    <li>Data dir: <code>${esc(require('./db').DATA_DIR)}</code></li></ul>`)));
 

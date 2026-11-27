@@ -57,18 +57,18 @@ function layout(title, body, { admin = false, bare = false } = {}) {
 <meta property="og:image" content="${base}/static/brand/og.png"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/style.css">
 ${admin ? '' : '<script src="/static/cart.js"></script>'}
 </head><body class="${admin ? 'admin' : ''}">
 <a class="skip" href="#main">Skip to content</a>
 ${ann && !admin ? `<div class="announce">${esc(ann)}</div>` : ''}
 <header class="top"><div class="wrap nav">
-  <a class="logo" href="${admin ? '/admin' : '/'}" aria-label="${esc(name)}, home"><img src="/static/brand/bsfl-logo-horizontal-nosub.svg" alt="${esc(name)}" width="176" height="41"><img class="logo-sm" src="/static/brand/bsfl-mark.svg" alt="" width="30" height="30">${admin ? '<span class="admin-tag">Admin</span>' : ''}</a>
+  <a class="logo" href="${admin ? '/admin' : '/'}" aria-label="${esc(name)}, home"><img src="/static/brand/bsfl-logo-horizontal-${admin ? 'nosub' : 'reverse'}.svg" alt="${esc(name)}" width="176" height="41">${admin ? '<span class="admin-tag">Admin</span>' : ''}</a>
   <nav aria-label="Main">${admin ? `
     <a href="/admin/orders">Orders</a><a href="/admin/requests">Requests</a><a href="/admin/products">Products</a><a href="/admin/photos">Photos</a><a href="/admin/settings">Settings</a><a href="/" target="_blank">View site</a>
   ` : `
-    <a class="hide-sm" href="/#services">Services</a><a class="hide-sm" href="/#work">Work</a><a href="/shop">Shop</a><a href="/gridfinity">Gridfinity</a><a class="hide-sm" href="/#about">About</a>
+    <a class="hide-sm" href="/#how">How it works</a><a class="hide-sm" href="/gridfinity">Gridfinity</a><a href="/shop">Shop</a>
     <a href="/cart" class="cart-link">Cart <span id="cart-count">0</span></a>
     <a class="btn small-btn" href="/request">Get a quote</a>`}
   </nav>

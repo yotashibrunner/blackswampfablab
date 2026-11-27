@@ -46,7 +46,7 @@ const activeProducts = (where = '', params = [], limit = 500) =>
 app.get('/', (req, res) => {
   // featured first, then newest
   const all = activeProducts('', [], 200).sort((a, b) => b.featured - a.featured);
-  res.send(views.home(all));
+  res.send(require('./home').home(all));
 });
 
 app.get('/shop', (req, res) => {

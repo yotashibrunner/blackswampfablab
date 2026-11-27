@@ -61,3 +61,7 @@ For webhooks locally: `stripe listen --forward-to localhost:3000/webhook/stripe`
 - Single bins: sizes, prices and rim colors in Admin > Settings.
 - Custom drawers use the same math as the Gridfinity Baseplate Builder (`public/baseplate-core.js`, shared by the page and the server): fit clearance comes off the drawer size, the largest 42 mm grid is fitted, leftover space becomes a solid border split evenly on both sides, and the plate is split on grid lines into tiles no bigger than the max tile size. Defaults: 250 mm tiles, 1 mm fit, open frame. Change them in Settings.
 - Each drawer order line stores its spec. On the order page in Admin, "Download baseplate STLs (.zip)" builds the tile STLs (`baseplate_<size>_R#-C#_<cx>x<cy>.stl`, R1-C1 = front-left), README.txt and work_order.txt.
+
+## Shipping labels (Shippo)
+Set `SHIPPO_API_KEY` in Railway (`shippo_test_...` makes free fake labels; `shippo_live_...` buys real postage). Check the return address and default box in Admin > Settings.
+On a paid order: Shipping label > Get rates > pick one > Buy label. Tracking is saved, the order is marked shipped, the customer gets the tracking email, and the 4x6 PDF label opens to print. One label per order; void labels in the Shippo dashboard.
