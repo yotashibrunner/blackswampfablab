@@ -466,46 +466,179 @@ router.post('/settings', (req, res) => {
   res.redirect('/admin/settings?ok=1');
 });
 
-// ---------- plate generator (license plate ornaments / keychains) ----------
-const plates = require('./plates');
-const PLATE_COLORS = { 'White / Red': ['#f2f2f2', '#c8102e'], 'White / Navy': ['#f2f2f2', '#1f3a93'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Yellow / Black': ['#f5c400', '#1d1d1d'] };
-const plateOpts = q => ({ main: q.main, top: q.top, bottom: q.bottom, size: q.size, ref: String(q.ref || '').slice(0, 40), colors: q.colors in PLATE_COLORS ? q.colors : '', qty: Math.max(1, Math.min(99, parseInt(q.qty, 10) || 1)) });
+// ---------- print templates + jobs (Make files, Etsy orders, Telegram) ----------
+const T = require('./templates');
+const jobs = require('./jobs');
+const tplOptions = (cur) => T.catalog().map(t => `<option value="${t.key}"${t.key === cur ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
 
-router.get('/plates', (req, res) => {
-  const q = { main: 'ABC 123', top: 'NORTH POLE', bottom: '2026', size: 'ornament', colors: 'White / Red', qty: 1, ref: '', ...req.query };
-  const sel = (name, opts, cur) => `<select name="${name}">${opts.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  res.send(page('Plate generator', `<h1 class="page">Plate generator</h1>
-  <p class="muted">Type the lines, check the preview, download. The zip has a 2-part 3MF for Bambu Studio, base + raised STLs, and a work order.</p>
-  <div class="two"><form class="form" id="pf" method="get" action="/admin/plates/download">
-    <label>Top line <span class="muted small">(up to ${plates.LIMITS.top})</span><input name="top" maxlength="${plates.LIMITS.top}" value="${esc(q.top)}"></label>
-    <label>Plate text <span class="muted small">(best at 8 or fewer)</span><input name="main" maxlength="${plates.LIMITS.main}" value="${esc(q.main)}" required></label>
-    <label>Bottom line <span class="muted small">(up to ${plates.LIMITS.bottom})</span><input name="bottom" maxlength="${plates.LIMITS.bottom}" value="${esc(q.bottom)}"></label>
-    <label>Size${sel('size', Object.entries(plates.SIZES).map(([k, s]) => [k, s.label]), q.size)}</label>
-    <label>Colors${sel('colors', Object.keys(PLATE_COLORS).map(k => [k, k]), q.colors)}</label>
-    <label>Qty<input name="qty" type="number" min="1" max="99" value="${esc(q.qty)}"></label>
-    <label>Order ref <span class="muted small">(optional, e.g. Etsy #)</span><input name="ref" value="${esc(q.ref)}"></label>
-    <button class="btn">Download print files</button></form>
-    <div><h2>Preview</h2><div id="pv" style="background:#fafafa;border-radius:8px;padding:16px;min-height:160px"></div><p class="small muted" id="pg"></p></div></div>
+router.get('/plates', (req, res) => res.redirect('/admin/make?t=plate'));
+
+router.get('/make', (req, res) => {
+  const job = req.query.job ? jobs.getJob(parseInt(req.query.job, 10)) : null;
+  const key = job?.template || (T.TEMPLATES[req.query.t] ? req.query.t : 'plate');
+  const init = job ? { ...job.input, qty: job.qty, ref: job.ref } : {};
+  res.send(page('Make print files', `<h1 class="page">Make print files</h1>
+  ${job ? `<div class="notice">Editing job #${job.id}${job.source === 'etsy' ? ` (Etsy order #${esc(job.ref)})` : ''}. ${job.raw ? 'Buyer wrote: <i>' + esc(job.raw) + '</i>' : ''}</div>` : '<p class="muted">Pick a design, fill it in, check the preview. Download the files, or add it to the print queue.</p>'}
+  <div class="two"><form class="form" id="mf" method="post" action="/admin/make">
+    <label>Design<select name="t" id="tsel"${job ? ' disabled' : ''}>${tplOptions(key)}</select></label>
+    ${job ? `<input type="hidden" name="t" value="${esc(key)}"><input type="hidden" name="job" value="${job.id}">` : ''}
+    <div id="fields"></div>
+    <label>Qty<input name="qty" type="number" min="1" max="500" value="${esc(init.qty || 1)}"></label>
+    <label>Order ref <span class="muted small">(optional)</span><input name="ref" value="${esc(init.ref || '')}"></label>
+    ${job ? '<button class="btn" name="go" value="save">Save + regenerate job</button>' :
+      '<button class="btn" name="go" value="download">Download print files</button> <button class="btn ghost" name="go" value="queue">Add to print queue</button>'}
+  </form>
+  <div><h2>Preview</h2><div id="pv" style="background:#fafafa;border-radius:8px;padding:16px;min-height:160px"></div><p class="small muted" id="pg"></p></div></div>
   <script>
-  const f=document.getElementById('pf'),pv=document.getElementById('pv'),pg=document.getElementById('pg'),C=${JSON.stringify(PLATE_COLORS)};let t;
-  async function go(){const u=new URLSearchParams(new FormData(f));const r=await fetch('/admin/plates/preview?'+u);const j=await r.json();
-    if(j.error){pv.innerHTML='<p class="small">'+j.error+'</p>';pg.textContent='';return;}
-    const c=C[f.colors.value]||C['White / Red'];pv.style.setProperty('--c1',c[0]);pv.style.setProperty('--c2',c[1]);pv.innerHTML=j.svg;pg.textContent='About '+j.grams.toFixed(1)+' g of filament each.';}
-  f.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(go,250);});go();
+  const CAT=${JSON.stringify(T.catalog())}, STY=${JSON.stringify(T.FONT_STYLES)}, INIT=${JSON.stringify(init)};
+  const f=document.getElementById('mf'),sel=document.getElementById('tsel'),box=document.getElementById('fields'),pv=document.getElementById('pv'),pg=document.getElementById('pg');let tm,first=true;
+  const e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const opt=(o,cur)=>Object.entries(o).map(([k,l])=>'<option value="'+e(k)+'"'+(k===cur?' selected':'')+'>'+e(Array.isArray(l)?k:l)+'</option>').join('');
+  function draw(){const t=CAT.find(c=>c.key===sel.value),v=first?INIT:{};first=false;
+    box.innerHTML=t.fields.map(x=>'<label>'+e(x.label)+' <span class="muted small">(up to '+x.max+')</span><input name="'+x.key+'" maxlength="'+x.max+'" value="'+e(v[x.key]??x.def)+'"'+(x.req?' required':'')+'></label>').join('')+
+      '<label>Size<select name="size">'+opt(t.sizes,v.size)+'</select></label>'+
+      (t.style?'<label>Font<select name="style">'+opt(STY,v.style)+'</select></label>':'')+
+      '<label>Colors <span class="muted small">(base / raised)</span><select name="colors">'+opt(t.colors,v.colors)+'</select></label>';go();}
+  async function go(){const u=new URLSearchParams(new FormData(f));u.set('t',sel.value);const r=await fetch('/admin/make/preview?'+u);const j=await r.json();
+    if(j.error){pv.innerHTML='<p class="small">'+e(j.error)+'</p>';pg.textContent='';return;}pv.innerHTML=j.svg;const q=+f.qty.value||1;
+    pg.textContent='About '+j.grams.toFixed(1)+' g each'+(q>1?', '+Math.round(j.grams*q)+' g for '+q:'')+(j.stand?' (includes stand)':'')+'.';}
+  sel.addEventListener('change',draw);f.addEventListener('input',ev=>{if(ev.target!==sel){clearTimeout(tm);tm=setTimeout(go,250);}});draw();
   </script>`));
 });
 
-router.get('/plates/preview', async (req, res) => {
-  try { res.json(await plates.preview(plateOpts(req.query))); } catch (e) { res.json({ error: e.message }); }
+router.get('/make/preview', async (req, res) => {
+  try { res.json(await T.preview(req.query.t, req.query)); } catch (e) { res.json({ error: e.message }); }
 });
 
-router.get('/plates/download', async (req, res) => {
+router.post('/make', async (req, res) => {
+  const key = req.body.t, qty = Math.max(1, Math.min(500, parseInt(req.body.qty, 10) || 1)), ref = String(req.body.ref || '').slice(0, 40);
   try {
-    const z = await plates.plateZip(plateOpts(req.query));
+    const n = T.normalize(key, req.body);
+    const input = { ...n.values, size: n.size, style: n.style, colors: n.colors };
+    if (req.body.go === 'save' && req.body.job) {
+      const id = parseInt(req.body.job, 10);
+      db.prepare("UPDATE print_jobs SET input = ?, qty = ?, ref = COALESCE(NULLIF(?, ''), ref), status = 'ready', note = '' WHERE id = ?").run(JSON.stringify(input), qty, ref, id);
+      await jobs.renderJob(id);
+      return res.redirect('/admin/jobs/' + id);
+    }
+    if (req.body.go === 'queue') { const id = await jobs.addManualJob(key, input, qty, ref); return res.redirect('/admin/jobs/' + id); }
+    const z = await T.makeZip(key, input, { ref, qty });
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Disposition', `attachment; filename="${z.name}"`);
     res.send(z.data);
-  } catch (e) { res.status(400).send(page('Plate generator', `<div class="notice err">${esc(e.message)}</div><p><a href="/admin/plates">Back</a></p>`)); }
+  } catch (e) { res.status(400).send(page('Make print files', `<div class="notice err">${esc(e.message)}</div><p><a href="javascript:history.back()">Back</a></p>`)); }
+});
+
+// ----- print queue -----
+const jobPill = s => statusPill(s, jobs.STATUS);
+const jobSummary = j => { const t = T.TEMPLATES[j.template]; return t ? t.fields.map(f => j.input[f.key]).filter(Boolean).join(' · ') : '(unknown design)'; };
+
+router.get('/jobs', (req, res) => {
+  const s = req.query.s || 'open';
+  const where = s === 'open' ? "status IN ('ready','review')" : s === 'all' ? '1=1' : 'status = ?';
+  const rows = db.prepare(`SELECT * FROM print_jobs WHERE ${where} ORDER BY (status='review') DESC, COALESCE(ship_by,'9999'), id DESC LIMIT 300`).all(...(s === 'open' || s === 'all' ? [] : [s]))
+    .map(j => ({ ...j, input: JSON.parse(j.input || '{}') }));
+  // batch groups: ready jobs with the same design, size and colors
+  const groups = {};
+  for (const j of rows.filter(j => j.status === 'ready' && j.template)) {
+    const g = `${j.template}|${j.input.size || ''}|${j.input.colors || ''}`;
+    (groups[g] ||= { key: g, t: T.TEMPLATES[j.template]?.name, size: j.input.size, colors: j.input.colors, ids: [], pcs: 0 });
+    groups[g].ids.push(j.id); groups[g].pcs += j.qty;
+  }
+  const etsy = !jobs.etsyConfigured() ? '⚠️ Etsy keys not set (ETSY_KEYSTRING, ETSY_SHARED_SECRET)'
+    : jobs.etsyConnected() ? `✅ Etsy connected: ${esc(getSetting('etsy_shop_name') || getSetting('etsy_shop_id'))} · last sync ${esc(dt((getSetting('etsy_last_sync') || '').replace('T', ' ').slice(0, 19)) || 'never')}${process.env.ETSY_WEBHOOK_SECRET ? ' · instant webhook on' : ' · checks every 10 min'}`
+    : `<a class="btn sm" href="/admin/etsy/connect">Connect Etsy shop</a>`;
+  const tg = !jobs.tgReady() ? '⚠️ Telegram not set (TELEGRAM_BOT_TOKEN)' : jobs.tgChat() ? '✅ Telegram alerts on' : '⚠️ Telegram: send your bot a message, then press Test';
+  res.send(page('Print queue', `<h1 class="page">Print queue</h1>
+  ${req.query.msg ? `<div class="notice">${esc(req.query.msg)}</div>` : ''}
+  <p class="small">${etsy}<br>${tg}</p>
+  <form method="post" action="/admin/jobs/sync" style="display:inline"><button class="btn sm"${jobs.etsyConnected() ? '' : ' disabled'}>Check Etsy now</button></form>
+  <form method="post" action="/admin/jobs/test-telegram" style="display:inline"><button class="btn sm ghost"${jobs.tgReady() ? '' : ' disabled'}>Test Telegram</button></form>
+  <a class="btn sm ghost" href="/admin/make">+ Manual job</a>
+  <p class="small">${['open', 'ready', 'review', 'printed', 'shipped', 'all'].map(k => k === s ? `<b>${k}</b>` : `<a href="?s=${k}">${k}</a>`).join(' · ')}</p>
+  ${Object.values(groups).length ? `<h2>Batch plates</h2><table class="tbl"><tr><th>Design</th><th>Size / colors</th><th class="r">Pieces</th><th></th></tr>${Object.values(groups).map(g => `<tr><td>${esc(g.t)}</td><td>${esc(g.size)} · ${esc(g.colors)}</td><td class="r">${g.pcs}</td>
+    <td class="r"><a class="btn sm" href="/admin/jobs/batch.zip?ids=${g.ids.join(',')}">Download plates</a></td></tr>`).join('')}</table>` : ''}
+  <h2>Jobs</h2>${rows.length ? `<table class="tbl"><tr><th>Job</th><th>Design / text</th><th>Status</th><th class="r">Qty</th><th></th></tr>${rows.map(j => `<tr>
+    <td><a href="/admin/jobs/${j.id}">#${j.id}</a><br><span class="small muted">${j.source === 'etsy' ? 'Etsy ' + esc(j.ref) : esc(j.ref || 'manual')}${j.ship_by ? '<br>ship by ' + esc(j.ship_by) : ''}</span></td>
+    <td>${esc(T.TEMPLATES[j.template]?.name || j.template)}<br><span class="small">${esc(jobSummary(j))}</span>${j.note ? `<br><span class="small" style="color:#9a3412">${esc(j.note)}</span>` : ''}</td>
+    <td>${jobPill(j.status)}</td><td class="r">${j.qty}</td>
+    <td class="r">${j.status === 'ready' || j.status === 'printed' ? `<a href="/admin/jobs/${j.id}/files.zip">Files</a>` : `<a href="/admin/make?job=${j.id}">Fix</a>`}</td></tr>`).join('')}</table>` : '<p class="muted">Nothing here.</p>'}`));
+});
+
+router.get('/jobs/batch.zip', async (req, res) => {
+  const ids = String(req.query.ids || '').split(',').map(Number).filter(Boolean).slice(0, 300);
+  const list = ids.map(jobs.getJob).filter(j => j && j.template);
+  if (!list.length) return res.redirect('/admin/jobs');
+  try {
+    const b = await T.makeBatch(list.map(j => ({ key: j.template, input: j.input, qty: j.qty, label: `#${j.id}` })), parseInt(getSetting('gf_bed'), 10) || 250);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="batch_${list.length}jobs_${b.pieces}pcs_${b.plates}plates.zip"`);
+    res.send(b.data);
+  } catch (e) { res.redirect('/admin/jobs?msg=' + encodeURIComponent(e.message)); }
+});
+
+router.get('/jobs/:id', (req, res) => {
+  const j = jobs.getJob(parseInt(req.params.id, 10));
+  if (!j) return res.redirect('/admin/jobs');
+  const t = T.TEMPLATES[j.template];
+  res.send(page(`Job #${j.id}`, `<p><a href="/admin/jobs">← Print queue</a></p><h1 class="page">Job #${j.id} ${jobPill(j.status)}</h1>
+  <div class="two"><div>
+   <table class="tbl"><tr><th>Design</th><td>${esc(t?.name || j.template)}</td></tr>
+   ${t ? t.fields.map(f => `<tr><th>${esc(f.label)}</th><td><b>${esc(j.input[f.key] || '—')}</b></td></tr>`).join('') : ''}
+   <tr><th>Size</th><td>${esc(t?.sizes[j.input.size] || j.input.size || '')}</td></tr>
+   ${t?.style ? `<tr><th>Font</th><td>${esc(T.FONT_STYLES[j.input.style] || '')}</td></tr>` : ''}
+   <tr><th>Colors</th><td>${esc(j.input.colors || '')}</td></tr><tr><th>Qty</th><td>${j.qty}</td></tr>
+   <tr><th>Source</th><td>${j.source === 'etsy' ? `Etsy order #${esc(j.ref)}${j.buyer ? ' · ' + esc(j.buyer) : ''}` : esc(j.ref || 'manual')}</td></tr>
+   ${j.ship_by ? `<tr><th>Ship by</th><td>${esc(j.ship_by)}</td></tr>` : ''}
+   ${j.raw ? `<tr><th>Buyer wrote</th><td><i>${esc(j.raw)}</i></td></tr>` : ''}
+   ${j.grams ? `<tr><th>Filament</th><td>${(j.grams * j.qty).toFixed(0)} g</td></tr>` : ''}</table>
+   ${j.note ? `<div class="notice err">${esc(j.note)}</div>` : ''}
+   <p>${fs.existsSync(jobs.zipPath(j.id)) && j.status !== 'review' ? `<a class="btn" href="/admin/jobs/${j.id}/files.zip">Download files</a> ` : ''}<a class="btn ghost" href="/admin/make?job=${j.id}">Edit text</a></p>
+   <form method="post" action="/admin/jobs/${j.id}/status">${['ready', 'printed', 'shipped', 'cancelled'].filter(s => s !== j.status).map(s => `<button class="btn sm ghost" name="status" value="${s}">Mark ${esc(jobs.STATUS[s].toLowerCase())}</button>`).join(' ')}</form>
+  </div><div id="pv" style="background:#fafafa;border-radius:8px;padding:16px"></div></div>
+  <script>fetch('/admin/make/preview?'+new URLSearchParams(Object.assign({t:${JSON.stringify(j.template)}},${JSON.stringify(j.input)}))).then(r=>r.json()).then(x=>{document.getElementById('pv').innerHTML=x.svg||x.error})</script>`));
+});
+
+router.get('/jobs/:id/files.zip', async (req, res) => {
+  const j = jobs.getJob(parseInt(req.params.id, 10));
+  if (!j) return res.sendStatus(404);
+  if (!fs.existsSync(jobs.zipPath(j.id))) await jobs.renderJob(j.id);
+  if (!fs.existsSync(jobs.zipPath(j.id))) return res.redirect('/admin/jobs/' + j.id);
+  res.download(jobs.zipPath(j.id), `job${j.id}_${j.template}.zip`);
+});
+
+router.post('/jobs/:id/status', (req, res) => {
+  const s = req.body.status;
+  if (jobs.STATUS[s]) db.prepare(`UPDATE print_jobs SET status = ?, printed_at = CASE WHEN ? = 'printed' THEN CURRENT_TIMESTAMP ELSE printed_at END WHERE id = ?`).run(s, s, parseInt(req.params.id, 10));
+  res.redirect('/admin/jobs');
+});
+
+router.post('/jobs/sync', async (req, res) => {
+  try { const r = await jobs.syncEtsy(); res.redirect('/admin/jobs?msg=' + encodeURIComponent(r.skipped ? 'Etsy not connected.' : `Checked Etsy: ${r.added} new job(s).`)); }
+  catch (e) { res.redirect('/admin/jobs?msg=' + encodeURIComponent(e.message)); }
+});
+
+router.post('/jobs/test-telegram', async (req, res) => {
+  try {
+    if (!jobs.tgChat()) await jobs.detectChat();
+    await jobs.send('✅ Black Swamp Fab Lab print alerts are working. New Etsy orders will show up here with ready-to-print files.');
+    res.redirect('/admin/jobs?msg=' + encodeURIComponent('Test message sent to Telegram.'));
+  } catch (e) { res.redirect('/admin/jobs?msg=' + encodeURIComponent(e.message)); }
+});
+
+router.get('/etsy/connect', (req, res) => {
+  if (!jobs.etsyConfigured()) return res.redirect('/admin/jobs?msg=' + encodeURIComponent('Set ETSY_KEYSTRING and ETSY_SHARED_SECRET in Railway first.'));
+  if (!process.env.BASE_URL) return res.redirect('/admin/jobs?msg=' + encodeURIComponent('Set BASE_URL in Railway first.'));
+  res.redirect(jobs.etsyAuthUrl());
+});
+
+router.get('/etsy/callback', async (req, res) => {
+  try {
+    if (req.query.error) throw new Error(req.query.error_description || req.query.error);
+    const s = await jobs.etsyCallback(String(req.query.code || ''), String(req.query.state || ''));
+    const r = await jobs.syncEtsy();
+    res.redirect('/admin/jobs?msg=' + encodeURIComponent(`Connected ${s.shop_name}. ${r.added || 0} recent order(s) imported.`));
+  } catch (e) { res.redirect('/admin/jobs?msg=' + encodeURIComponent('Etsy connect failed: ' + e.message)); }
 });
 
 module.exports = router;

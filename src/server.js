@@ -34,6 +34,15 @@ app.post('/webhook/stripe', express.raw({ type: 'application/json' }), async (re
   }
 });
 
+// Etsy order.paid webhook (raw body for signature check)
+app.post('/webhook/etsy', express.raw({ type: '*/*', limit: '100kb' }), (req, res) => {
+  const jobs = require('./jobs'), raw = req.body.toString('utf8');
+  if (!jobs.verifyWebhook(req.headers, raw)) return res.sendStatus(401);
+  res.sendStatus(200);
+  let body; try { body = JSON.parse(raw); } catch { return; }
+  jobs.handleWebhook(body).catch(e => console.error('etsy webhook', e.message));
+});
+
 app.use(express.json({ limit: '200kb' }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
@@ -199,3 +208,4 @@ app.use((req, res) => res.status(404).send(views.message('Not found', '<p><a hre
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`blackswampfablab listening on :${PORT}`));
+require('./jobs').startPolling();

@@ -1,0 +1,352 @@
+// Print template catalog. Each template turns a few text fields into
+// print-ready files: a 2-color part (base + raised lettering/border) and,
+// for signs, a slotted stand. Output: 3MF (Bambu-ready, parts split by
+// color), STLs, PNG-able SVG preview, and a work order.
+//
+// Add a design: add an entry to TEMPLATES with fields + a build() that
+// returns 2D cross-sections. The order pipeline maps Etsy SKUs to `sku`.
+const fs = require('fs');
+const opentype = require('opentype.js');
+const core = require('../public/baseplate-core.js');
+
+// ---------- fonts (all OFL, from @fontsource) ----------
+const ab = f => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+const loadFont = p => opentype.parse(ab(require.resolve(p)));
+const FONTS = {
+  block: loadFont('@fontsource/roboto-condensed/files/roboto-condensed-latin-700-normal.woff'),
+  serif: loadFont('@fontsource/playfair-display/files/playfair-display-latin-700-normal.woff'),
+  script: loadFont('@fontsource/dancing-script/files/dancing-script-latin-700-normal.woff'),
+};
+
+let wasmP = null;
+const wasm = () => (wasmP ||= import('manifold-3d').then(async m => { const w = await m.default(); w.setup(); return w; }));
+
+// ---------- 2D helpers ----------
+function textPolys(txt, font) {
+  // glyph by glyph (opentype.js shaping chokes on some GSUB tables)
+  const cmds = [], scale = 100 / font.unitsPerEm; let adv = 0, prev = null;
+  for (const ch of txt) {
+    const g = font.charToGlyph(ch);
+    if (prev) adv += font.getKerningValue(prev, g) * scale;
+    cmds.push(...g.getPath(adv, 0, 100).commands);
+    adv += g.advanceWidth * scale; prev = g;
+  }
+  const polys = []; let cur = null, x = 0, y = 0;
+  const pt = (px, py) => cur.push([px, -py]);
+  for (const c of cmds) {
+    if (c.type === 'M') { cur = []; polys.push(cur); x = c.x; y = c.y; pt(x, y); }
+    else if (c.type === 'L') { x = c.x; y = c.y; pt(x, y); }
+    else if (c.type === 'Q') { for (let i = 1; i <= 8; i++) { const t = i / 8, u = 1 - t; pt(u * u * x + 2 * u * t * c.x1 + t * t * c.x, u * u * y + 2 * u * t * c.y1 + t * t * c.y); } x = c.x; y = c.y; }
+    else if (c.type === 'C') { for (let i = 1; i <= 10; i++) { const t = i / 10, u = 1 - t; pt(u * u * u * x + 3 * u * u * t * c.x1 + 3 * u * t * t * c.x2 + t * t * t * c.x, u * u * u * y + 3 * u * u * t * c.y1 + 3 * u * t * t * c.y2 + t * t * t * c.y); } x = c.x; y = c.y; }
+  }
+  return polys.filter(p => p.length >= 3);
+}
+
+// Text fitted inside maxW x maxH, centered at (cx, cy). `grow` thickens thin
+// strokes (mm) so small script still prints with a 0.4 nozzle.
+function makeKit(w) {
+  const { CrossSection } = w;
+  const text = (txt, font, maxW, maxH, cx, cy, grow = 0) => {
+    if (!txt) return null;
+    let cs = new CrossSection(textPolys(txt, font), 'NonZero');
+    if (cs.isEmpty()) return null;
+    const b = cs.bounds(), bw = b.max[0] - b.min[0], bh = b.max[1] - b.min[1];
+    const s = Math.min(maxW / bw, maxH / bh);
+    cs = cs.translate([-(b.min[0] + b.max[0]) / 2, -(b.min[1] + b.max[1]) / 2]).scale([s, s]);
+    if (grow) cs = cs.offset(grow, 'Round');
+    return cs.simplify(0.01).translate([cx, cy]);
+  };
+  const rrect = (W, H, r, cx = 0, cy = 0) => {
+    const pts = [], k = 12, hx = W / 2 - r, hy = H / 2 - r;
+    for (const [x0, y0, a0] of [[hx, hy, 0], [-hx, hy, 90], [-hx, -hy, 180], [hx, -hy, 270]])
+      for (let i = 0; i <= k; i++) { const a = (a0 + 90 * i / k) * Math.PI / 180; pts.push([cx + x0 + r * Math.cos(a), cy + y0 + r * Math.sin(a)]); }
+    return new CrossSection([pts]);
+  };
+  const ring = (W, H, r, inset, width) => rrect(W - 2 * inset, H - 2 * inset, Math.max(r - inset, 0.5))
+    .subtract(rrect(W - 2 * (inset + width), H - 2 * (inset + width), Math.max(r - inset - width, 0.5)));
+  const circle = (r, cx = 0, cy = 0) => CrossSection.circle(r, 64).translate([cx, cy]);
+  const heart = W => {
+    const pts = [];
+    for (let i = 0; i < 160; i++) {
+      const t = i / 160 * 2 * Math.PI;
+      pts.push([16 * Math.sin(t) ** 3, 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)]);
+    }
+    let area = 0; for (let i = 0; i < pts.length; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length]; area += x1 * y2 - x2 * y1; }
+    if (area < 0) pts.reverse();
+    const cs = new CrossSection([pts]), b = cs.bounds(), s = W / (b.max[0] - b.min[0]);
+    return cs.translate([0, -(b.min[1] + b.max[1]) / 2]).scale([s, s]);
+  };
+  const union = list => list.filter(Boolean).reduce((a, c) => (a ? a.add(c) : c), null);
+  return { text, rrect, ring, circle, heart, union };
+}
+
+// Slotted stand for signs: wedge block, slot tilted back 8 degrees.
+function stand(w, len, thick) {
+  const { Manifold, CrossSection } = w;
+  const D = 34, H = 15, top = 18;
+  const prof = new CrossSection([[[-D / 2, 0], [D / 2, 0], [top / 2, H], [-top / 2, H]]]); // (y,z) profile
+  let block = Manifold.extrude(prof, len).rotate([90, 0, 90]).translate([-len / 2, 0, 0]);
+  const slotW = thick + 0.4;
+  const slot = Manifold.cube([len + 2, slotW, 30], true).translate([0, 0, 15 + 4]).rotate([-8, 0, 0]);
+  block = block.subtract(slot);
+  return block;
+}
+
+const FONT_STYLES = { script: 'Script names', serif: 'Classic serif' };
+
+// ---------- catalog ----------
+const TEMPLATES = {
+  plate: {
+    name: 'License plate ornament / keychain', sku: 'BSFL-PLATE',
+    fields: [
+      { key: 'top', label: 'Top line', max: 16, def: 'NORTH POLE' },
+      { key: 'main', label: 'Plate text', max: 10, def: 'ABC 123', req: true },
+      { key: 'bottom', label: 'Bottom line', max: 16, def: '2026' },
+    ],
+    sizes: { ornament: 'Ornament 90 x 45 mm (3.5")', keychain: 'Keychain 60 x 30 mm (2.4")' },
+    colors: { 'White / Red': ['#f2f2f2', '#c8102e'], 'White / Navy': ['#f2f2f2', '#1f3a93'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Yellow / Black': ['#f5c400', '#1d1d1d'] },
+    upper: true,
+    build(k, v, size) {
+      const S = size === 'keychain' ? { W: 60, H: 30, T: 2.4, R: 0.8, BW: 1.4, CR: 3.5, TAB: 9 } : { W: 90, H: 45, T: 2.4, R: 1.0, BW: 2.0, CR: 5.0, TAB: 11 };
+      const tabY = S.H / 2 + S.TAB / 2 - 1.5, fieldW = S.W - 2 * (1.2 + S.BW) - 4;
+      const base = k.rrect(S.W, S.H, S.CR).add(k.circle(S.TAB / 2, 0, tabY)).add(k.rrect(S.TAB, 3, 0.5, 0, S.H / 2 - 1.5)).subtract(k.circle(2.25, 0, tabY));
+      const raised = k.union([k.ring(S.W, S.H, S.CR, 1.2, S.BW),
+        k.text(v.main, FONTS.block, fieldW, S.H * 0.40, 0, -S.H * 0.02),
+        k.text(v.top, FONTS.block, fieldW * 0.62, S.H * 0.13, 0, S.H * 0.315),
+        k.text(v.bottom, FONTS.block, fieldW * 0.62, S.H * 0.13, 0, -S.H * 0.335)]);
+      return { base, raised, T: S.T, R: S.R, W: S.W, H: S.H + S.TAB };
+    },
+  },
+
+  table_number: {
+    name: 'Wedding table number + stand', sku: 'BSFL-TABLE',
+    fields: [
+      { key: 'label', label: 'Top word', max: 12, def: 'Table' },
+      { key: 'number', label: 'Number / name', max: 10, def: '12', req: true },
+      { key: 'names', label: 'Names', max: 28, def: 'Emma & Jake' },
+      { key: 'date', label: 'Date', max: 16, def: '06.14.2027' },
+    ],
+    sizes: { std: '4 x 6 in sign (100 x 150 mm) + stand', small: '3.5 x 5 in sign (88 x 127 mm) + stand' },
+    colors: { 'White / Gold': ['#f6f3ec', '#c9a23f'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Sage': ['#f6f3ec', '#7d9473'], 'White / Black': ['#f6f3ec', '#1d1d1d'], 'Blush / Rose gold': ['#f3d9d3', '#b76e79'], 'Navy / Silver': ['#1f2a44', '#c0c0c0'] },
+    style: true,
+    build(k, v, size, style) {
+      const W = size === 'small' ? 88 : 100, H = size === 'small' ? 127 : 150, f = H / 150;
+      const T = 3.0, R = 1.0, names = style === 'serif' ? FONTS.serif : FONTS.script;
+      const base = k.rrect(W, H, 6);
+      const isNum = /^\d{1,3}$/.test(v.number);
+      const raised = k.union([k.ring(W, H, 6, 4, 1.4), k.ring(W, H, 6, 7, 0.6),
+        k.text(v.label, FONTS.serif, W * 0.45, 11 * f, 0, 52 * f, 0.1),
+        k.text(v.number, FONTS.serif, W * (isNum ? 0.62 : 0.78), (isNum ? 62 : 26) * f, 0, 10 * f, 0.1),
+        k.text(v.names, names, W * 0.74, 15 * f, 0, -38 * f, 0.18),
+        k.text(v.date, FONTS.serif, W * 0.42, 6.5 * f, 0, -57 * f, 0.1)]);
+      return { base, raised, T, R, W, H, stand: Math.round(W * 0.62) };
+    },
+  },
+
+  place_card: {
+    name: 'Place card / escort card', sku: 'BSFL-PLACE',
+    fields: [
+      { key: 'name', label: 'Guest name', max: 24, def: 'Sarah Miller', req: true },
+      { key: 'sub', label: 'Second line (table, meal)', max: 20, def: 'Table 4' },
+    ],
+    sizes: { flat: 'Card 90 x 40 mm, lays flat', stand: 'Card 90 x 40 mm + mini stand' },
+    colors: { 'White / Gold': ['#f6f3ec', '#c9a23f'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Sage': ['#f6f3ec', '#7d9473'], 'White / Black': ['#f6f3ec', '#1d1d1d'], 'Clear / White': ['#dfe7ea', '#ffffff'] },
+    style: true,
+    build(k, v, size, style) {
+      const W = 90, H = 40, T = 2.0, R = 0.8, nf = style === 'serif' ? FONTS.serif : FONTS.script;
+      const base = k.rrect(W, H, 4);
+      const raised = k.union([k.ring(W, H, 4, 2.5, 0.8),
+        k.text(v.name, nf, W * 0.80, v.sub ? 15 : 19, 0, v.sub ? 4 : 0, 0.18),
+        k.text(v.sub, FONTS.serif, W * 0.45, 5.2, 0, -12.5, 0.1)]);
+      return { base, raised, T, R, W, H, stand: size === 'stand' ? 50 : 0 };
+    },
+  },
+
+  reserved: {
+    name: 'Reserved sign + stand', sku: 'BSFL-RESERVED',
+    fields: [
+      { key: 'title', label: 'Big word', max: 14, def: 'Reserved', req: true },
+      { key: 'sub', label: 'Second line', max: 30, def: 'for the Family of the Bride' },
+    ],
+    sizes: { std: 'Sign 160 x 65 mm + stand' },
+    colors: { 'White / Gold': ['#f6f3ec', '#c9a23f'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Black': ['#f6f3ec', '#1d1d1d'], 'Navy / Silver': ['#1f2a44', '#c0c0c0'] },
+    style: true,
+    build(k, v, size, style) {
+      const W = 160, H = 65, T = 3.0, R = 1.0, sf = style === 'serif' ? FONTS.serif : FONTS.script;
+      const base = k.rrect(W, H, 6);
+      const raised = k.union([k.ring(W, H, 6, 4, 1.2),
+        k.text(v.title.toUpperCase(), FONTS.serif, W * 0.72, v.sub ? 18 : 24, 0, v.sub ? 9 : 0, 0.1),
+        k.text(v.sub, sf, W * 0.72, 11, 0, -14, 0.18)]);
+      return { base, raised, T, R, W, H, stand: 100 };
+    },
+  },
+
+  favor_heart: {
+    name: 'Wedding favor keychain (heart)', sku: 'BSFL-FAVOR',
+    fields: [
+      { key: 'names', label: 'Names', max: 28, def: 'Emma & Jake', req: true },
+      { key: 'date', label: 'Date', max: 12, def: '06.14.27' },
+    ],
+    sizes: { std: 'Heart 50 mm keychain' },
+    colors: { 'White / Gold': ['#f6f3ec', '#c9a23f'], 'Blush / Rose gold': ['#f3d9d3', '#b76e79'], 'White / Sage': ['#f6f3ec', '#7d9473'], 'Black / Gold': ['#1d1d1d', '#c9a23f'] },
+    style: true,
+    build(k, v, size, style) {
+      const W = 50, T = 2.4, R = 0.8, nf = style === 'serif' ? FONTS.serif : FONTS.script;
+      const h = k.heart(W), b = h.bounds();
+      const hx = -W * 0.25, hy = b.max[1] - 8;
+      const base = h.subtract(k.circle(2.1, hx, hy));
+      const inner = h.offset(-2.2, 'Round').subtract(h.offset(-3.2, 'Round'));
+      const raised = k.union([inner.subtract(k.circle(4.4, hx, hy)),
+        k.text(v.names, nf, W * 0.6, 8.5, 0, 3, 0.18),
+        k.text(v.date, FONTS.serif, W * 0.26, 3.6, 0, -5.5, 0.1)]);
+      return { base, raised, T, R, W, H: b.max[1] - b.min[1] };
+    },
+  },
+};
+
+// ---------- build ----------
+const cleanVal = (s, f, upper) => { let x = String(s ?? '').replace(/[^\p{L}\p{N} .,&'!#\-\/:+]/gu, '').replace(/\s+/g, ' ').trim().slice(0, f.max); return upper ? x.toUpperCase() : x; };
+
+function normalize(key, input) {
+  const t = TEMPLATES[key];
+  if (!t) throw new Error('Unknown template.');
+  const values = {};
+  for (const f of t.fields) {
+    values[f.key] = cleanVal(input[f.key] ?? '', f, t.upper);
+    if (f.req && !values[f.key]) throw new Error(`${f.label} is required.`);
+  }
+  const size = input.size in t.sizes ? input.size : Object.keys(t.sizes)[0];
+  const style = input.style in FONT_STYLES ? input.style : 'script';
+  const colors = input.colors in t.colors ? input.colors : Object.keys(t.colors)[0];
+  return { t, values, size, style, colors };
+}
+
+async function build(key, input) {
+  const w = await wasm(), k = makeKit(w), { Manifold } = w;
+  const n = normalize(key, input);
+  const g = n.t.build(k, n.values, n.size, n.style);
+  const base = Manifold.extrude(g.base, g.T), raised = Manifold.extrude(g.raised, g.R).translate([0, 0, g.T]);
+  const parts = { base: meshOf(base), raised: meshOf(raised) };
+  let vol = base.volume() + raised.volume(), standMesh = null;
+  if (g.stand) {
+    const st = stand(w, g.stand, g.T + g.R);
+    const sb = g.base.bounds();
+    const placed = st.translate([0, sb.min[1] - 26, 0]);
+    vol += placed.volume(); standMesh = meshOf(placed);
+  }
+  return { ...n, g, parts, standMesh, grams: vol / 1000 * 1.24 * 0.8, svg: svgOf(g, n.t.colors[n.colors]) };
+}
+
+function meshOf(m) {
+  const g = m.getMesh(), n = g.numProp, v = g.vertProperties, t = g.triVerts;
+  const verts = []; for (let i = 0; i < v.length; i += n) verts.push([v[i], v[i + 1], v[i + 2]]);
+  const tris = []; for (let i = 0; i < t.length; i += 3) tris.push([t[i], t[i + 1], t[i + 2]]);
+  return { verts, tris };
+}
+const triList = mesh => mesh.tris.map(([a, b, c]) => [mesh.verts[a], mesh.verts[b], mesh.verts[c]]);
+
+function svgOf(g, [c1, c2]) {
+  const d = cs => cs.toPolygons().map(p => 'M' + p.map(([x, y]) => `${x.toFixed(2)},${(-y).toFixed(2)}`).join('L') + 'Z').join('');
+  const b = g.base.bounds(), pad = 3;
+  const x0 = b.min[0] - pad, y0 = -b.max[1] - pad, vw = b.max[0] - b.min[0] + 2 * pad, vh = b.max[1] - b.min[1] + 2 * pad;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0.toFixed(1)} ${y0.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" width="${Math.round(vw * 6)}" height="${Math.round(vh * 6)}">` +
+    `<path d="${d(g.base)}" fill="${c1}" stroke="#999" stroke-width=".3" fill-rule="evenodd"/>` +
+    `<path d="${d(g.raised)}" fill="${c2}" fill-rule="nonzero"/></svg>`;
+}
+
+function threeMF(objects) {
+  // objects: [{ name, parts: [{ name, mesh }] }] -> one build item per object, parts as components
+  const enc = s => new TextEncoder().encode(s);
+  let id = 0; const res = [], items = [];
+  for (const o of objects) {
+    const ids = o.parts.map(p => {
+      id++;
+      res.push(`<object id="${id}" type="model" name="${p.name}"><mesh><vertices>` +
+        p.mesh.verts.map(v => `<vertex x="${v[0].toFixed(4)}" y="${v[1].toFixed(4)}" z="${v[2].toFixed(4)}"/>`).join('') + '</vertices><triangles>' +
+        p.mesh.tris.map(t => `<triangle v1="${t[0]}" v2="${t[1]}" v3="${t[2]}"/>`).join('') + '</triangles></mesh></object>');
+      return id;
+    });
+    id++; res.push(`<object id="${id}" type="model" name="${o.name}"><components>${ids.map(i => `<component objectid="${i}"/>`).join('')}</components></object>`);
+    items.push(`<item objectid="${id}"/>`);
+  }
+  const model = `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources>${res.join('')}</resources><build>${items.join('')}</build></model>`;
+  return core.zipStore([
+    { name: '[Content_Types].xml', data: enc('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>') },
+    { name: '_rels/.rels', data: enc('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>') },
+    { name: '3D/3dmodel.model', data: enc(model) },
+  ]);
+}
+
+const slug = vals => Object.values(vals).filter(Boolean).join('_').normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'print';
+
+// Zip for one job: 3MF + STLs + work order. meta: { ref, qty }
+async function makeZip(key, input, meta = {}) {
+  const b = await build(key, input), tag = `${key}_${slug(b.values)}`, enc = s => new TextEncoder().encode(s);
+  const objects = [{ name: key, parts: [{ name: 'base', mesh: b.parts.base }, { name: 'raised', mesh: b.parts.raised }] }];
+  if (b.standMesh) objects.push({ name: 'stand', parts: [{ name: 'stand', mesh: b.standMesh }] });
+  const files = [
+    { name: `${tag}.3mf`, data: threeMF(objects) },
+    { name: `${tag}_base.stl`, data: core.stlBinary(triList(b.parts.base), 'base') },
+    { name: `${tag}_raised.stl`, data: core.stlBinary(triList(b.parts.raised), 'raised') },
+  ];
+  if (b.standMesh) files.push({ name: `${tag}_stand.stl`, data: core.stlBinary(triList(b.standMesh), 'stand') });
+  const qty = Math.max(1, Math.min(500, parseInt(meta.qty, 10) || 1));
+  files.push({ name: 'work_order.txt', data: enc(workOrder(b, meta.ref, qty, tag)) });
+  return { name: `${tag}.zip`, data: Buffer.from(core.zipStore(files)), build: b, files };
+}
+
+function workOrder(b, ref, qty, tag) {
+  return `WORK ORDER - ${b.t.name}\n${ref ? 'Order ' + ref + '  |  ' : ''}${new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York' })}\n\n` +
+    b.t.fields.map(f => `${(f.label + ':').padEnd(28)}${b.values[f.key] || '(none)'}`).join('\n') +
+    `\n\nSize:   ${b.t.sizes[b.size]}\n${b.t.style ? 'Font:   ' + FONT_STYLES[b.style] + '\n' : ''}Colors: ${b.colors} (base / raised)\nQty:    ${qty}\nFilament est: ${b.grams.toFixed(1)} g each, ${(b.grams * qty).toFixed(0)} g total\n\n` +
+    `Bambu Studio: open ${tag}.3mf. Each piece loads as one object with parts; set part 1 (base${b.standMesh ? ', and the stand' : ''}) to the base color and part 2 (raised) to the accent color.\n`;
+}
+
+async function preview(key, input) {
+  const b = await build(key, input);
+  return { svg: b.svg, grams: b.grams, values: b.values, stand: !!b.standMesh };
+}
+
+
+// ---------- batch plates ----------
+// entries: [{ key, input, qty, label }] -> zip of 3MF plates, pieces packed in rows on a
+// bed x bed mm plate (stands included). Same colors should be batched together.
+const shiftMesh = (m, dx, dy) => ({ verts: m.verts.map(([x, y, z]) => [x + dx, y + dy, z]), tris: m.tris });
+const bounds = meshes => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const m of meshes) for (const [x, y] of m.verts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; };
+
+async function makeBatch(entries, bed = 250, gap = 4) {
+  const pieces = [];
+  for (const e of entries) {
+    const b = await build(e.key, e.input);
+    const n = Math.max(1, Math.min(500, parseInt(e.qty, 10) || 1));
+    for (let i = 0; i < n; i++) {
+      pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised], stand: b.standMesh, grams: b.grams });
+    }
+  }
+  // each piece (+ its stand) as one footprint; shelf-pack into plates
+  const plates = [[]]; let x = gap, y = gap, row = 0, total = 0;
+  for (const p of pieces) {
+    const all = [...p.parts, ...(p.stand ? [p.stand] : [])], bb = bounds(all);
+    const w = bb.x1 - bb.x0, hgt = bb.y1 - bb.y0;
+    if (w > bed - 2 * gap || hgt > bed - 2 * gap) throw new Error(`${p.label} is larger than the ${bed} mm bed.`);
+    if (x + w > bed - gap) { x = gap; y += row + gap; row = 0; }
+    if (y + hgt > bed - gap) { plates.push([]); x = gap; y = gap; row = 0; }
+    const dx = x - bb.x0, dy = y - bb.y0;
+    plates[plates.length - 1].push({ ...p, dx, dy });
+    x += w + gap; row = Math.max(row, hgt); total += p.grams;
+  }
+  const files = plates.map((pl, i) => {
+    const objects = [];
+    pl.forEach((p, j) => {
+      objects.push({ name: `${p.label} ${j + 1}`, parts: [{ name: 'base', mesh: shiftMesh(p.parts[0], p.dx, p.dy) }, { name: 'raised', mesh: shiftMesh(p.parts[1], p.dx, p.dy) }] });
+      if (p.stand) objects.push({ name: `stand ${j + 1}`, parts: [{ name: 'stand', mesh: shiftMesh(p.stand, p.dx, p.dy) }] });
+    });
+    return { name: `plate_${i + 1}_of_${plates.length}.3mf`, data: threeMF(objects) };
+  });
+  return { data: Buffer.from(core.zipStore(files)), plates: plates.length, pieces: pieces.length, grams: total };
+}
+
+const catalog = () => Object.entries(TEMPLATES).map(([key, t]) => ({ key, name: t.name, sku: t.sku, fields: t.fields, sizes: t.sizes, colors: t.colors, style: !!t.style, upper: !!t.upper }));
+const bySku = sku => Object.keys(TEMPLATES).find(k => sku && String(sku).toUpperCase().startsWith(TEMPLATES[k].sku));
+
+module.exports = { TEMPLATES, FONT_STYLES, catalog, bySku, build, makeZip, makeBatch, preview, normalize };

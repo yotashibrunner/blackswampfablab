@@ -1,0 +1,297 @@
+// Print jobs: Etsy orders (webhook + polling) -> template files -> Telegram alert.
+// Everything is inert until the env vars are set:
+//   ETSY_KEYSTRING, ETSY_SHARED_SECRET   (Etsy app, "Your Apps" page)
+//   ETSY_WEBHOOK_SECRET                  (optional, whsec_... from the Webhook portal)
+//   TELEGRAM_BOT_TOKEN                   (from @BotFather)
+//   TELEGRAM_CHAT_ID                     (optional; auto-detected from your first message to the bot)
+//   BASE_URL                             (already used by the site)
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { db, DATA_DIR, getSetting, setSetting } = require('./db');
+const T = require('./templates');
+
+const JOB_DIR = path.join(DATA_DIR, 'jobs');
+fs.mkdirSync(JOB_DIR, { recursive: true });
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS print_jobs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  source TEXT NOT NULL DEFAULT 'manual',   -- etsy | manual
+  ref TEXT,                                -- Etsy receipt id / order ref
+  line_id TEXT,                            -- Etsy transaction id
+  template TEXT,
+  input TEXT DEFAULT '{}',                 -- template fields + size/style/colors
+  qty INTEGER DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'ready',    -- ready | review | printed | shipped | cancelled
+  note TEXT DEFAULT '',
+  raw TEXT DEFAULT '',                     -- buyer's original personalization text
+  buyer TEXT DEFAULT '',
+  title TEXT DEFAULT '',
+  ship_by TEXT,
+  grams REAL,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  printed_at TEXT,
+  UNIQUE(source, line_id)
+);`);
+
+const STATUS = { ready: 'Ready to print', review: 'Needs review', printed: 'Printed', shipped: 'Shipped', cancelled: 'Cancelled' };
+const zipPath = id => path.join(JOB_DIR, `${id}.zip`);
+const getJob = id => { const j = db.prepare('SELECT * FROM print_jobs WHERE id = ?').get(id); if (j) j.input = JSON.parse(j.input || '{}'); return j; };
+
+// ---------- file generation ----------
+async function renderJob(id) {
+  const j = getJob(id);
+  if (!j || !j.template) return null;
+  try {
+    const z = await T.makeZip(j.template, j.input, { ref: j.ref ? `${j.source === 'etsy' ? 'Etsy ' : ''}#${j.ref}` : '', qty: j.qty });
+    fs.writeFileSync(zipPath(id), z.data);
+    db.prepare('UPDATE print_jobs SET grams = ?, input = ? WHERE id = ?').run(z.build.grams, JSON.stringify({ ...j.input, ...z.build.values, size: z.build.size, style: z.build.style, colors: z.build.colors }), id);
+    return z;
+  } catch (e) {
+    db.prepare("UPDATE print_jobs SET status = 'review', note = ? WHERE id = ?").run('Could not build: ' + e.message, id);
+    return null;
+  }
+}
+
+async function pngPreview(svg) {
+  try { return await require('sharp')(Buffer.from(svg)).resize({ width: 900, withoutEnlargement: false }).flatten({ background: '#ffffff' }).png().toBuffer(); }
+  catch { return null; }
+}
+
+// ---------- personalization parsing ----------
+const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+// Buyer text "NORTH POLE / ABC 123 / 2026" -> fields in template order.
+function parsePersonalization(tpl, text) {
+  const t = T.TEMPLATES[tpl], fields = t.fields;
+  const clean = String(text || '').replace(/not requested on this item\.?/i, '').trim();
+  if (!clean) return { error: 'No personalization text.' };
+  let parts = clean.split(/\s*(?:\/|\||\n|;)\s*/).map(s => s.trim()).filter(Boolean);
+  const required = fields.filter(f => f.req);
+  const out = {};
+  if (parts.length === 1 && required.length === 1) out[required[0].key] = parts[0];
+  else if (parts.length === fields.length) fields.forEach((f, i) => (out[f.key] = parts[i]));
+  else if (parts.length < fields.length && parts.length >= required.length) {
+    // fill required fields first, in order; leftovers go to the remaining fields in order
+    const order = [...required, ...fields.filter(f => !f.req)];
+    order.slice(0, parts.length).sort((a, b) => fields.indexOf(a) - fields.indexOf(b)).forEach((f, i) => (out[f.key] = parts[i]));
+    return { values: out, warn: `Got ${parts.length} of ${fields.length} lines; check the layout.` };
+  } else return { error: `Expected ${fields.length} lines separated by "/", got ${parts.length}.` };
+  const long = fields.filter(f => out[f.key] && out[f.key].length > f.max);
+  if (long.length) return { values: out, error: long.map(f => `${f.label} is over ${f.max} characters`).join('; ') };
+  return { values: out };
+}
+
+// Etsy variation values -> size / colors / style
+function mapOptions(tpl, variations) {
+  const t = T.TEMPLATES[tpl], o = {};
+  for (const v of variations) {
+    const name = norm(v.formatted_name), val = norm(v.formatted_value);
+    if (v.property_id === 54) continue;
+    if (/colou?r/.test(name)) { const c = Object.keys(t.colors).find(c => norm(c) === val || val.includes(norm(c))); if (c) o.colors = c; }
+    else if (/style|size/.test(name)) { const s = Object.entries(t.sizes).find(([k, l]) => val.split(' ')[0] && (norm(k) === val.split(' ')[0] || norm(l).startsWith(val.split(' ')[0]))); if (s) o.size = s[0]; }
+    else if (/font/.test(name)) o.style = /serif|classic|block/.test(val) ? 'serif' : 'script';
+  }
+  return o;
+}
+
+// One Etsy transaction -> job (idempotent on transaction id)
+async function addEtsyTransaction(receipt, tx) {
+  const tpl = T.bySku(tx.sku);
+  if (!tpl) return null; // not a template product
+  const exists = db.prepare("SELECT id FROM print_jobs WHERE source = 'etsy' AND line_id = ?").get(String(tx.transaction_id));
+  if (exists) return null;
+  const pers = (tx.variations || []).filter(v => v.property_id === 54 || /personali[sz]ation/i.test(v.formatted_name || ''));
+  const raw = pers.map(v => v.formatted_value).join(' / ');
+  const p = parsePersonalization(tpl, raw);
+  const input = { ...(p.values || {}), ...mapOptions(tpl, tx.variations || []) };
+  const status = p.error ? 'review' : 'ready';
+  const note = p.error || p.warn || '';
+  const shipBy = tx.expected_ship_date ? new Date(tx.expected_ship_date * 1000).toISOString().slice(0, 10) : null;
+  const r = db.prepare(`INSERT OR IGNORE INTO print_jobs (source, ref, line_id, template, input, qty, status, note, raw, buyer, title, ship_by)
+    VALUES ('etsy', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(String(receipt.receipt_id), String(tx.transaction_id), tpl, JSON.stringify(input),
+    tx.quantity || 1, status, note, raw, receipt.name || '', tx.title || '', shipBy);
+  if (!r.changes) return null;
+  const id = r.lastInsertRowid;
+  const z = status === 'ready' ? await renderJob(id) : null;
+  await alertJob(id, z);
+  return id;
+}
+
+// ---------- Telegram ----------
+const tgToken = () => process.env.TELEGRAM_BOT_TOKEN;
+const tgChat = () => process.env.TELEGRAM_CHAT_ID || getSetting('telegram_chat_id');
+async function tg(method, form) {
+  const r = await fetch(`https://api.telegram.org/bot${tgToken()}/${method}`, { method: 'POST', body: form });
+  const j = await r.json().catch(() => ({}));
+  if (!j.ok) throw new Error(`Telegram ${method}: ${j.description || r.status}`);
+  return j.result;
+}
+async function detectChat() {
+  if (!tgToken()) throw new Error('TELEGRAM_BOT_TOKEN is not set.');
+  const ups = await tg('getUpdates', new FormData());
+  const m = ups.reverse().find(u => u.message?.chat?.id);
+  if (!m) throw new Error('No messages yet. Send your bot any message in Telegram, then try again.');
+  setSetting('telegram_chat_id', String(m.message.chat.id));
+  return m.message.chat.id;
+}
+async function send(text, files = []) {
+  if (!tgToken()) return false;
+  let chat = tgChat();
+  if (!chat) { try { chat = await detectChat(); } catch (e) { console.warn(e.message); return false; } }
+  const [first, ...rest] = files;
+  const caption = text.slice(0, 1000);
+  if (first && first.kind === 'photo') {
+    const f = new FormData(); f.set('chat_id', chat); f.set('caption', caption); f.set('parse_mode', 'HTML'); f.set('photo', new Blob([first.data]), first.name);
+    await tg('sendPhoto', f);
+  } else {
+    const f = new FormData(); f.set('chat_id', chat); f.set('text', text); f.set('parse_mode', 'HTML'); f.set('disable_web_page_preview', 'true');
+    await tg('sendMessage', f);
+  }
+  for (const d of (first && first.kind === 'photo' ? rest : files)) {
+    const f = new FormData(); f.set('chat_id', chat); f.set('document', new Blob([d.data]), d.name);
+    await tg('sendDocument', f);
+  }
+  return true;
+}
+const h = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+async function alertJob(id, z) {
+  const j = getJob(id);
+  if (!j || !tgToken()) return;
+  const t = T.TEMPLATES[j.template];
+  const base = (process.env.BASE_URL || '').replace(/\/$/, '');
+  const lines = t.fields.map(f => `${h(f.label)}: <b>${h(j.input[f.key] || '—')}</b>`).join('\n');
+  const head = j.status === 'review' ? '⚠️ <b>NEEDS REVIEW</b>' : '🖨️ <b>Ready to print</b>';
+  const text = `${head} · ${h(t.name)}\n${j.source === 'etsy' ? 'Etsy order #' + h(j.ref) : 'Job #' + id}${j.buyer ? ' · ' + h(j.buyer) : ''}\n\n${lines}\n` +
+    `Colors: ${h(j.input.colors || '—')} · Qty ${j.qty}${j.ship_by ? ' · Ship by ' + j.ship_by : ''}` +
+    (j.note ? `\n\n${h(j.note)}` : '') + (j.status === 'review' && j.raw ? `\nBuyer wrote: <i>${h(j.raw)}</i>` : '') +
+    (base ? `\n\n${base}/admin/jobs/${id}` : '');
+  const files = [];
+  try {
+    if (z) {
+      const png = await pngPreview(z.build.svg);
+      if (png) files.push({ kind: 'photo', name: `job${id}.png`, data: png });
+      files.push({ kind: 'doc', name: z.files[0].name, data: z.files[0].data });
+    }
+    await send(text, files);
+  } catch (e) { console.error('telegram alert failed', e.message); }
+}
+
+// ---------- Etsy API ----------
+const etsyKey = () => process.env.ETSY_KEYSTRING;
+const apiKeyHeader = () => `${process.env.ETSY_KEYSTRING}:${process.env.ETSY_SHARED_SECRET}`;
+const etsyConfigured = () => !!(process.env.ETSY_KEYSTRING && process.env.ETSY_SHARED_SECRET);
+const etsyConnected = () => !!(getSetting('etsy_refresh') && getSetting('etsy_shop_id'));
+const redirectUri = () => (process.env.BASE_URL || '').replace(/\/$/, '') + '/admin/etsy/callback';
+const b64url = b => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+function etsyAuthUrl() {
+  const verifier = b64url(crypto.randomBytes(48)), state = b64url(crypto.randomBytes(16));
+  setSetting('etsy_pkce', JSON.stringify({ verifier, state, at: Date.now() }));
+  const q = new URLSearchParams({ response_type: 'code', client_id: etsyKey(), redirect_uri: redirectUri(), scope: 'transactions_r shops_r',
+    state, code_challenge: b64url(crypto.createHash('sha256').update(verifier).digest()), code_challenge_method: 'S256' });
+  return 'https://www.etsy.com/oauth/connect?' + q;
+}
+
+async function tokenRequest(params) {
+  const r = await fetch('https://api.etsy.com/v3/public/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'x-api-key': apiKeyHeader() }, body: new URLSearchParams({ client_id: etsyKey(), ...params }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error('Etsy token error: ' + (j.error_description || j.error || r.status));
+  setSetting('etsy_access', j.access_token);
+  setSetting('etsy_refresh', j.refresh_token);
+  setSetting('etsy_expires', String(Date.now() + (j.expires_in - 120) * 1000));
+  return j;
+}
+
+async function etsyCallback(code, state) {
+  const p = JSON.parse(getSetting('etsy_pkce') || '{}');
+  if (!p.state || p.state !== state || Date.now() - p.at > 15 * 60e3) throw new Error('Connect link expired, try again.');
+  const tok = await tokenRequest({ grant_type: 'authorization_code', redirect_uri: redirectUri(), code, code_verifier: p.verifier });
+  setSetting('etsy_pkce', '');
+  const userId = String(tok.access_token).split('.')[0];
+  const shop = await etsyGet(`/users/${userId}/shops`);
+  const s = shop.results ? shop.results[0] : shop;
+  if (!s || !s.shop_id) throw new Error('No Etsy shop found on this account.');
+  setSetting('etsy_shop_id', String(s.shop_id));
+  setSetting('etsy_shop_name', s.shop_name || '');
+  if (!getSetting('etsy_since')) setSetting('etsy_since', String(Math.floor(Date.now() / 1000) - 3 * 86400));
+  return s;
+}
+
+async function accessToken() {
+  if (Number(getSetting('etsy_expires') || 0) > Date.now() && getSetting('etsy_access')) return getSetting('etsy_access');
+  const tok = await tokenRequest({ grant_type: 'refresh_token', refresh_token: getSetting('etsy_refresh') });
+  return tok.access_token;
+}
+
+async function etsyGet(p) {
+  const url = p.startsWith('http') ? p : 'https://api.etsy.com/v3/application' + p;
+  const r = await fetch(url, { headers: { 'x-api-key': apiKeyHeader(), Authorization: 'Bearer ' + (await accessToken()) } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`Etsy ${r.status}: ${j.error || JSON.stringify(j).slice(0, 200)}`);
+  return j;
+}
+
+async function processReceipt(rc) {
+  const added = [];
+  if (!rc.is_paid && rc.status !== 'Paid' && rc.status !== 'Completed') return added;
+  for (const tx of rc.transactions || []) { const id = await addEtsyTransaction(rc, tx); if (id) added.push(id); }
+  return added;
+}
+
+let syncing = false;
+async function syncEtsy() {
+  if (!etsyConfigured() || !etsyConnected() || syncing) return { skipped: true };
+  syncing = true;
+  try {
+    const shop = getSetting('etsy_shop_id');
+    const since = Math.max(Number(getSetting('etsy_since') || 0), Math.floor(Date.now() / 1000) - 30 * 86400);
+    let offset = 0, added = [], startedAt = Math.floor(Date.now() / 1000);
+    for (let page = 0; page < 10; page++) {
+      const j = await etsyGet(`/shops/${shop}/receipts?was_paid=true&min_created=${since}&limit=50&offset=${offset}`);
+      for (const rc of j.results || []) added = added.concat(await processReceipt(rc));
+      if (!j.results || j.results.length < 50) break;
+      offset += 50;
+    }
+    setSetting('etsy_since', String(startedAt - 2 * 86400)); // overlap; dedupe makes re-reads harmless
+    setSetting('etsy_last_sync', new Date().toISOString());
+    return { added: added.length };
+  } finally { syncing = false; }
+}
+
+function verifyWebhook(headers, raw) {
+  const secret = process.env.ETSY_WEBHOOK_SECRET;
+  if (!secret) return false;
+  const id = headers['webhook-id'], ts = headers['webhook-timestamp'], sig = headers['webhook-signature'];
+  if (!id || !ts || !sig || Math.abs(Date.now() / 1000 - Number(ts)) > 600) return false;
+  const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');
+  const expect = crypto.createHmac('sha256', key).update(`${id}.${ts}.${raw}`).digest('base64');
+  return sig.split(' ').some(s => { const v = s.split(',')[1] || ''; return v.length === expect.length && crypto.timingSafeEqual(Buffer.from(v), Buffer.from(expect)); });
+}
+
+async function handleWebhook(body) {
+  if (body.event_type !== 'order.paid' || !body.resource_url) return;
+  if (!/^https:\/\/(openapi|api)\.etsy\.com\/v3\/application\/shops\/\d+\/receipts\/\d+$/.test(body.resource_url)) return;
+  if (String(body.shop_id) !== getSetting('etsy_shop_id')) return;
+  await processReceipt(await etsyGet(body.resource_url));
+}
+
+function startPolling() {
+  const run = () => syncEtsy().catch(e => console.error('etsy sync', e.message));
+  setTimeout(run, 20e3);
+  setInterval(run, 10 * 60e3);
+}
+
+// manual job (from the Make page)
+async function addManualJob(template, input, qty, ref) {
+  const r = db.prepare("INSERT INTO print_jobs (source, ref, template, input, qty, status) VALUES ('manual', ?, ?, ?, ?, 'ready')")
+    .run(ref || '', template, JSON.stringify(input), qty || 1);
+  await renderJob(r.lastInsertRowid);
+  return r.lastInsertRowid;
+}
+
+module.exports = { STATUS, getJob, zipPath, renderJob, alertJob, addManualJob, addEtsyTransaction, parsePersonalization, mapOptions,
+  etsyConfigured, etsyConnected, etsyAuthUrl, etsyCallback, syncEtsy, verifyWebhook, handleWebhook, startPolling,
+  detectChat, send, tgReady: () => !!tgToken(), tgChat, pngPreview };
