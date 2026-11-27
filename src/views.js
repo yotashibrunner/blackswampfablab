@@ -68,7 +68,7 @@ ${ann && !admin ? `<div class="announce">${esc(ann)}</div>` : ''}
   <nav aria-label="Main">${admin ? `
     <a href="/admin/orders">Orders</a><a href="/admin/requests">Requests</a><a href="/admin/products">Products</a><a href="/admin/photos">Photos</a><a href="/admin/settings">Settings</a><a href="/" target="_blank">View site</a>
   ` : `
-    <a class="hide-sm" href="/#how">How it works</a><a class="hide-sm" href="/gridfinity">Gridfinity</a><a href="/shop">Shop</a>
+    <a class="hide-sm" href="/#scanning">3D scanning</a><a class="hide-sm" href="/#how">How it works</a><a href="/gridfinity">Gridfinity</a>
     <a href="/cart" class="cart-link">Cart <span id="cart-count">0</span></a>
     <a class="btn small-btn" href="/request">Get a quote</a>`}
   </nav>
@@ -76,10 +76,10 @@ ${ann && !admin ? `<div class="announce">${esc(ann)}</div>` : ''}
 <main id="main"${bare ? '' : ' class="wrap page"'}>${body}</main>
 ${admin ? '' : `<footer class="foot"><div class="wrap foot-grid">
   <div class="foot-brand"><img src="/static/brand/bsfl-logo-horizontal-reverse.svg" alt="${esc(name)}" width="260" height="61">
-    <p>3D scanning and printing in Toledo, Ohio.</p>
+    <p>3D scanning, reverse engineering and printing in Toledo, Ohio.</p>
     ${contact ? `<p><a href="mailto:${esc(contact)}">${esc(contact)}</a></p>` : ''}</div>
   <div><h2>Services</h2><a href="/request?type=scan">3D scanning</a><a href="/request?type=custom_print">3D printing</a><a href="/request?type=design">Reverse engineering</a><a href="/request?type=part_request">Part reproduction</a></div>
-  <div><h2>Shop</h2><a href="/gridfinity#bins">Gridfinity bins</a><a href="/gridfinity#drawer">Custom drawer</a>${cats.map(c => `<a href="/shop?c=${esc(c.key)}">${esc(navLabel(c.label))}</a>`).join('')}<a href="/shop?type=stl">Printable files</a></div>
+  <div><h2>Gridfinity</h2><a href="/gridfinity#bins">Bins</a><a href="/gridfinity#drawer">Custom drawer</a></div>
 </div><div class="wrap legal"><span>© ${new Date().getFullYear()} ${esc(name)}</span><span>Brand and model names describe fitment only. Replacement parts are aftermarket and not made by the original manufacturer.</span></div></footer>`}
 </body></html>`;
 }
@@ -196,7 +196,7 @@ function shop(products, { c, type, q }) {
   return layout(cur ? cur.label : 'Shop', `
   <div class="page-head"><h1>${esc(cur ? cur.label : type === 'stl' ? 'STL downloads' : 'Parts catalog')}</h1></div>
   ${!c && !type && !q ? `<div class="gf-promo"><a href="/gridfinity#bins"><b>Gridfinity bins</b><span>Any size, four rim colors, sold individually</span></a><a href="/gridfinity#drawer"><b>Custom drawer</b><span>Enter your drawer size, see the grid and price</span></a></div>` : ''}
-  <div class="filters"><div class="chips">${tab('/shop', 'All', !c && !type)}${cats.map(x => tab(`/shop?c=${x.key}`, navLabel(x.label), c === x.key)).join('')}${tab('/shop?type=stl', 'STL files', type === 'stl')}</div>
+  <div class="filters"><div class="chips">${tab('/shop', 'All', !c && !type)}${cats.map(x => tab(`/shop?c=${x.key}`, navLabel(x.label), c === x.key)).join('')}</div>
   <form action="/shop" class="search"><input name="q" value="${esc(q || '')}" placeholder="Search by part, year or OEM #"></form></div>
   <p class="count muted small">${products.length} item${products.length === 1 ? '' : 's'}</p>
   ${products.length ? `<div class="grid">${products.map(productCard).join('')}</div>` : `<div class="empty"><p>Nothing here yet.</p><a class="btn" href="/request?type=part_request">Request it</a></div>`}`);
@@ -348,6 +348,8 @@ function gridfinityPage(cfg) {
     <p class="lede">Bins printed to order with your choice of rim color, and full drawer layouts cut to fit your drawer. Everything fits the standard 42 mm Gridfinity grid, so you can add and rearrange bins anytime.</p>
     <p class="gf-jump"><a href="#bins">Single bins</a><a href="#drawer">Custom drawer</a></p>
   </div>
+  <div class="gf-photos">${[['gf-drawer', 'A full drawer of black bins with red rims'], ['gf-baseplate', 'A printed baseplate cut to fit a tool drawer'], ['gf-bin-2x2', 'A 2x2 bin on the baseplate'], ['gf-bin-1x3', 'A 1x3 bin on the baseplate']]
+    .map(([n, a]) => `<img src="/static/img/${n}-800.webp" srcset="/static/img/${n}-800.webp 800w, /static/img/${n}-1600.webp 1600w" sizes="(max-width:800px) 50vw, 25vw" alt="${a}" loading="lazy" decoding="async">`).join('')}</div>
 
   <section class="gf-block" id="bins">
     <div class="gf-visual">

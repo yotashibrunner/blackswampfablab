@@ -362,3 +362,6 @@ body:not(.admin) .announce { background: var(--amber); color: #1B2E24; font-weig
 body:not(.admin) .logo { flex-shrink: 0; }
 @media (max-width: 720px) { body:not(.admin) .nav .wrap, body:not(.admin) .wrap.nav { padding: 0 18px; } body:not(.admin) nav .btn.small-btn { padding: 9px 14px; font-size: 14px; } }
 @media (max-width: 420px) { body:not(.admin) nav { gap: 10px; } body:not(.admin) .wrap.nav { gap: 10px; padding: 0 14px; } body:not(.admin) .logo img { height: 26px; } }
+.gf-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 8px 0 40px; }
+.gf-photos img { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 10px; }
+@media (max-width: 800px) { .gf-photos { grid-template-columns: repeat(2, 1fr); } }
