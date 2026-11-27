@@ -466,4 +466,46 @@ router.post('/settings', (req, res) => {
   res.redirect('/admin/settings?ok=1');
 });
 
+// ---------- plate generator (license plate ornaments / keychains) ----------
+const plates = require('./plates');
+const PLATE_COLORS = { 'White / Red': ['#f2f2f2', '#c8102e'], 'White / Navy': ['#f2f2f2', '#1f3a93'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Yellow / Black': ['#f5c400', '#1d1d1d'] };
+const plateOpts = q => ({ main: q.main, top: q.top, bottom: q.bottom, size: q.size, ref: String(q.ref || '').slice(0, 40), colors: q.colors in PLATE_COLORS ? q.colors : '', qty: Math.max(1, Math.min(99, parseInt(q.qty, 10) || 1)) });
+
+router.get('/plates', (req, res) => {
+  const q = { main: 'ABC 123', top: 'NORTH POLE', bottom: '2026', size: 'ornament', colors: 'White / Red', qty: 1, ref: '', ...req.query };
+  const sel = (name, opts, cur) => `<select name="${name}">${opts.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  res.send(page('Plate generator', `<h1 class="page">Plate generator</h1>
+  <p class="muted">Type the lines, check the preview, download. The zip has a 2-part 3MF for Bambu Studio, base + raised STLs, and a work order.</p>
+  <div class="two"><form class="form" id="pf" method="get" action="/admin/plates/download">
+    <label>Top line <span class="muted small">(up to ${plates.LIMITS.top})</span><input name="top" maxlength="${plates.LIMITS.top}" value="${esc(q.top)}"></label>
+    <label>Plate text <span class="muted small">(best at 8 or fewer)</span><input name="main" maxlength="${plates.LIMITS.main}" value="${esc(q.main)}" required></label>
+    <label>Bottom line <span class="muted small">(up to ${plates.LIMITS.bottom})</span><input name="bottom" maxlength="${plates.LIMITS.bottom}" value="${esc(q.bottom)}"></label>
+    <label>Size${sel('size', Object.entries(plates.SIZES).map(([k, s]) => [k, s.label]), q.size)}</label>
+    <label>Colors${sel('colors', Object.keys(PLATE_COLORS).map(k => [k, k]), q.colors)}</label>
+    <label>Qty<input name="qty" type="number" min="1" max="99" value="${esc(q.qty)}"></label>
+    <label>Order ref <span class="muted small">(optional, e.g. Etsy #)</span><input name="ref" value="${esc(q.ref)}"></label>
+    <button class="btn">Download print files</button></form>
+    <div><h2>Preview</h2><div id="pv" style="background:#fafafa;border-radius:8px;padding:16px;min-height:160px"></div><p class="small muted" id="pg"></p></div></div>
+  <script>
+  const f=document.getElementById('pf'),pv=document.getElementById('pv'),pg=document.getElementById('pg'),C=${JSON.stringify(PLATE_COLORS)};let t;
+  async function go(){const u=new URLSearchParams(new FormData(f));const r=await fetch('/admin/plates/preview?'+u);const j=await r.json();
+    if(j.error){pv.innerHTML='<p class="small">'+j.error+'</p>';pg.textContent='';return;}
+    const c=C[f.colors.value]||C['White / Red'];pv.style.setProperty('--c1',c[0]);pv.style.setProperty('--c2',c[1]);pv.innerHTML=j.svg;pg.textContent='About '+j.grams.toFixed(1)+' g of filament each.';}
+  f.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(go,250);});go();
+  </script>`));
+});
+
+router.get('/plates/preview', async (req, res) => {
+  try { res.json(await plates.preview(plateOpts(req.query))); } catch (e) { res.json({ error: e.message }); }
+});
+
+router.get('/plates/download', async (req, res) => {
+  try {
+    const z = await plates.plateZip(plateOpts(req.query));
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${z.name}"`);
+    res.send(z.data);
+  } catch (e) { res.status(400).send(page('Plate generator', `<div class="notice err">${esc(e.message)}</div><p><a href="/admin/plates">Back</a></p>`)); }
+});
+
 module.exports = router;

@@ -66,7 +66,7 @@ ${ann && !admin ? `<div class="announce">${esc(ann)}</div>` : ''}
 <header class="top"><div class="wrap nav">
   <a class="logo" href="${admin ? '/admin' : '/'}" aria-label="${esc(name)}, home"><img src="/static/brand/bsfl-logo-horizontal-${admin ? 'nosub' : 'reverse'}.svg" alt="${esc(name)}" width="176" height="41">${admin ? '<span class="admin-tag">Admin</span>' : ''}</a>
   <nav aria-label="Main">${admin ? `
-    <a href="/admin/orders">Orders</a><a href="/admin/requests">Requests</a><a href="/admin/products">Products</a><a href="/admin/photos">Photos</a><a href="/admin/settings">Settings</a><a href="/" target="_blank">View site</a>
+    <a href="/admin/orders">Orders</a><a href="/admin/requests">Requests</a><a href="/admin/products">Products</a><a href="/admin/plates">Plates</a><a href="/admin/photos">Photos</a><a href="/admin/settings">Settings</a><a href="/" target="_blank">View site</a>
   ` : `
     <a class="hide-sm" href="/#scanning">3D scanning</a><a class="hide-sm" href="/#how">How it works</a><a href="/gridfinity">Gridfinity</a>
     <a href="/cart" class="cart-link">Cart <span id="cart-count">0</span></a>
