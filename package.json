@@ -11,9 +11,12 @@
     "node": "22.x"
   },
   "dependencies": {
+    "@fontsource/roboto-condensed": "^5.3.0",
     "better-sqlite3": "^11.7.0",
     "express": "^4.21.2",
+    "manifold-3d": "^3.5.5",
     "multer": "^2.0.2",
+    "opentype.js": "^2.0.0",
     "sharp": "^0.33.5",
     "stripe": "^17.5.0"
   }
