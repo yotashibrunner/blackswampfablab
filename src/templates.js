@@ -314,7 +314,7 @@ const TEMPLATES = {
   node_case: {
     name: 'Meshtastic node case (Heltec V4 + GPS + battery)', sku: 'BSFL-NODE', sizeLabel: 'Battery',
     fields: [{ key: 'name', label: 'Callsign / name on lid', max: 12, def: 'NODE 01' }],
-    sizes: { b3000: '3000 mAh (up to 69 x 37 x 12 mm)', b2000: '2000 mAh 103450 (50 x 34 x 10 mm)' },
+    sizes: { b3000: '3000 mAh (up to 69 x 37 x 12 mm)', b2000: '2000 mAh 103450 (50 x 34 x 10 mm)', b3000ip: 'Sealed / IP65 design, 3000 mAh (gaskets, window, no buttons)' },
     colors: { 'Black / Orange': ['#1d1d1d', '#e8731f'], 'Black / Green': ['#1d1d1d', '#3fbf4f'], 'OD Green / Black': ['#4b5320', '#1d1d1d'], 'Tan / Black': ['#c2a878', '#1d1d1d'],
       'Gray / Orange': ['#6b6e70', '#e8731f'], 'White / Black': ['#f4f4f2', '#1d1d1d'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Blue / White': ['#2554c7', '#f4f4f2'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Black / White': ['#1d1d1d', '#f4f4f2'] },
     upper: true,
@@ -322,19 +322,21 @@ const TEMPLATES = {
     // bracket), bottom parts 3.6, USB-C + PRG/RST at x=0 end, LoRa IPEX at the tapered end.
     D: { Wt: 2.4, L: 80, Wi: 39, Ro: 4, floor: 1.6, deckT: 1.2, under: 3.9, pcb: 1.6, top: 5.5, lidT: 1.6, bx: 1.2, BL: 51.69, BW: 25.4 },
     Z(size) {
-      const d = this.D, z = { bay: size === 'b2000' ? 10.6 : 12.6 };
+      const d = this.D, ip = /ip$/.test(size), z = { ip, g: ip ? 0.7 : 0, lidT: ip ? 2.4 : d.lidT, bay: (size === 'b2000' ? 10.6 : 12.6) + (ip ? 0.7 : 0) };
       z.deck0 = d.floor + z.bay; z.deck1 = z.deck0 + d.deckT; z.pcb0 = z.deck1 + d.under; z.pcb1 = z.pcb0 + d.pcb;
-      z.br = z.pcb1 + d.top; z.li = z.br + 0.2; z.top = z.li + d.lidT; return z;
+      z.br = z.pcb1 + d.top; z.li = z.br + 0.2; z.top = z.li + z.lidT; return z;
     },
     build(k, v, size) {
       const d = this.D, L = d.L, cx = L / 2;
       const win = k.rrect(24.4, 13.6, 1, d.bx + 31.35, 1.4);
       const btn = [7.95, -7.95];
       const tongue = y => k.rrect(12.8, 7.6, 0.8, 7.0, y).subtract(k.rrect(12.6, 6.0, 0.6, 7.7, y));
-      const base = k.rrect(L + 2 * d.Wt, d.Wi + 2 * d.Wt, d.Ro, cx, 0).subtract(win).subtract(k.union(btn.map(tongue)));
-      const raised = k.union([...btn.map(y => k.circle(1.4, d.bx + 3.1, y)), k.text(v.name, FONTS.block, 42, 7.5, 37, -13.4, 0.05)]);
+      const ip = /ip$/.test(size);
+      let base = k.rrect(L + 2 * d.Wt, d.Wi + 2 * d.Wt, d.Ro, cx, 0).subtract(win);
+      if (!ip) base = base.subtract(k.union(btn.map(tongue)));
+      const raised = k.union([...(ip ? [] : btn.map(y => k.circle(1.4, d.bx + 3.1, y))), k.text(v.name, FONTS.block, 42, 7.5, 37, -13.4, 0.05) || k.circle(0.01, 37, -13.4)]);
       const g = { base, raised, T: 1.6, R: 0.6, W: L + 2 * d.Wt, H: d.Wi + 2 * d.Wt, partNames: ['lid', 'lid_inlay'],
-        note: 'Three prints + lid inlay. LID prints top-face DOWN (callsign inlaid flush; 3MF already flipped). TRAY prints floor down. DECK prints flat side down - run it in the accent color for a stripe. No supports.\nHardware: 4x M3x16 socket head, 4x M3 heat-set inserts (5.7 mm, OD 4.6) melted into the tray posts, SMA female bulkhead + IPEX(U.FL) pigtail ~10 cm, 915 MHz SMA antenna.\nAssembly: battery in tray -> lead up through deck slot -> board on deck rails (USB toward the cut-out end) -> GPS in deck pocket -> SMA nut in lid end wall -> lid on -> 4 screws.' };
+        note: 'Three prints + lid inlay. LID prints top-face DOWN (callsign inlaid flush; 3MF already flipped). TRAY prints floor down. DECK prints flat side down - run it in the accent color for a stripe. No supports.\nHardware: 4x M3x16 socket head, 4x M3 heat-set inserts (5.7 mm, OD 4.6) melted into the tray posts, SMA female bulkhead + IPEX(U.FL) pigtail ~10 cm, 915 MHz SMA antenna.\nAssembly: battery in tray -> lead up through deck slot -> board on deck rails (USB toward the cut-out end) -> GPS in deck pocket -> SMA nut in lid end wall -> lid on -> 4 screws.' + (ip ? '\nSEALED BUILD: print both GASKET rings + the USB PLUG in TPU 95A. Gasket A goes tray->deck, gasket B deck->lid. Glue a 29 x 19 x 1.0 mm clear acrylic window into the pocket under the OLED opening (UV glue or clear silicone, full bead). Use an SMA bulkhead with its O-ring. Print shells with 4+ walls, PETG/ASA a bit hot; brush thin epoxy inside for real dunk-proofing. No buttons on this build: in the app set screen carousel/auto-rotate. Leak-test (dunk 30 s) before selling as waterproof.' : '') };
       g.solid = w => this._solid(w, k, base, raised, size);
       return g;
     },
@@ -346,8 +348,9 @@ const TEMPLATES = {
       const postCS = k.union(posts.map(([x, y]) => k.circle(3.4, x, y)));
       const holeCS = r => k.union(posts.map(([x, y]) => k.circle(r, x, y)));
       // BASE: battery tray
-      let base = ex(outer, 0, z.deck0).subtract(ex(inner.subtract(postCS), d.floor, z.deck0 + 1))
-        .subtract(ex(holeCS(2.0), z.deck0 - 6.5, z.deck0 + 1));
+      const tz = z.deck0 - z.g; // sealed: tray top sits a gasket lower
+      let base = ex(outer, 0, tz).subtract(ex(inner.subtract(postCS), d.floor, tz + 1))
+        .subtract(ex(holeCS(2.0), tz - 6.5, tz + 1));
       const lug = ex(k.rrect(9, 10, 2, -d.Wt - 3.5, -12), 0, 6).subtract(ex(k.rrect(3.2, 6, 1, -d.Wt - 4.2, -12), -1, 7));
       base = base.add(lug);
       // DECK: plate + board rails + GPS pocket
@@ -362,15 +365,16 @@ const TEMPLATES = {
       const gx = 65.3, gy = -5.9, gps = k.rrect(21, 19, 1.5, gx, gy).subtract(k.rrect(18.6, 16.6, 0.5, gx, gy)).subtract(k.rrect(3, 7, 0.1, gx - 10, gy));
       deck = deck.add(ex(gps, z.deck1, z.deck1 + 2));
       // LID
-      let lid = ex(outer, z.deck1, z.top).subtract(ex(inner.subtract(postCS), z.deck1 - 1, z.li))
+      let lid = ex(outer, z.deck1 + z.g, z.top).subtract(ex(inner.subtract(postCS), z.deck1 - 1, z.li))
         .subtract(ex(outer.subtract(top2d).intersect(inner), z.li - 1, z.top + 1));
       lid = lid.subtract(ex(holeCS(1.7), z.deck1 - 1, z.top + 1)).subtract(ex(holeCS(3.1), z.top - 3, z.top + 1));
       // OLED window chamfer (wider at the outer face)
-      lid = lid.subtract(M.extrude(k.rrect(24.4, 13.6, 1), d.lidT + 0.02, 1, 0, [26.0 / 24.4, 15.2 / 13.6]).translate([d.bx + 31.35, 1.4, z.li - 0.01]));
+      lid = lid.subtract(M.extrude(k.rrect(24.4, 13.6, 1), z.lidT + 0.02, 1, 0, [26.0 / 24.4, 15.2 / 13.6]).translate([d.bx + 31.35, 1.4, z.li - 0.01]));
+      if (z.ip) lid = lid.subtract(ex(k.rrect(29.4, 19.4, 1.5, d.bx + 31.35, 1.4), z.li - 0.01, z.li + 1.2)); // window pocket
       // bracket press frame
-      lid = lid.add(ex(k.rrect(30, 17.5, 1.5, d.bx + 31.35, 0.6).subtract(k.rrect(26.4, 15.6, 1.2, d.bx + 31.35, 1.4)), z.br - 0.05, z.li + 0.01));
+      else lid = lid.add(ex(k.rrect(30, 17.5, 1.5, d.bx + 31.35, 0.6).subtract(k.rrect(26.4, 15.6, 1.2, d.bx + 31.35, 1.4)), z.br - 0.05, z.li + 0.01));
       // button flexures: thin the tongues from below, add nubs down to the switches
-      for (const y of [7.95, -7.95]) {
+      if (!z.ip) for (const y of [7.95, -7.95]) {
         lid = lid.subtract(ex(k.rrect(12.0, 6.0, 0.6, 7.4, y), z.li - 0.01, z.li + 0.6));
         lid = lid.add(ex(k.circle(1.6, d.bx + 3.1, y), z.pcb1 + 2.3, z.li + 0.61));
       }
@@ -388,8 +392,14 @@ const TEMPLATES = {
       // print orientation: lid flipped (top on bed), shells laid out beside it
       const flip = m => m.rotate([180, 0, 0]).translate([0, 0, z.top]);
       const H = Wi + 2 * d.Wt + 6;
-      return { base: flip(lid), raised: flip(raisedM),
-        extras: [{ name: 'tray', m: base.translate([0, H, 0]) }, { name: 'deck', m: deck.translate([0, 2 * H, -z.deck0]) }] };
+      const extras = [{ name: 'tray', m: base.translate([0, H, 0]) }, { name: 'deck', m: deck.translate([0, 2 * H, -z.deck0]) }];
+      if (z.ip) {
+        const ring = outer.offset(-0.3).subtract(inner.subtract(postCS).offset(0.4)).subtract(holeCS(1.8));
+        extras.push({ name: 'gasket_A_TPU', m: ex(ring, 0, 1.0).translate([0, -H, 0]) }, { name: 'gasket_B_TPU', m: ex(ring, 0, 1.0).translate([0, -2 * H, 0]) });
+        const plug = ex(k.rrect(12.6, 7.2, 2.9), 0, 1.2).add(ex(k.rrect(9.8, 4.6, 1.6), 1.19, 4.0)).add(ex(k.rrect(5, 10, 2.5, 0, -7.5).subtract(k.circle(1.2, 0, -10)), 0, 1.0));
+        extras.push({ name: 'usb_plug_TPU', m: plug.translate([-25, -H * 0.5, 0]) });
+      }
+      return { base: flip(lid), raised: flip(raisedM), extras };
     },
   },
 
@@ -473,6 +483,79 @@ const TEMPLATES = {
       const T = m => m.translate([-cx, -this.Y0, -Z.bot]);
       const bezel = bez.translate([-cx, -this.Y0, 0]).rotate([0, 180, 0]).translate([90, 0, Z.top]);
       return { base: T(tub), raised: T(inlay), extras: [{ name: 'bezel', m: bezel }] };
+    },
+  },
+
+  solar_node: {
+    name: 'Solar relay node, sealed (Heltec V4 + 18650 + 5V panel)', sku: 'BSFL-SOLAR', sizeLabel: 'Panel',
+    fields: [{ key: 'name', label: 'Node name on lid', max: 12, def: 'MESH RELAY' }],
+    sizes: { p110: '5V 1W panel 110 x 60 mm, 2x 18650', p136: '5V 2W panel 136 x 110 mm, 4x 18650' },
+    colors: { 'Black / Orange': ['#1d1d1d', '#e8731f'], 'OD Green / Black': ['#4b5320', '#1d1d1d'], 'Tan / Black': ['#c2a878', '#1d1d1d'], 'White / Black': ['#f4f4f2', '#1d1d1d'], 'Gray / Orange': ['#6b6e70', '#e8731f'], 'Black / White': ['#1d1d1d', '#f4f4f2'] },
+    upper: true,
+    S(size) {
+      const big = size === 'p136', P = big ? [136, 110] : [110, 60], rim = 9, AL = 20;
+      const s = { P, big, rim, AL, Lx: P[0] + 0.6 + 2 * rim + AL, Ly: P[1] + 0.6 + 2 * rim, wall: 3, floor: 4, D: 22, lidT: 4, R: 7, bay: big ? [74, 78] : [72, 40] };
+      s.Hb = s.floor + s.D; s.top = s.Hb + s.lidT;
+      s.px = -s.Lx / 2 + rim + (P[0] + 0.6) / 2; // panel centre x
+      s.ax = s.Lx / 2 - rim / 2 - AL / 2 - 1;  // antenna x
+      const ix = s.Lx / 2 - 4.5, iy = s.Ly / 2 - 4.5;
+      s.screws = [[-ix, -iy], [ix, -iy], [-ix, iy], [ix, iy], [0, -iy], [0, iy]];
+      return s;
+    },
+    build(k, v, size) {
+      const s = this.S(size);
+      const lid2d = k.rrect(s.Lx, s.Ly, s.R).subtract(k.rrect(s.P[0] + 0.6, s.P[1] + 0.6, 2, s.px, 0)).subtract(k.circle(3.3, s.ax, 0));
+      const tx = -s.Lx / 4 - 2, ty = -s.Ly / 2 + 4.5;
+      const raised = k.union([k.text(v.name, FONTS.block, s.Lx / 2 - 22, 5.2, tx, ty, 0.05) || k.circle(0.01, tx, ty), k.ring(12, 12, 6, 0, 0.9).translate([s.ax, 0])]);
+      const g = { base: lid2d, raised, T: s.lidT, R: 0.6, W: s.Lx, H: s.Ly, partNames: ['lid', 'lid_inlay'],
+        note: `Four prints. LID prints top-face DOWN (name inlaid). BOX prints floor down. GASKET prints in TPU 95A (1.6 mm flat ring). No supports.\nHardware: 6x M3x10 socket head + 6x M3 heat-set inserts (5.7 mm) in the box posts; SMA female bulkhead with O-ring + IPEX(U.FL) pigtail; 915 MHz antenna (5 dBi whip or N-type via adapter); ${s.big ? '4' : '2'}x 18650 in a 1S${s.big ? '4' : '2'}P pack with protection + JST 1.25 plug (check polarity); ${s.big ? '5V 2W 136x110' : '5V 1W 110x60'} panel to the Heltec SOLAR plug (keep panel open-circuit under 6 V; use a 5V panel, not 6V); 4x 20x3 mm magnets (glue in the base pockets) or 12 mm straps through the side lugs.\nSeal: silicone the panel into its pocket and the panel lead through the centre hole. Board config: role ROUTER_LATE or CLIENT_BASE, screen off, power saving on.` };
+      g.solid = w => this._solid(w, k, lid2d, raised, s);
+      return g;
+    },
+    _solid(w, k, lid2d, text2d, s) {
+      const { Manifold: M } = w, D = TEMPLATES.node_case.D;
+      const ex = (cs, z0, z1) => M.extrude(cs, z1 - z0).translate([0, 0, z0]);
+      const outer = k.rrect(s.Lx, s.Ly, s.R), inner = k.rrect(s.Lx - 2 * s.wall, s.Ly - 2 * s.wall, s.R - s.wall);
+      const at = (r) => k.union(s.screws.map(([x, y]) => k.circle(r, x, y)));
+      // ---- BOX
+      let box = ex(outer, 0, s.Hb).subtract(ex(inner.subtract(at(4.2)), s.floor, s.Hb + 1)).subtract(ex(at(2.0), s.Hb - 7, s.Hb + 1));
+      // magnets (from the bottom; floor stays closed)
+      const mx = s.Lx / 2 - 20, my = s.Ly / 2 - 16;
+      for (const [x, y] of [[-mx, -my], [mx, -my], [-mx, my], [mx, my]]) box = box.subtract(ex(k.circle(10.2, x, y), -1, 3.2));
+      // strap lugs (12 mm straps / hose clamps, or zip ties)
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+        const lx = sx * (s.Lx / 2 - 32), ly = sy * (s.Ly / 2 + 3.5);
+        box = box.add(ex(k.rrect(20, 9, 2.5, lx, ly), 0, 12).subtract(ex(k.rrect(14, 3.6, 1.2, lx, ly + sy * 0.8), -1, 13)));
+      }
+      // battery bay fence (cells end), board rails (Heltec V4, USB end toward the cells), GPS pocket
+      const ix0 = -s.Lx / 2 + s.wall, bay = s.bay, bx = ix0 + 1 + bay[0] / 2;
+      box = box.add(ex(k.rrect(bay[0] + 2.4, bay[1] + 2.4, 1.5, bx, 0).subtract(k.rrect(bay[0], bay[1], 1, bx, 0)).subtract(k.rrect(8, bay[1] + 4, 0.1, bx + bay[0] / 2, 0)), s.floor - 0.01, s.floor + 6));
+      const b0 = ix0 + bay[0] + 6, yb = s.big ? -20 : -(s.Ly / 2 - s.wall) + D.BW / 2 + 4, hw = D.BW / 2, zr = s.floor + 4.0;
+      const rails = k.union([1, -1].map(q => k.rrect(44, 1.5, 0.2, b0 + 24.5, yb + q * (hw - 0.65))));
+      const lips = k.union([1, -1].map(q => k.rrect(46, 1.2, 0.2, b0 + 24.5, yb + q * (hw + 0.8))));
+      const stops = k.union([...[1, -1].map(q => k.rrect(1.6, 3, 0.3, b0 + D.BL + 0.95, yb + q * 7)), ...[1, -1].map(q => k.rrect(1.2, 3.2, 0.2, b0 - 0.75, yb + q * 11.2))]);
+      box = box.add(ex(rails, s.floor - 0.01, zr)).add(ex(lips, s.floor - 0.01, zr + 1.2)).add(ex(stops, s.floor - 0.01, zr + 1.6));
+      const gx = b0 + 14, gy = yb + hw + 12.5;
+      if (gy + 9.5 < s.Ly / 2 - s.wall - 4.5) box = box.add(ex(k.rrect(21, 19, 1.5, gx, gy).subtract(k.rrect(18.6, 16.6, 0.5, gx, gy)).subtract(k.rrect(7, 3, 0.1, gx, gy - 9)), s.floor - 0.01, s.floor + 2.5));
+      // ---- LID (box frame: z Hb..top), locating skirt below
+      let lid = ex(outer, s.Hb, s.top).subtract(ex(k.rrect(s.P[0] + 0.6, s.P[1] + 0.6, 2, s.px, 0), s.top - 2.0, s.top + 1));
+      const skirt = inner.offset(-0.5).subtract(inner.offset(-2.5)).subtract(at(5.4));
+      lid = lid.add(ex(skirt, s.Hb - 3, s.Hb + 0.01));
+      // compression bead over the wall midline
+      const bead = outer.offset(-0.9).subtract(outer.offset(-2.1)).subtract(at(2.6));
+      lid = lid.add(ex(bead, s.Hb - 0.6, s.Hb + 0.01));
+      lid = lid.subtract(ex(at(1.7), s.Hb - 4, s.top + 1)).subtract(ex(at(3.1), s.top - 2.6, s.top + 1));
+      lid = lid.subtract(ex(k.circle(3.0, s.px, 0), s.Hb - 4, s.top + 1)); // panel lead
+      lid = lid.subtract(ex(k.circle(3.3, s.ax, 0), s.Hb - 4, s.top + 1)).subtract(ex(k.circle(5.6, s.ax, 0), s.top - 0.6, s.top + 1)); // SMA + O-ring seat
+      const inl = ex(text2d, s.top - 0.6, s.top + 0.01).intersect(ex(lid2d, s.top - 1, s.top + 1)).subtract(ex(k.circle(5.7, s.ax, 0), s.top - 2, s.top + 2));
+      lid = lid.subtract(inl);
+      const inlay = inl.intersect(ex(outer, s.top - 0.6, s.top));
+      // ---- GASKET (TPU, flat 1.6)
+      const gasket = ex(outer.offset(-0.3).subtract(inner.offset(0.4)).add(at(4.0).intersect(outer.offset(-0.3))).subtract(at(1.8)), 0, 1.6);
+      // layout: lid flipped face-down, box and gasket beside
+      const flip = m => m.rotate([180, 0, 0]).translate([0, 0, s.top]);
+      const gap = s.Ly + 14;
+      return { base: flip(lid), raised: flip(inlay), extras: [{ name: 'box', m: box.translate([0, gap, 0]) }, { name: 'gasket_TPU', m: gasket.translate([0, -gap, 0]) }] };
     },
   },
 
