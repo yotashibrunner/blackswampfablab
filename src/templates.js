@@ -393,6 +393,89 @@ const TEMPLATES = {
     },
   },
 
+  tdeck_case: {
+    name: 'T-Deck rugged case (big battery, GPS, SMA antenna)', sku: 'BSFL-TDECK', sizeLabel: 'Battery',
+    fields: [{ key: 'name', label: 'Callsign / name on back', max: 12, def: 'NODE 01' }],
+    sizes: { b10: 'Up to 5000 mAh flat pack (50 x 80 x 10 mm max)' },
+    colors: { 'Black / Orange': ['#1d1d1d', '#e8731f'], 'OD Green / Black': ['#4b5320', '#1d1d1d'], 'Tan / Black': ['#c2a878', '#1d1d1d'], 'Black / Green': ['#1d1d1d', '#3fbf4f'],
+      'Gray / Orange': ['#6b6e70', '#e8731f'], 'Black / White': ['#1d1d1d', '#f4f4f2'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Blue / White': ['#2554c7', '#f4f4f2'] },
+    upper: true,
+    // LilyGO T-Deck (base board) in its own STEP frame: PCB z 0..1.2, display top 7.5,
+    // trackball 7.8, underside parts to -6.8. Outline + openings from LilyGO's published 3D.
+    PCB: [[103.19,80.44],[103.2,164.55],[103.24,164.75],[103.52,165.03],[169.94,165.07],[170.24,164.89],[170.39,80.41],[170.03,79.7],[170.03,78.36],[168.5,74.2],[165.93,71.5],[162.25,69.47],[157.42,68.07],[150.18,66.93],[137.1,66.16],[127.19,66.67],[119.32,67.43],[112.97,68.83],[108.78,70.74],[105.99,73.02],[104.21,76.2],[103.58,79.7]],
+    Z: { bot: -19.3, floor: -17.7, split: 1.2, lip: 7.6, top: 8.8 },
+    X0: 136.79, Y0: 118.8,
+    outer(k) {
+      const box = k.rrect(72.3, 110.4, 6, 136.79, 118.8).add(k.rrect(72.3, 20, 8, 136.79, 73.6)).intersect(k.rrect(72.3, 110.4, 8, 136.79, 118.8));
+      return box.add(k.rrect(11, 18.5, 3, 97.6, 149.75));
+    },
+    build(k, v) {
+      const cx = this.X0, back = this.outer(k).translate([-cx, 0]).mirror([1, 0]).translate([cx, 0]);
+      const raised = k.union([k.text(v.name, FONTS.block, 48, 9.5, cx, 118, 0.05) || k.circle(0.01, cx, 118), k.ring(56, 18, 4, 0, 1.0).translate([cx, 118])]);
+      const g = { base: back, raised, T: 2, R: 0.6, W: 82, H: 111, partNames: ['tub', 'tub_inlay'],
+        note: 'Two prints + back inlay. TUB prints back-face DOWN (callsign inlaid flush in the back). BEZEL prints front-face DOWN (already flipped in the 3MF). No supports.\nHardware: 4x M2.5x10 socket head + 4x M2.5 heat-set inserts (OD 3.5, 4 mm) in the tub posts; SMA female bulkhead + IPEX(U.FL) pigtail ~10 cm to the LoRa module; 915 MHz SMA antenna; LiPo up to 50x80x10 mm with JST plug; L76K/ATGM GPS on a Grove (HY2.0-4P) lead.\nAssembly: SMA nut in top wall -> GPS in pocket (patch facing the back) -> battery in bay -> Grove lead up the left pod into the side port -> board onto the ledge (USB to the bottom opening) -> bezel -> 4 screws from the front.' };
+      g.solid = w => this._solid(w, k, raised);
+      return g;
+    },
+    _solid(w, k, text2d) {
+      const { Manifold: M, CrossSection: CS } = w, Z = this.Z, cx = this.X0;
+      const ex = (cs, z0, z1) => M.extrude(cs, z1 - z0).translate([0, 0, z0]);
+      const pcb = k.poly(this.PCB), outer = this.outer(k);
+      const inner = k.rrect(67.9, 106.0, 4, 136.79, 118.8);
+      const posts = [[107.0, 169.0, 3.3], [166.58, 169.0, 3.3], [106.0, 68.5, 3.0], [167.58, 68.5, 3.0]];
+      const postCS = (r) => k.union(posts.map(([x, y, pr]) => k.circle(r === 'post' ? pr : r, x, y)));
+      // ---- TUB (z bot..split)
+      let tub = ex(outer, Z.bot, Z.split).subtract(ex(inner.subtract(postCS('post')), Z.floor, Z.split + 1));
+      tub = tub.subtract(ex(postCS(1.7), Z.split - 6.5, Z.split + 1));
+      // ledge ribs under the PCB edge (full height, hugging the walls), clear of underside parts
+      const allow = k.union([k.rrect(4, 11, 0.1, 104, 89.5), k.rrect(4, 5, 0.1, 104, 126.5), k.rrect(4, 11, 0.1, 169.6, 89.5), k.rrect(4, 12, 0.1, 169.6, 130.5),
+        k.rrect(6, 4, 0.1, 106.8, 165), k.rrect(8, 4, 0.1, 166, 165), k.rrect(9, 14, 0.1, 106.5, 74), k.rrect(5, 14, 0.1, 168.2, 74)]);
+      const ledge = inner.subtract(pcb.offset(-1.5, 'Miter')).intersect(allow);
+      tub = tub.add(ex(ledge, Z.floor - 0.01, 0));
+      // GPS pocket fence + battery divider
+      const gx = 122, gy = 160;
+      tub = tub.add(ex(k.rrect(21, 19, 1.5, gx, gy).subtract(k.rrect(18.6, 16.6, 0.5, gx, gy)).subtract(k.rrect(3, 6, 0.1, gx - 10, gy - 3)), Z.floor - 0.01, Z.floor + 3));
+      tub = tub.add(ex(k.rrect(30, 1.2, 0.3, 147, 150.6), Z.floor - 0.01, Z.floor + 4));
+      // Grove pod (left): pocket for the plug + cable channel down to the GPS
+      tub = tub.subtract(ex(k.rrect(9.4, 15.5, 1.5, 98.2, 149.75), -6.5, Z.split + 1)).subtract(ex(k.rrect(6, 5.5, 1, 99.9, 154.5), Z.floor, -6));
+      // openings
+      const boxCut = (x0, x1, y0, y1, z0, z1) => M.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0]);
+      const cyl = (axis, r, len, x, y, z) => { let c = M.cylinder(len, r, r, 40, true); if (axis === 'x') c = c.rotate([0, 90, 0]); if (axis === 'y') c = c.rotate([90, 0, 0]); return c.translate([x, y, z]); };
+      const slotX = (y0, y1, z0, z1, x0, x1, r) => { const w = y1 - y0, h = z1 - z0; return M.extrude(k.rrect(h, w, Math.min(r, h / 2 - 0.01, w / 2 - 0.01), 0, 0), x1 - x0).rotate([0, 90, 0]).translate([x0, (y0 + y1) / 2, (z0 + z1) / 2]); };
+      const slotY = (x0, x1, z0, z1, y0, y1, r) => { const w = x1 - x0, h = z1 - z0; return M.extrude(k.rrect(w, h, Math.min(r, h / 2 - 0.01, w / 2 - 0.01), 0, 0), y1 - y0).rotate([-90, 0, 0]).translate([(x0 + x1) / 2, y0, (z0 + z1) / 2]); };
+      // bottom end: USB-C + recess, speaker holes
+      tub = tub.subtract(slotY(132.5, 142.1, -3.6, 0.4, 60, 68, 1.6)).subtract(slotY(131, 143.6, -5.3, 2.1, 60, 64.8, 3));
+      for (const x of [118.6, 122.6, 126.6, 148, 152, 156]) tub = tub.subtract(cyl('y', 0.8, 8, x, 64.5, -2.0));
+      // right side: power switch window + finger scallop, microSD slot, mic hole
+      tub = tub.subtract(slotX(110, 117.4, -4.0, 0.4, 169, 176, 1.0)).subtract(cyl('x', 5.5, 3, 175.6, 113.7, -1.8).intersect(boxCut(170, 180, 100, 125, -9, Z.split)));
+      tub = tub.subtract(slotX(139.8, 152.8, -2.2, 0.0, 169, 176, 0.8)).subtract(cyl('x', 0.9, 8, 172, 122, -1.0));
+      // left side: mic hole, button window
+      tub = tub.subtract(cyl('x', 0.9, 8, 101.5, 121.75, -1.0)).subtract(slotX(129.8, 136.4, -3.0, 0.9, 97, 104, 1.0));
+      // SMA bulkhead (top end, battery layer)
+      tub = tub.subtract(cyl('y', 3.3, 10, 156, 172, -11.5));
+      // lanyard lug (bottom-left corner)
+      const lug = ex(k.rrect(9, 11, 2.5, 99.2, 69.5), Z.bot, Z.bot + 6).subtract(ex(k.rrect(3.4, 6, 1.2, 98.2, 69.5), Z.bot - 1, Z.bot + 7));
+      tub = tub.add(lug);
+      // back inlay (text drawn for viewing from the back -> mirrored in model coords)
+      const t2 = text2d.translate([-cx, 0]).mirror([1, 0]).translate([cx, 0]);
+      const inl = ex(t2, Z.bot - 0.01, Z.bot + 0.6).intersect(ex(outer, Z.bot - 1, Z.bot + 1));
+      tub = tub.subtract(inl);
+      const inlay = inl.intersect(ex(outer, Z.bot, Z.bot + 0.6));
+      // ---- BEZEL (z split..top)
+      const open = pcb.offset(-1.15, 'Round').add(pcb.offset(0.35, 'Round').intersect(k.rrect(80, 14, 0.1, cx, 72)));
+      let bez = ex(outer, Z.split, Z.top).subtract(ex(inner.subtract(postCS('post')), Z.split - 1, Z.lip)).subtract(ex(open, Z.lip - 0.5, Z.top + 1));
+      bez = bez.subtract(ex(k.rrect(9.4, 15.5, 1.5, 98.2, 149.75), Z.split - 1, Z.split + 2)); // pod headroom for the plug
+      // keyboard zone sits low (thumb clearance): bezel top drops to the lip level below the trackball row
+      bez = bez.subtract(ex(k.rrect(100, 50, 0.1, cx, 79), Z.lip, Z.top + 1));
+      bez = bez.subtract(ex(postCS(1.4), Z.split - 1, Z.top + 1));
+      for (const [x, y] of posts) bez = bez.subtract(ex(k.circle(2.6, x, y), (y > 118 ? Z.top : Z.lip) - 1.8, Z.top + 1));
+      // final placement: tub on bed at origin; bezel flipped face-down beside it
+      const T = m => m.translate([-cx, -this.Y0, -Z.bot]);
+      const bezel = bez.translate([-cx, -this.Y0, 0]).rotate([0, 180, 0]).translate([90, 0, Z.top]);
+      return { base: T(tub), raised: T(inlay), extras: [{ name: 'bezel', m: bezel }] };
+    },
+  },
+
   favor_heart: {
     name: 'Wedding favor keychain (heart)', sku: 'BSFL-FAVOR',
     fields: [
