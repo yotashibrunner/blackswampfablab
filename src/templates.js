@@ -76,8 +76,22 @@ function makeKit(w) {
     const cs = new CrossSection([pts]), b = cs.bounds(), s = W / (b.max[0] - b.min[0]);
     return cs.translate([0, -(b.min[1] + b.max[1]) / 2]).scale([s, s]);
   };
+  const stroke = (pts, wd) => { // thick polyline -> union of segment capsules
+    let out = null;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x1, y1] = pts[i], [x2, y2] = pts[i + 1], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1e-6, nx = -dy / L * wd / 2, ny = dx / L * wd / 2;
+      let seg = new CrossSection([[[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]]]);
+      seg = seg.add(CrossSection.circle(wd / 2, 16).translate([x2, y2]));
+      if (i === 0) seg = seg.add(CrossSection.circle(wd / 2, 16).translate([x1, y1]));
+      out = out ? out.add(seg) : seg;
+    }
+    return out;
+  };
+  const arc = (cx, cy, r, a0, a1, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+  const ellipse = (rx, ry, cx = 0, cy = 0) => new CrossSection([Array.from({ length: 96 }, (_, i) => { const a = i / 96 * 2 * Math.PI; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; })]);
+  const poly = pts => { let a = 0; for (let i = 0; i < pts.length; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length]; a += x1 * y2 - x2 * y1; } return new CrossSection([a < 0 ? [...pts].reverse() : pts]); };
   const union = list => list.filter(Boolean).reduce((a, c) => (a ? a.add(c) : c), null);
-  return { text, rrect, ring, circle, heart, union };
+  return { text, rrect, ring, circle, heart, union, stroke, arc, ellipse, poly };
 }
 
 // Slotted stand for signs: wedge block, slot tilted back 8 degrees.
@@ -90,6 +104,22 @@ function stand(w, len, thick) {
   const slot = Manifold.cube([len + 2, slotW, 30], true).translate([0, 0, 15 + 4]).rotate([-8, 0, 0]);
   block = block.subtract(slot);
   return block;
+}
+
+// Helical thread (eccentric circle extruded with twist). Mates with zero
+// interference when phased; P = pitch mm.
+const THREAD = { P: 2.5, r: 5.2, e: 0.6, clr: 0.35 };
+function thread(w, rad, len) {
+  const prof = w.CrossSection.circle(rad, 64).translate([THREAD.e, 0]);
+  return w.Manifold.extrude(prof, len, Math.ceil(len / 0.15), -360 * len / THREAD.P);
+}
+// Face-down two-color part: the design is inlaid flush into the face, which
+// prints on the bed (mirrored), so no supports and a smooth or textured face.
+function inlaySolid(w, base2d, raised2d, T, inlay = 0.6) {
+  const mb = base2d.mirror([1, 0]).simplify(0.01), mr = raised2d.mirror([1, 0]).intersect(mb).simplify(0.01);
+  const raised = w.Manifold.extrude(mr, inlay);
+  const base = w.Manifold.extrude(mb, T).subtract(raised);
+  return { base, raised };
 }
 
 const FONT_STYLES = { script: 'Script names', serif: 'Classic serif' };
@@ -181,6 +211,106 @@ const TEMPLATES = {
     },
   },
 
+
+  bag_charm: {
+    name: 'Sports bag charm (screws into tote holes)', sku: 'BSFL-CHARM', sizeLabel: 'Sport',
+    fields: [
+      { key: 'number', label: 'Number', max: 3, def: '12' },
+      { key: 'name', label: 'Name', max: 12, def: 'MADDIE', req: true },
+    ],
+    sizes: { baseball: 'Baseball', softball: 'Softball', basketball: 'Basketball', football: 'Football', soccer: 'Soccer', volleyball: 'Volleyball', jersey: 'Jersey (any sport)' },
+    colors: { 'White / Red': ['#f4f4f2', '#c8102e'], 'Yellow / Red': ['#e8e22a', '#c8102e'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Brown / White': ['#7a4a2a', '#f4f4f2'], 'White / Black': ['#f4f4f2', '#1d1d1d'], 'White / Navy': ['#f4f4f2', '#1f3a93'],
+      'Navy / Gold': ['#1f2a44', '#e0b43a'], 'Black / Gold': ['#1d1d1d', '#e0b43a'], 'Red / White': ['#c8102e', '#f4f4f2'], 'Royal / White': ['#2554c7', '#f4f4f2'], 'Green / White': ['#1e6b3a', '#f4f4f2'], 'Purple / Gold': ['#5b2a86', '#e0b43a'], 'Pink / White': ['#f08cb4', '#f4f4f2'] },
+    upper: true,
+    build(k, v, sport) {
+      const R = 19, T = 3.2, num = v.number, nm = v.name;
+      let base, marks = null, numBox = [26, 15, 0, 1];
+      if (sport === 'jersey') {
+        const p = [[-9, 21], [-17, 17], [-24, 9], [-19, 2], [-14, 6], [-14, -21], [14, -21], [14, 6], [19, 2], [24, 9], [17, 17], [9, 21], [5, 17.5], [0, 16.5], [-5, 17.5]];
+        base = k.poly(p).offset(1.2, 'Round');
+        const raised = k.union([k.text(nm, FONTS.block, 24, 6, 0, 9.5, 0.05), k.text(num, FONTS.block, 22, 20, 0, -7, 0.05)]);
+        return this._finish(k, base, raised, T, null, 0, -2);
+      }
+      if (sport === 'football') {
+        base = k.ellipse(24, 15);
+        marks = k.union([k.stroke([[-7, 9.5], [7, 9.5]], 1.1), ...[-5, -2.5, 0, 2.5, 5].map(x => k.stroke([[x, 8], [x, 11]], 1)),
+          k.stroke([[-21, -6], [-21, 6]], 1.3), k.stroke([[21, -6], [21, 6]], 1.3)]).intersect(k.ellipse(22.6, 13.6));
+        marks = k.union([marks, k.ellipse(24, 15).subtract(k.ellipse(22.8, 13.8))]);
+        numBox = [20, 11, 0, -2];
+      } else {
+        base = k.circle(R);
+        const rim = k.circle(R).subtract(k.circle(R - 1.2));
+        if (sport === 'baseball' || sport === 'softball') {
+          const st = [];
+          for (const sgn of [-1, 1]) {
+            const pts = k.arc(sgn * 31, 0, 21, sgn > 0 ? 140 : -40, sgn > 0 ? 220 : 40, 30);
+            st.push(k.stroke(pts, 1.1));
+            pts.filter((_, i) => i % 3 === 1 && Math.abs(pts[i][1]) < 15).forEach(([x, y]) => st.push(k.stroke([[x - 1.6 * sgn, y + 1.1], [x + 1.6 * sgn, y - 1.1]], 0.8), k.stroke([[x - 1.6 * sgn, y - 1.1], [x + 1.6 * sgn, y + 1.1]], 0.8)));
+          }
+          marks = k.union([rim, k.union(st).intersect(k.circle(R - 0.6))]); numBox = [17, 14, 0, 0];
+        } else if (sport === 'basketball') {
+          marks = k.union([rim, k.stroke([[0, -R], [0, R]], 1.1), k.stroke([[-R, 0], [R, 0]], 1.1), k.stroke(k.arc(-R - 6, 0, 17, -62, 62), 1.1), k.stroke(k.arc(R + 6, 0, 17, 118, 242), 1.1)]).intersect(k.circle(R));
+          numBox = [17, 11, 0, 0];
+        } else if (sport === 'soccer') {
+          const pent = (cx, cy, r, rot) => k.poly(Array.from({ length: 5 }, (_, i) => { const a = (rot + i * 72) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }));
+          marks = k.union([rim, ...[0, 72, 144, 216, 288].map(a => pent(R * Math.cos((a + 90) * Math.PI / 180) * 0.98, R * Math.sin((a + 90) * Math.PI / 180) * 0.98, 5.2, a + 90 + 36))]).intersect(k.circle(R));
+          numBox = [19, 14, 0, -0.5];
+        } else if (sport === 'volleyball') {
+          const seam = a => { const r = a * Math.PI / 180, ux = Math.cos(r), uy = Math.sin(r); return Array.from({ length: 25 }, (_, i) => { const t = i / 24, bend = 4.5 * Math.sin(Math.PI * t); return [t * R * ux - bend * uy, t * R * uy + bend * ux]; }); };
+          marks = k.union([rim, ...[90, 210, 330].map(a => k.stroke(seam(a), 1.1))]).intersect(k.circle(R));
+          numBox = [14, 11, 0, -6];
+        }
+      }
+      return this._finish(k, base, marks, T, num ? numBox : null, 0, sport === 'football' ? -15 : -R, num, nm);
+    },
+    _finish(k, ball, marks, T, numBox, _x, bottomY, num, nm) {
+      // name banner under the ball (not for jersey, which carries the name)
+      let base = ball, raised = marks, numCS = null;
+      if (numBox) {
+        numCS = k.text(num, FONTS.block, numBox[0], numBox[1], numBox[2], numBox[3], 0.05);
+        if (raised && numCS) raised = raised.subtract(numCS.offset(1.2, 'Round'));
+        raised = k.union([raised, numCS]);
+      }
+      if (nm !== undefined) {
+        const by = bottomY - 4.5;
+        base = base.add(k.rrect(46, 12, 4, 0, by));
+        raised = k.union([raised, k.text(nm, FONTS.block, 40, 7.2, 0, by, 0.05), k.ring(46, 12, 4, 0.9, 0.8).translate([0, by])]);
+        raised = raised.subtract(k.rrect(44, 0.01, 0.004, 0, by + 6)); // keep banner border separate from ball rim
+      }
+      const g = { base, raised, T, R: 0.6, W: 48, H: 52, extraName: 'backer_cap',
+        note: 'Bag charm prints FACE DOWN (design is inlaid flush into the face, mirrored in the file - correct when viewed from the front). Use a smooth or textured plate for the face finish. Print the backer cap separately, head down; both have a 2.5 mm pitch thread. Push the post through a bag hole from outside and screw the cap on from inside.' };
+      g.solid = w => {
+        const { base: b, raised: r } = inlaySolid(w, base, raised, T);
+        const post = thread(w, THREAD.r, 11).translate([0, 0, T - 0.01]);
+        const cap = w.Manifold.cylinder(2.4, 14, 14, 96).add(w.Manifold.cylinder(8.4, 8, 8, 96))
+          .subtract(thread(w, THREAD.r + THREAD.clr, 8.42).translate([0, 0, -0.01])).translate([0, -45, 0]);
+        return { base: b.add(post), raised: r, extra: cap };
+      };
+      return g;
+    },
+  },
+
+  badge_buddy: {
+    name: 'Badge buddy (nurse / teacher ID card)', sku: 'BSFL-BADGE', sizeLabel: 'Layout',
+    fields: [
+      { key: 'title', label: 'Big title (RN, ICU, MATH)', max: 10, def: 'RN', req: true },
+      { key: 'sub', label: 'Second line (name, unit)', max: 24, def: 'Labor & Delivery' },
+    ],
+    sizes: { horizontal: 'Horizontal (3.375 x 2.125 in)', vertical: 'Vertical (2.125 x 3.375 in)' },
+    colors: { 'White / Navy': ['#f4f4f2', '#1f3a93'], 'White / Teal': ['#f4f4f2', '#0f8b8d'], 'Navy / White': ['#1f2a44', '#f4f4f2'], 'Teal / White': ['#0f8b8d', '#f4f4f2'], 'Red / White': ['#c8102e', '#f4f4f2'], 'Pink / White': ['#f08cb4', '#f4f4f2'],
+      'Purple / White': ['#5b2a86', '#f4f4f2'], 'Black / White': ['#1d1d1d', '#f4f4f2'], 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'Green / White': ['#1e6b3a', '#f4f4f2'], 'Orange / White': ['#e8731f', '#f4f4f2'], 'Royal / White': ['#2554c7', '#f4f4f2'] },
+    build(k, v, layout) {
+      const vert = layout === 'vertical', W = vert ? 54 : 85.6, H = vert ? 85.6 : 54, T = 1.6, R = 0.6;
+      const slotY = H / 2 - 6;
+      const base = k.rrect(W, H, 3.2).subtract(k.rrect(15, 3.6, 1.8, 0, slotY));
+      const fw = W - 10;
+      const raised = k.union([k.ring(W, H, 3.2, 1.6, 1.1),
+        k.text(v.title.toUpperCase(), FONTS.block, fw, v.sub ? H * (vert ? 0.42 : 0.46) : H * 0.56, 0, v.sub ? (vert ? 4 : -1) : -3, 0.05),
+        k.text(v.sub, FONTS.block, fw * 0.92, vert ? 6 : 6.5, 0, -H / 2 + (vert ? 12 : 8.5), 0.05)]);
+      return { base, raised, T, R, W, H };
+    },
+  },
+
   favor_heart: {
     name: 'Wedding favor keychain (heart)', sku: 'BSFL-FAVOR',
     fields: [
@@ -225,19 +355,18 @@ async function build(key, input) {
   const w = await wasm(), k = makeKit(w), { Manifold } = w;
   const n = normalize(key, input);
   const g = n.t.build(k, n.values, n.size, n.style);
-  const base = Manifold.extrude(g.base, g.T), raised = Manifold.extrude(g.raised, g.R).translate([0, 0, g.T]);
+  let base, raised, extra = null;
+  if (g.solid) ({ base, raised, extra } = g.solid(w));
+  else { base = Manifold.extrude(g.base, g.T); raised = Manifold.extrude(g.raised, g.R).translate([0, 0, g.T]); }
   const parts = { base: meshOf(base), raised: meshOf(raised) };
   let vol = base.volume() + raised.volume(), standMesh = null;
-  if (g.stand) {
-    const st = stand(w, g.stand, g.T + g.R);
-    const sb = g.base.bounds();
-    const placed = st.translate([0, sb.min[1] - 26, 0]);
-    vol += placed.volume(); standMesh = meshOf(placed);
-  }
-  return { ...n, g, parts, standMesh, grams: vol / 1000 * 1.24 * 0.8, svg: svgOf(g, n.t.colors[n.colors]) };
+  if (g.stand) extra = stand(w, g.stand, g.T + g.R).translate([0, g.base.bounds().min[1] - 26, 0]);
+  if (extra) { vol += extra.volume(); standMesh = meshOf(extra); }
+  return { ...n, g, parts, standMesh, extraName: g.extraName || 'stand', grams: vol / 1000 * 1.24 * 0.8, svg: svgOf(g, n.t.colors[n.colors]) };
 }
 
 function meshOf(m) {
+  if (m.simplify) m = m.simplify(0.002);
   const g = m.getMesh(), n = g.numProp, v = g.vertProperties, t = g.triVerts;
   const verts = []; for (let i = 0; i < v.length; i += n) verts.push([v[i], v[i + 1], v[i + 2]]);
   const tris = []; for (let i = 0; i < t.length; i += 3) tris.push([t[i], t[i + 1], t[i + 2]]);
@@ -283,13 +412,13 @@ const slug = vals => Object.values(vals).filter(Boolean).join('_').normalize('NF
 async function makeZip(key, input, meta = {}) {
   const b = await build(key, input), tag = `${key}_${slug(b.values)}`, enc = s => new TextEncoder().encode(s);
   const objects = [{ name: key, parts: [{ name: 'base', mesh: b.parts.base }, { name: 'raised', mesh: b.parts.raised }] }];
-  if (b.standMesh) objects.push({ name: 'stand', parts: [{ name: 'stand', mesh: b.standMesh }] });
+  if (b.standMesh) objects.push({ name: b.extraName, parts: [{ name: b.extraName, mesh: b.standMesh }] });
   const files = [
     { name: `${tag}.3mf`, data: threeMF(objects) },
     { name: `${tag}_base.stl`, data: core.stlBinary(triList(b.parts.base), 'base') },
     { name: `${tag}_raised.stl`, data: core.stlBinary(triList(b.parts.raised), 'raised') },
   ];
-  if (b.standMesh) files.push({ name: `${tag}_stand.stl`, data: core.stlBinary(triList(b.standMesh), 'stand') });
+  if (b.standMesh) files.push({ name: `${tag}_${b.extraName}.stl`, data: core.stlBinary(triList(b.standMesh), b.extraName) });
   const qty = Math.max(1, Math.min(500, parseInt(meta.qty, 10) || 1));
   files.push({ name: 'work_order.txt', data: enc(workOrder(b, meta.ref, qty, tag)) });
   return { name: `${tag}.zip`, data: Buffer.from(core.zipStore(files)), build: b, files };
@@ -299,12 +428,12 @@ function workOrder(b, ref, qty, tag) {
   return `WORK ORDER - ${b.t.name}\n${ref ? 'Order ' + ref + '  |  ' : ''}${new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York' })}\n\n` +
     b.t.fields.map(f => `${(f.label + ':').padEnd(28)}${b.values[f.key] || '(none)'}`).join('\n') +
     `\n\nSize:   ${b.t.sizes[b.size]}\n${b.t.style ? 'Font:   ' + FONT_STYLES[b.style] + '\n' : ''}Colors: ${b.colors} (base / raised)\nQty:    ${qty}\nFilament est: ${b.grams.toFixed(1)} g each, ${(b.grams * qty).toFixed(0)} g total\n\n` +
-    `Bambu Studio: open ${tag}.3mf. Each piece loads as one object with parts; set part 1 (base${b.standMesh ? ', and the stand' : ''}) to the base color and part 2 (raised) to the accent color.\n`;
+    `Bambu Studio: open ${tag}.3mf. Each piece loads as one object with parts; set part 1 (base${b.standMesh ? ', and the ' + b.extraName : ''}) to the base color and part 2 (raised) to the accent color.\n${b.g.note ? '\n' + b.g.note + '\n' : ''}`;
 }
 
 async function preview(key, input) {
   const b = await build(key, input);
-  return { svg: b.svg, grams: b.grams, values: b.values, stand: !!b.standMesh };
+  return { svg: b.svg, grams: b.grams, values: b.values, stand: !!b.standMesh, extraName: b.extraName };
 }
 
 
@@ -346,7 +475,7 @@ async function makeBatch(entries, bed = 250, gap = 4) {
   return { data: Buffer.from(core.zipStore(files)), plates: plates.length, pieces: pieces.length, grams: total };
 }
 
-const catalog = () => Object.entries(TEMPLATES).map(([key, t]) => ({ key, name: t.name, sku: t.sku, fields: t.fields, sizes: t.sizes, colors: t.colors, style: !!t.style, upper: !!t.upper }));
+const catalog = () => Object.entries(TEMPLATES).map(([key, t]) => ({ key, name: t.name, sku: t.sku, fields: t.fields, sizes: t.sizes, sizeLabel: t.sizeLabel || 'Size', colors: t.colors, style: !!t.style, upper: !!t.upper }));
 const bySku = sku => Object.keys(TEMPLATES).find(k => sku && String(sku).toUpperCase().startsWith(TEMPLATES[k].sku));
 
 module.exports = { TEMPLATES, FONT_STYLES, catalog, bySku, build, makeZip, makeBatch, preview, normalize };
