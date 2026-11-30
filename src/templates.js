@@ -770,6 +770,75 @@ const TEMPLATES = {
     },
   },
 
+  pet_tag: {
+    name: 'Pet ID tag (bone, round, heart)', sku: 'BSFL-PET', sizeLabel: 'Shape',
+    fields: [
+      { key: 'name', label: 'Pet name', max: 10, def: 'BISCUIT', req: true },
+      { key: 'phone', label: 'Phone / line 2', max: 14, def: '419-555-0142' },
+    ],
+    sizes: { bone: 'Bone 44 x 26 mm', round: 'Round 38 mm', heart: 'Heart 40 mm' },
+    colors: { 'Black / Red': ['#1d1d1d', '#c8102e'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'White / Black': ['#f6f6f4', '#1d1d1d'] },
+    upper: true,
+    build(k, v, size) {
+      const T = 2.4, R = 0.8;
+      let shape, lx, ly, nb, pb;
+      if (size === 'bone') {
+        shape = k.union([k.rrect(32, 18, 2), k.circle(6.3, -16, 6.2), k.circle(6.3, -16, -6.2), k.circle(6.3, 16, 6.2), k.circle(6.3, 16, -6.2)]).offset(-1.2, 'Round').offset(1.2, 'Round');
+        lx = -24.5; ly = 0; nb = [27, 6.8, 0, 2.6]; pb = [25, 3.3, 0, -4.4];
+      } else if (size === 'heart') {
+        shape = k.heart(40); const b = shape.bounds();
+        lx = 0; ly = b.max[1] - 1; nb = [23, 7.5, 0, 4.5]; pb = [16, 3.2, 0, -4.2];
+      } else {
+        shape = k.circle(19); lx = 0; ly = 21; nb = [28, 9, 0, 3]; pb = [27, 4, 0, -7];
+      }
+      const base = shape.add(k.circle(4.4, lx, ly)).add(size === 'heart' ? k.rrect(6, 12, 1, 0, ly - 6).intersect(shape.offset(1)) : k.circle(0.1, lx, ly)).subtract(k.circle(2.0, lx, ly));
+      const border = shape.offset(-1.1, 'Round').subtract(shape.offset(-1.9, 'Round'))  .subtract(size === 'heart' ? k.rrect(13, 22, 2, 0, ly - 9) : k.circle(5.0, lx, ly));
+      const inner = shape.offset(-2.4, 'Round');
+      const t = (s, b) => { const c = k.text(s, FONTS.block, b[0], b[1], b[2], b[3], 0.05); return c && c.intersect(inner); };
+      const raised = k.union([border, t(v.name, nb), t(v.phone, v.phone ? pb : pb)]);
+      const bb = base.bounds();
+      return { base, raised, T, R, W: bb.max[0] - bb.min[0], H: bb.max[1] - bb.min[1] };
+    },
+  },
+
+  name_keychain: {
+    name: 'Name keychain (outlined name, 2-color)', sku: 'BSFL-KEY',
+    fields: [{ key: 'name', label: 'Name', max: 12, def: 'Sophia', req: true }],
+    sizes: { std: 'Standard about 65 mm wide', large: 'Large about 85 mm wide' },
+    colors: { 'Black / Red': ['#1d1d1d', '#c8102e'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Black': ['#f6f6f4', '#1d1d1d'] },
+    style: true,
+    build(k, v, size, style) {
+      const L = size === 'large' ? 85 : 65, Hm = size === 'large' ? 22 : 17, T = 2.4, R = 1.0;
+      const f = style === 'serif' ? FONTS.serif : FONTS.script, g = style === 'serif' ? 0.12 : 0.25;
+      const txt = k.text(v.name, f, L - 12, Hm, 0, 0, g);
+      const b = txt.bounds(), lx = b.min[0] - 4.6, ly = (b.min[1] + b.max[1]) / 2;
+      const outline = txt.offset(2.6, 'Round').offset(-0.8, 'Round').offset(0.8, 'Round');
+      const base = outline.add(k.circle(5.2, lx, ly)).add(k.rrect(8, 6, 1, lx + 4, ly)).subtract(k.circle(2.3, lx, ly));
+      const bb = base.bounds();
+      return { base, raised: txt, T, R, W: bb.max[0] - bb.min[0], H: bb.max[1] - bb.min[1] };
+    },
+  },
+
+  desk_plate: {
+    name: 'Desk name plate + stand', sku: 'BSFL-DESK',
+    fields: [
+      { key: 'name', label: 'Name', max: 22, def: 'Ms. Johnson', req: true },
+      { key: 'title', label: 'Title / line 2', max: 30, def: '3rd Grade Teacher' },
+    ],
+    sizes: { std: 'Plate 200 x 50 mm (8") + stand', small: 'Plate 150 x 40 mm (6") + stand' },
+    colors: { 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Blue / White': ['#2554c7', '#f6f6f4'] },
+    style: true,
+    build(k, v, size, style) {
+      const S = size === 'small' ? { W: 150, H: 40 } : { W: 200, H: 50 }, T = 3.0, R = 1.0;
+      const nf = style === 'serif' ? FONTS.serif : FONTS.script, W = S.W, H = S.H;
+      const base = k.rrect(W, H, 4);
+      const raised = k.union([k.ring(W, H, 4, 3, 1.2),
+        k.text(v.name, nf, W * 0.82, v.title ? H * 0.42 : H * 0.55, 0, v.title ? H * 0.11 : 0, nf === FONTS.script ? 0.22 : 0.12),
+        k.text(v.title.toUpperCase(), FONTS.block, W * 0.7, H * 0.15, 0, -H * 0.27, 0.05)]);
+      return { base, raised, T, R, W, H, stand: Math.round(W * 0.55) };
+    },
+  },
+
   favor_heart: {
     name: 'Wedding favor keychain (heart)', sku: 'BSFL-FAVOR',
     fields: [
