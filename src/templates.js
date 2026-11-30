@@ -935,7 +935,7 @@ async function makeBatch(entries, bed = 250, gap = 4) {
   const files = plates.map((pl, i) => {
     const objects = [];
     pl.forEach((p, j) => {
-      objects.push({ name: `${p.label} ${j + 1}`, parts: [{ name: 'base', mesh: shiftMesh(p.parts[0], p.dx, p.dy) }, { name: 'raised', mesh: shiftMesh(p.parts[1], p.dx, p.dy) }] });
+      objects.push({ name: `${p.label} ${j + 1}`, parts: p.parts.map((m, k) => ({ name: ['base', 'raised', 'accent'][k], mesh: shiftMesh(m, p.dx, p.dy) })) });
       for (const e of p.extras) objects.push({ name: `${e.name} ${j + 1}`, parts: [{ name: e.name, mesh: shiftMesh(e.mesh, p.dx, p.dy) }] });
     });
     return { name: `plate_${i + 1}_of_${plates.length}.3mf`, data: threeMF(objects) };
