@@ -100,7 +100,14 @@ function mapOptions(tpl, variations) {
     if (/font/.test(name)) { o.style = /serif|classic|block/.test(val) ? 'serif' : 'script'; continue; }
     // value-based: one variation may carry color and/or size (e.g. "White gi - Ornament")
     const c = best(val, Object.keys(t.colors).map(k => [k, k])); if (c) o.colors = c[0];
-    const sz = Object.entries(t.sizes).find(([k, l]) => { const w = norm(l).split(' ')[0]; return val.includes(norm(k)) || (w && val.includes(w)); }); if (sz) o.size = sz[0];
+    // size: the label sharing the most whole words with the value wins ("Set of 10" -> set10, not set5)
+    const vw = new Set(val.split(' ').filter(Boolean));
+    let bestSz = null, bestScore = 0;
+    for (const [k, l] of Object.entries(t.sizes)) {
+      const score = (vw.has(norm(k)) ? 5 : 0) + [...new Set(norm(l).split(' ').filter(Boolean))].filter(x => vw.has(x)).length;
+      if (score > bestScore) { bestScore = score; bestSz = k; }
+    }
+    if (bestSz && (Object.keys(t.sizes).length > 1)) o.size = bestSz;
   }
   return o;
 }

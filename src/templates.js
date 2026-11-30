@@ -895,6 +895,77 @@ const TEMPLATES = {
     },
   },
 
+  door_sign: {
+    name: 'Kids door / room name sign', sku: 'BSFL-DOOR',
+    fields: [{ key: 'name', label: 'Name', max: 12, def: 'Ava', req: true }],
+    opts: [
+      { key: 'icon', label: 'Icon', choices: { none: 'None', star: 'Star', heart: 'Heart', crown: 'Crown', bolt: 'Lightning', paw: 'Paw', game: 'Game controller' } },
+      { key: 'font', label: 'Font', choices: { script: 'Script', block: 'Bold block', serif: 'Classic serif' } },
+    ],
+    sizes: { small: 'Small 8 inch (200 x 70 mm)', large: 'Large 11 inch (280 x 95 mm)' },
+    colors: { 'White / Pink': ['#f6f6f4', '#f29bb7'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'White / Black': ['#f6f6f4', '#1d1d1d'] },
+    build(k, v, size) {
+      const S = size === 'large' ? { W: 280, H: 95 } : { W: 200, H: 70 }, W = S.W, H = S.H, T = 3, R = 1.2;
+      const f = v.font === 'block' ? FONTS.block : v.font === 'serif' ? FONTS.serif : FONTS.script, g = f === FONTS.script ? 0.3 : 0.15;
+      const ic = v.icon && v.icon !== 'none', isz = H * 0.52;
+      const tx = ic ? isz * 0.62 : 0, tw = W * 0.84 - (ic ? isz * 1.2 : 0);
+      const base = k.rrect(W, H, H * 0.22);
+      const parts = [k.ring(W, H, H * 0.22, 4, 1.8), k.text(v.name, f, tw, H * (f === FONTS.script ? 0.6 : 0.5), tx, 0, g)];
+      if (ic) parts.push(TEMPLATES.light_box.icon(k, null, v.icon, isz, -W / 2 + H * 0.2 + isz * 0.62, 0));
+      return { base, raised: k.union(parts.filter(Boolean)), T, R, W, H,
+        note: 'Flat back: mount with removable adhesive strips. Print face up.' };
+    },
+  },
+
+  bookmark: {
+    name: 'Personalized bookmark', sku: 'BSFL-BOOK',
+    fields: [{ key: 'name', label: 'Name / word', max: 14, def: 'Olivia', req: true }, { key: 'sub', label: 'Small line (optional)', max: 24, def: '' }],
+    opts: [{ key: 'icon', label: 'Icon', choices: { none: 'None', star: 'Star', heart: 'Heart', crown: 'Crown', bolt: 'Lightning', paw: 'Paw', game: 'Game controller' } }],
+    sizes: { std: 'Bookmark 150 x 45 mm (6 x 1.8 in)' },
+    colors: { 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Orange / Black': ['#e8731f', '#1d1d1d'] },
+    style: true,
+    build(k, v, size, style) {
+      const L = 150, Wd = 45, T = 1.8, R = 0.6, f = style === 'serif' ? FONTS.serif : FONTS.script;
+      // laid out lengthwise along X; hole at the left end
+      const hx = -L / 2 + 8;
+      const base = k.rrect(L, Wd, 6).subtract(k.circle(2.6, hx, 0));
+      const ic = v.icon && v.icon !== 'none';
+      const x0 = -L / 2 + 18, x1 = L / 2 - (ic ? 30 : 8), cx = (x0 + x1) / 2, tw = x1 - x0;
+      const parts = [k.ring(L, Wd, 6, 2.6, 1.2).subtract(k.circle(5.5, hx, 0)),
+        k.text(v.name, f, tw, v.sub ? 17 : 26, cx, v.sub ? 5 : 0, f === FONTS.script ? 0.25 : 0.12),
+        v.sub ? k.text(v.sub, FONTS.serif, tw * 0.9, 6.5, cx, -12, 0.08) : null,
+        ic ? TEMPLATES.light_box.icon(k, null, v.icon, 17, L / 2 - 17, 0) : null];
+      return { base, raised: k.union(parts.filter(Boolean)), T, R, W: L, H: Wd };
+    },
+  },
+
+  plant_markers: {
+    name: 'Plant markers / garden stakes (set, custom names)', sku: 'BSFL-PLANT', sizeLabel: 'Set',
+    fields: Array.from({ length: 10 }, (_, i) => ({ key: 'p' + (i + 1), label: 'Plant ' + (i + 1), max: 14, def: ['Basil', 'Thyme', 'Rosemary', 'Mint', 'Sage', 'Garlic', 'Tomato', 'Parsley', 'Oregano', 'Chives'][i], req: i === 0 })),
+    sizes: { set5: 'Set of 5 markers (130 mm / 5 in)', set10: 'Set of 10 markers (130 mm / 5 in)', big5: 'Set of 5 large garden stakes (200 mm / 8 in)' },
+    colors: { 'Black / White': ['#1d1d1d', '#f6f6f4'], 'Green / White': ['#2f7d3a', '#f6f6f4'], 'White / Green': ['#f6f6f4', '#2f7d3a'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Terracotta / White': ['#c0643f', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Orange / Black': ['#e8731f', '#1d1d1d'] },
+    style: true,
+    build(k, v, size, style) {
+      const big = size === 'big5', n = size === 'set10' ? 10 : 5, T = big ? 3.2 : 2.6, R = 0.8;
+      const f = style === 'serif' ? FONTS.serif : FONTS.script, g = f === FONTS.script ? 0.22 : 0.12;
+      const pw = big ? 84 : 58, ph = big ? 28 : 19, sl = big ? 116 : 72, sw = big ? 8 : 6, gap = big ? 34 : 23;
+      const names = Array.from({ length: 10 }, (_, i) => v['p' + (i + 1)]).filter(Boolean);
+      const list = Array.from({ length: n }, (_, i) => names[i % Math.max(names.length, 1)] || '');
+      const L = pw + sl, x0 = -L / 2;
+      const bases = [], raised = [];
+      list.forEach((nm, i) => {
+        const y = (i - (n - 1) / 2) * gap, pcx = x0 + pw / 2;
+        const sx = x0 + pw - 2;
+        const stake = k.poly([[sx, y - sw / 2], [sx + sl - 10, y - sw * 0.35], [sx + sl, y], [sx + sl - 10, y + sw * 0.35], [sx, y + sw / 2]]);
+        bases.push(k.rrect(pw, ph, ph * 0.3, pcx, y).add(stake));
+        raised.push(k.ring(pw, ph, ph * 0.3, 2.2, 1.0).translate([pcx, y]));
+        const t = k.text(nm, f, pw - 12, ph * (f === FONTS.script ? 0.56 : 0.46), pcx, y, g); if (t) raised.push(t);
+      });
+      return { base: k.union(bases), raised: k.union(raised), T, R, W: L, H: n * gap,
+        note: 'Prints as a full set on one plate, face up. PETG or ASA lasts longest outdoors; PLA is fine for indoor pots.' };
+    },
+  },
+
   favor_heart: {
     name: 'Wedding favor keychain (heart)', sku: 'BSFL-FAVOR',
     fields: [
