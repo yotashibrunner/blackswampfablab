@@ -72,6 +72,8 @@ function parsePersonalization(tpl, text) {
   const out = {};
   // a part that exactly names an option choice (e.g. "script", "heart") sets that option
   if (parts.length > 1) parts = parts.filter(p => { for (const o of t.opts || []) { const hit = Object.entries(o.choices).find(([k, l]) => norm(k) === norm(p) || norm(l) === norm(p)); if (hit) { out[o.key] = hit[0]; return false; } } return true; });
+  // font word on templates with a font choice ("olivia / 2026 / serif")
+  if (t.style && parts.length > 1) parts = parts.filter(p => { const n = norm(p); if (/^(serif|classic|classic serif|script|cursive)$/.test(n)) { out.style = /script|cursive/.test(n) ? 'script' : 'serif'; return false; } return true; });
   if (parts.length === 1 && required.length === 1) out[required[0].key] = parts[0];
   else if (parts.length === fields.length) fields.forEach((f, i) => (out[f.key] = parts[i]));
   else if (parts.length < fields.length && parts.length >= required.length) {
