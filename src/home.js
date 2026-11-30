@@ -35,6 +35,9 @@ const GIFTS = [
   ['pet_tag', '4629230923', 'Pet ID tag', 'Name and phone, bone, round or heart'],
   ['name_keychain', '4629232789', 'Name keychain', 'Any name, script or serif'],
   ['desk_plate', '4629233991', 'Desk name plate', 'Name and title, with stand'],
+  ['cake_topper', '4629238409', 'Custom cake topper', "New Year's, birthdays, weddings"],
+  ['couples_keychain', '4629239621', 'Couples keychains', 'Split heart, a name on each half'],
+  ['favor_heart', '4629240763', 'Heart keychain', 'Both names and your date'],
 ];
 const BIN_PHOTOS = [['gf-bin-1x1', '1×1'], ['gf-bin-1x2', '1×2'], ['gf-bin-2x2', '2×2'], ['gf-bin-1x3', '1×3'], ['gf-bin-2x3', '2×3']];
 
