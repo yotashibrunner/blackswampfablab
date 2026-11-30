@@ -839,6 +839,62 @@ const TEMPLATES = {
     },
   },
 
+  couples_keychain: {
+    name: 'Couples split-heart keychains (set of 2)', sku: 'BSFL-COUPLE',
+    fields: [
+      { key: 'left', label: 'Name 1', max: 10, def: 'Emma', req: true },
+      { key: 'right', label: 'Name 2', max: 10, def: 'Jake', req: true },
+      { key: 'date', label: 'Date (optional)', max: 10, def: '02.14.27' },
+    ],
+    sizes: { std: 'Heart 60 mm, splits into 2 keychains' },
+    colors: { 'Red / White': ['#c8102e', '#f6f6f4'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'White / Red': ['#f6f6f4', '#c8102e'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Black / Gold': ['#1d1d1d', '#c9a23f'] },
+    style: true,
+    build(k, v, size, style) {
+      const W = 62, T = 2.6, R = 0.8, nf = style === 'serif' ? FONTS.serif : FONTS.script, g = nf === FONTS.script ? 0.2 : 0.1;
+      const h = k.heart(W), b = h.bounds(), top = b.max[1], bot = b.min[1];
+      // zigzag seam down the middle (from the top dip to the tip)
+      const zig = []; const y0 = top - 9, y1 = bot + 4, n = 7;
+      zig.push([0, top + 2]); for (let i = 0; i <= n; i++) zig.push([(i % 2 ? 2.6 : -2.6) * (i === n ? 0 : 1), y0 - (y0 - y1) * i / n]); zig.push([0, bot - 2]);
+      const cut = k.stroke(zig, 0.7);
+      const hx = W * 0.27, hy = top - 7.5;
+      const base = h.subtract(cut).subtract(k.circle(2.1, -hx, hy)).subtract(k.circle(2.1, hx, hy));
+      const halfL = base.intersect(k.rrect(W + 4, W + 4, 0, -(W + 4) / 2 - 0.01, (top + bot) / 2)), halfR = base.subtract(halfL);
+      const rim = hs => hs.offset(-1.4, 'Round').subtract(hs.offset(-2.3, 'Round'));
+      const keep = k.circle(4.3, -hx, hy).add(k.circle(4.3, hx, hy));
+      const inL = halfL.offset(-3.2, 'Round'), inR = halfR.offset(-3.2, 'Round');
+      const t = (s, f, bx, inner, gr) => { const c = k.text(s, f, bx[0], bx[1], bx[2], bx[3], gr); return c && c.intersect(inner); };
+      const raised = k.union([rim(halfL).add(rim(halfR)).subtract(keep),
+        t(v.left, nf, [17, 7, -15.5, 4.5], inL, g), t(v.right, nf, [17, 7, 15.5, 4.5], inR, g),
+        t(v.date, FONTS.serif, [10.5, 2.9, -10.2, -5], inL, 0.08)]);
+      return { base, raised, T, R, W, H: top - bot };
+    },
+  },
+
+  cake_topper: {
+    name: 'Custom cake topper (2-color, any text)', sku: 'BSFL-TOPPER',
+    fields: [
+      { key: 'top', label: 'Top line (script)', max: 22, def: 'Happy New Year', req: true },
+      { key: 'big', label: 'Big line', max: 10, def: '2027' },
+    ],
+    sizes: { std: 'Standard 150 mm (6") wide', small: 'Small 115 mm (4.5") wide' },
+    colors: { 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Gold': ['#f6f3ec', '#c9a23f'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Navy / Gold': ['#1f2a44', '#c9a23f'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Blue / White': ['#2554c7', '#f6f6f4'] },
+    build(k, v, size) {
+      const W = size === 'small' ? 115 : 150, T = 2.4, R = 1.0, sc = W / 150;
+      const t1 = k.text(v.top, FONTS.script, W, (v.big ? 26 : 36) * sc, 0, v.big ? 30 * sc : 8 * sc, 0.35);
+      const t2 = v.big ? k.text(v.big, FONTS.serif, W * 0.72, 30 * sc, 0, 0, 0.2) : null;
+      const parts = [t1, t2].filter(Boolean);
+      let outline = k.union(parts.map(p => p.offset(2.4 * sc + 0.6, 'Round')));
+      const ob = outline.bounds();
+      // spine joining the lines, crossbar and two stakes
+      const sx = W * 0.22, barY = ob.min[1] + 2.5, stakeL = 72 * sc;
+      const stake = x => k.poly([[x - 2.6, barY], [x + 2.6, barY], [x + 1.4, barY - stakeL], [x, barY - stakeL - 6], [x - 1.4, barY - stakeL]]);
+      outline = k.union([outline, k.rrect(2 * sx + 10, 5, 2, 0, barY), stake(-sx), stake(sx), t2 ? k.rrect(8, ob.max[1] - ob.min[1] - 6, 2, 0, (ob.max[1] + ob.min[1]) / 2) : null]);
+      outline = outline.offset(-1, 'Round').offset(1, 'Round');
+      const bb = outline.bounds();
+      return { base: outline, raised: k.union(parts), T, R, W: bb.max[0] - bb.min[0], H: bb.max[1] - bb.min[1] };
+    },
+  },
+
   favor_heart: {
     name: 'Wedding favor keychain (heart)', sku: 'BSFL-FAVOR',
     fields: [
@@ -846,7 +902,7 @@ const TEMPLATES = {
       { key: 'date', label: 'Date', max: 12, def: '06.14.27' },
     ],
     sizes: { std: 'Heart 50 mm keychain' },
-    colors: { 'White / Gold': ['#f6f3ec', '#c9a23f'], 'Blush / Rose gold': ['#f3d9d3', '#b76e79'], 'White / Sage': ['#f6f3ec', '#7d9473'], 'Black / Gold': ['#1d1d1d', '#c9a23f'] },
+    colors: { 'White / Gold': ['#f6f3ec', '#c9a23f'], 'Blush / Rose gold': ['#f3d9d3', '#b76e79'], 'White / Sage': ['#f6f3ec', '#7d9473'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'] },
     style: true,
     build(k, v, size, style) {
       const W = 50, T = 2.4, R = 0.8, nf = style === 'serif' ? FONTS.serif : FONTS.script;
