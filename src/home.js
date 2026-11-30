@@ -25,6 +25,14 @@ const SCAN_USES = [
   ['Archiving parts', 'Keep a digital copy of rare or one-off parts before they wear out or break.'],
 ];
 
+const ETSY_SHOP = 'https://www.etsy.com/shop/BlackSwampFabLab';
+const GIFTS = [
+  ['xmas_ornament', '4628732063', 'Christmas name ornament', 'Bauble, tree, star or stocking'],
+  ['plate', '4627061139', 'License plate ornament', 'Any plate text, ornament or keychain'],
+  ['gi_ornament', '4628720663', 'Martial arts gi ornament', 'Name plus their belt color'],
+  ['badge_buddy', '4628643194', 'Badge buddy', 'For nurses, teachers and staff'],
+  ['bag_charm', '4628640866', 'Sports bag charm', 'Name and jersey number'],
+];
 const BIN_PHOTOS = [['gf-bin-1x1', '1×1'], ['gf-bin-1x2', '1×2'], ['gf-bin-2x2', '2×2'], ['gf-bin-1x3', '1×3'], ['gf-bin-2x3', '2×3']];
 
 const pic = (name, alt, sizes = '(max-width:800px) 100vw, 50vw', eager = false) =>
@@ -189,6 +197,14 @@ figcaption b{color:var(--amber);margin-right:6px}
 .gf-facts b{color:var(--paper);font-size:19px}
 .parts .acts{margin-top:8px}
 .parts .btn:not(.hot){color:var(--paper)}
+.gifts .acts{margin-top:36px}
+.gift-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:40px}
+.gift-grid a{text-decoration:none;color:var(--ink)}
+.gift-grid img{aspect-ratio:1/1;border-radius:6px;transition:transform .2s}
+.gift-grid a:hover img{transform:translateY(-3px)}
+.gift-grid figcaption{margin-top:10px;display:grid;gap:2px}
+.gift-grid figcaption span{color:var(--mute);font-size:14px}
+@media(max-width:800px){.gift-grid{grid-template-columns:repeat(2,1fr)}}
 .bins{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:40px}
 .bins a{text-decoration:none}
 .bins img{aspect-ratio:1/1}
@@ -205,7 +221,7 @@ footer nav a{font-weight:500;color:var(--paper)}
 ${ann ? `<div class="announce">${esc(ann)}</div>` : ''}
 <header id="top"><div class="wrap nav">
   <a class="logo" href="/" aria-label="${esc(name)}, home"><img src="/static/brand/bsfl-logo-horizontal-reverse.svg" alt="${esc(name)}" width="154" height="36"></a>
-  <nav aria-label="Main"><a class="opt" href="#scanning">3D scanning</a><a class="opt" href="#how">How it works</a><a href="/gridfinity">Gridfinity</a>
+  <nav aria-label="Main"><a class="opt" href="#scanning">3D scanning</a><a class="opt" href="#how">How it works</a><a href="/gridfinity">Gridfinity</a><a class="opt" href="#gifts">Gifts</a>
     <a href="/cart">Cart<span id="cart-count">0</span></a><a class="btn hot" href="/request">Get a quote</a></nav>
 </div></header>
 
@@ -285,6 +301,14 @@ ${ann ? `<div class="announce">${esc(ann)}</div>` : ''}
 <div class="wrap bins">${BIN_PHOTOS.map(([n, l]) => `<a href="/gridfinity#bins"><figure>${pic(n, `${l} Gridfinity bin with a red rim`, '(max-width:800px) 50vw, 20vw')}<figcaption>${l}</figcaption></figure></a>`).join('')}</div>
 </section>
 
+<section class="s gifts" id="gifts"><div class="wrap">
+  <p class="kicker">Personalized gifts</p>
+  <h2>Gifts with a name</h2>
+  <p class="lead">Two-color prints with the name built right into the piece. Pick a design on Etsy, type the name, and it ships from our Toledo shop in 1 to 3 business days.</p>
+  <div class="gift-grid">${GIFTS.map(([k, id, t, d]) => `<a href="https://www.etsy.com/listing/${id}" target="_blank" rel="noopener"><figure>${pic('gift-' + k, t, '(max-width:800px) 50vw, 20vw')}<figcaption><b>${t}</b><span>${d}</span></figcaption></figure></a>`).join('')}</div>
+  <div class="acts"><a class="btn hot" href="${ETSY_SHOP}" target="_blank" rel="noopener">Shop gifts on Etsy</a><a class="btn line" href="/request?type=custom_print">Need something custom?</a></div>
+</div></section>
+
 <section class="s quote" id="quote"><div class="wrap qgrid">
   <div>
     <h2>Got a part?</h2>
@@ -307,7 +331,7 @@ ${ann ? `<div class="announce">${esc(ann)}</div>` : ''}
     <div><img src="/static/brand/bsfl-logo-horizontal-reverse.svg" alt="${esc(name)}" width="188" height="44">
       <p>3D scanning, reverse engineering and printing in Toledo, Ohio.</p>
       ${phone ? `<p><a href="tel:${esc(tel)}">${esc(phone)}</a></p>` : ''}${mail ? `<p><a href="mailto:${esc(mail)}">${esc(mail)}</a></p>` : ''}</div>
-    <nav aria-label="Footer"><a href="/request?type=scan">3D scanning</a><a href="/request?type=design">Reverse engineering</a><a href="/request?type=custom_print">3D printing</a><a href="/gridfinity">Gridfinity</a><a href="/request">Get a quote</a></nav>
+    <nav aria-label="Footer"><a href="/request?type=scan">3D scanning</a><a href="/request?type=design">Reverse engineering</a><a href="/request?type=custom_print">3D printing</a><a href="/gridfinity">Gridfinity</a><a href="${ETSY_SHOP}">Gifts on Etsy</a><a href="/request">Get a quote</a></nav>
   </div>
   <p class="legal">© ${new Date().getFullYear()} ${esc(name)}. Brand and model names describe fitment only. Replacement parts are aftermarket and not made by the original manufacturer.</p>
 </div></footer>
