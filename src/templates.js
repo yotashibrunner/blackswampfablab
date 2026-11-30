@@ -732,6 +732,44 @@ const TEMPLATES = {
     },
   },
 
+  xmas_ornament: {
+    name: 'Christmas name ornament (bauble, tree, star, stocking)', sku: 'BSFL-XMAS', sizeLabel: 'Shape',
+    fields: [
+      { key: 'name', label: 'Name', max: 12, def: 'Olivia', req: true },
+      { key: 'year', label: 'Year / line 2', max: 10, def: '2026' },
+    ],
+    sizes: { bauble: 'Round bauble 75 mm (3")', tree: 'Tree 72 x 82 mm', star: 'Star 80 mm', stocking: 'Stocking 58 x 78 mm' },
+    colors: { 'Red / White': ['#c8102e', '#f6f6f4'], 'Green / White': ['#1f6b3a', '#f6f6f4'], 'White / Red': ['#f6f6f4', '#c8102e'], 'White / Gold': ['#f6f3ec', '#c9a23f'], 'Black / Gold': ['#1d1d1d', '#c9a23f'] },
+    style: true,
+    build(k, v, size, style) {
+      const T = 2.6, R = 0.8, nf = style === 'serif' ? FONTS.serif : FONTS.script, g = nf === FONTS.script ? 0.22 : 0.12;
+      let shape, lx, ly, nb, yb; // nb/yb: [w, h, cx, cy] text boxes
+      if (size === 'tree') {
+        shape = k.poly([[0, 40], [14, 22], [8, 22], [24, 2], [16, 2], [35, -26], [6, -26], [6, -36], [-6, -36], [-6, -26], [-35, -26], [-16, 2], [-24, 2], [-8, 22], [-14, 22]]);
+        lx = 0; ly = 39; nb = [44, 11, 0, -14]; yb = [22, 6, 0, 7];
+      } else if (size === 'star') {
+        const pts = []; for (let i = 0; i < 10; i++) { const a = (90 + 36 * i) * Math.PI / 180, r = i % 2 ? 18 : 41; pts.push([r * Math.cos(a), r * Math.sin(a)]); }
+        shape = k.poly(pts).offset(1.5, 'Round').offset(-1.5, 'Round');
+        lx = 0; ly = 40; nb = [33, 9.5, 0, 5]; yb = [16, 5, 0, -8];
+      } else if (size === 'stocking') {
+        shape = k.union([k.rrect(30, 52, 4, -4, 6), k.ellipse(23, 13, 7, -18), k.rrect(38, 16, 3.5, -4, 33)]).offset(-1, 'Round').offset(1, 'Round');
+        lx = -19; ly = 41; nb = [32, 9, -4, 33]; yb = [18, 6, -4, 2];
+      } else {
+        shape = k.union([k.circle(36, 0, 0), k.rrect(15, 8, 1.5, 0, 37)]);
+        lx = 0; ly = 42.5; nb = [56, 17, 0, 7]; yb = [26, 7, 0, -18];
+      }
+      const base = shape.add(k.circle(4.6, lx, ly)).subtract(k.circle(2.1, lx, ly));
+      let border = shape.offset(-1.6, 'Round').subtract(shape.offset(-2.8, 'Round'));
+      if (size === 'stocking') border = border.add(k.rrect(38, 16, 3.5, -4, 33).offset(-1.6, 'Round').subtract(k.rrect(38, 16, 3.5, -4, 33).offset(-2.8, 'Round')));
+      if (size === 'bauble') border = border.add(k.rrect(66, 1.2, 0.6, 0, -9).intersect(shape.offset(-2.8)));
+      const inner = shape.offset(-3.6, 'Round');
+      const txt = (s, f, b, gr) => { const c = k.text(s, f, b[0], b[1], b[2], b[3], gr); return c && c.intersect(inner); };
+      const raised = k.union([border.subtract(k.circle(5.4, lx, ly)), txt(v.name, nf, nb, g), txt(v.year, FONTS.serif, yb, 0.1)]);
+      const bb = base.bounds();
+      return { base, raised, T, R, W: bb.max[0] - bb.min[0], H: bb.max[1] - bb.min[1] };
+    },
+  },
+
   favor_heart: {
     name: 'Wedding favor keychain (heart)', sku: 'BSFL-FAVOR',
     fields: [
