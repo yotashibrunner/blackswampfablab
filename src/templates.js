@@ -865,7 +865,7 @@ const TEMPLATES = {
       const t = (s, f, bx, inner, gr) => { const c = k.text(s, f, bx[0], bx[1], bx[2], bx[3], gr); return c && c.intersect(inner); };
       const raised = k.union([rim(halfL).add(rim(halfR)).subtract(keep),
         t(v.left, nf, [17, 7, -15.5, 4.5], inL, g), t(v.right, nf, [17, 7, 15.5, 4.5], inR, g),
-        t(v.date, FONTS.serif, [10.5, 2.9, -10.2, -5], inL, 0.08)]);
+        t(v.date, FONTS.serif, [9, 2.7, -12.2, -4.2], inL, 0.08)]);
       return { base, raised, T, R, W, H: top - bot };
     },
   },
