@@ -672,6 +672,66 @@ const TEMPLATES = {
     },
   },
 
+  light_box: {
+    name: 'LED name light box (glowing letters, USB)', sku: 'BSFL-LIGHT', sizeLabel: 'Size',
+    fields: [{ key: 'name', label: 'Name / text', max: 12, def: 'MADDIE', req: true }, { key: 'sub', label: 'Small second line', max: 22, def: '' }],
+    opts: [
+      { key: 'icon', label: 'Icon', choices: { none: 'None', heart: 'Heart', star: 'Star', bolt: 'Lightning', crown: 'Crown', paw: 'Paw', game: 'Game controller' } },
+      { key: 'font', label: 'Font', choices: { block: 'Bold block', script: 'Script', serif: 'Classic serif' } },
+    ],
+    sizes: { small: 'Small 165 x 69 mm face (6.5 in)', large: 'Large 235 x 95 mm face (9.3 in)' },
+    colors: { 'Black / glowing letters': ['#1d1d1d', '#f4f4f2'], 'Charcoal / glowing letters': ['#3a3d40', '#f4f4f2'], 'White / dark letters': ['#f4f4f2', '#1d1d1d'] },
+    upper: false,
+    icon(k, w, kind, size, cx, cy) {
+      const s = size / 2, P = pts => k.poly(pts.map(([x, y]) => [cx + x * s, cy + y * s]));
+      if (kind === 'heart') return k.heart(size).translate([cx, cy]);
+      if (kind === 'star') { const pts = []; for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.42 : 1; pts.push([r * Math.cos(a), r * Math.sin(a)]); } return P(pts); }
+      if (kind === 'bolt') return P([[0.25, 1], [-0.55, -0.05], [-0.05, -0.05], [-0.3, -1], [0.55, 0.15], [0.05, 0.15], [0.45, 1]]);
+      if (kind === 'crown') return P([[-0.95, -0.7], [0.95, -0.7], [1, 0.55], [0.5, 0.05], [0, 0.85], [-0.5, 0.05], [-1, 0.55]]).add(k.circle(0.13 * s, cx, cy + 0.92 * s)).add(k.circle(0.11 * s, cx - 0.98 * s, cy + 0.6 * s)).add(k.circle(0.11 * s, cx + 0.98 * s, cy + 0.6 * s));
+      if (kind === 'paw') return k.union([k.ellipse(0.48 * s, 0.4 * s, cx, cy - 0.38 * s), ...[[-0.62, 0.18, 0.2, 0.26], [-0.22, 0.6, 0.2, 0.27], [0.22, 0.6, 0.2, 0.27], [0.62, 0.18, 0.2, 0.26]].map(([x, y, rx, ry]) => k.ellipse(rx * s, ry * s, cx + x * s, cy + y * s))]);
+      if (kind === 'game') {
+        let g = k.rrect(1.9 * s, 1.05 * s, 0.5 * s, cx, cy).add(k.circle(0.42 * s, cx - 0.62 * s, cy - 0.3 * s)).add(k.circle(0.42 * s, cx + 0.62 * s, cy - 0.3 * s));
+        const dp = k.rrect(0.42 * s, 0.13 * s, 0.03 * s, cx - 0.55 * s, cy + 0.05 * s).add(k.rrect(0.13 * s, 0.42 * s, 0.03 * s, cx - 0.55 * s, cy + 0.05 * s));
+        const bt = k.union([[0.45, 0.13], [0.65, -0.05], [0.65, 0.31], [0.85, 0.13]].map(([x, y]) => k.circle(0.08 * s, cx + x * s, cy + y * s)));
+        return g.subtract(dp).subtract(bt);
+      }
+      return null;
+    },
+    build(k, v, size) {
+      const big = size === 'large', W = big ? 235 : 165, H = big ? 95 : 69, T = 1.4, wall = 2.6;
+      const font = { block: FONTS.block, script: FONTS.script, serif: FONTS.serif }[v.font] || FONTS.block;
+      const face = k.rrect(W, H, 5);
+      const hasSub = !!v.sub, isz = H * (hasSub ? 0.48 : 0.56), iconOn = v.icon && v.icon !== 'none';
+      const ix = -W / 2 + 12 + isz / 2, top = hasSub ? H * 0.1 : 0;
+      const textX0 = iconOn ? -W / 2 + 12 + isz + 7 : -W / 2 + 12, textX1 = W / 2 - 12;
+      const name = k.text(v.name, font, textX1 - textX0, H * (hasSub ? 0.46 : 0.56), (textX0 + textX1) / 2, top, 0.05);
+      const sub = hasSub ? k.text(v.sub.toUpperCase(), FONTS.block, (textX1 - textX0) * 0.9, H * 0.13, (textX0 + textX1) / 2, -H * 0.32, 0.05) : null;
+      const g = { base: face, raised: null, T, R: T, W: W + 2 * wall, H: H + 2 * wall, partNames: ['face_opaque', 'face_glow'], accentName: 'n/a',
+        note: `Face prints DOWN in two colors, BOTH full ${T} mm thick: part 1 opaque (frame color), part 2 = letters in WHITE / natural PLA (the light shows through these). BOX prints back-down in the frame color, no supports.\nAssembly: stick a 5V USB COB LED strip (about ${big ? '60' : '45'} cm, RGB with remote or warm white) around the inside of the box walls, LEDs facing the center; feed the USB plug out through the slot low on the right side; press the face into the front rebate (dab of CA glue at the 4 corners). Keyholes on the back for wall hanging; it also stands on a desk.` };
+      g.prep = w => {
+        const ic = iconOn ? this.icon(k, w, v.icon, isz, ix, top) : null;
+        g.raised = k.union([name, sub, ic, v.border === false ? null : k.ring(W, H, 5, 3.2, 1.5)]).intersect(face.offset(-0.5));
+      };
+      g.solid = w => {
+        const { Manifold: M } = w, ex = (cs, z0, z1) => M.extrude(cs, z1 - z0).translate([0, 0, z0]);
+        // face (printed face-down: mirror so text reads right from the front)
+        const mf = face.mirror([1, 0]), mr = g.raised.mirror([1, 0]).intersect(mf);
+        const glow = M.extrude(mr, T), opaque = M.extrude(mf.subtract(mr), T);
+        // box: back 2.0, depth D, front rebate for the face
+        const D = big ? 30 : 26, back = 2.0, outer = k.rrect(W + 2 * wall, H + 2 * wall, 7), cav = k.rrect(W - 3, H - 3, 3.5);
+        let box = ex(outer, 0, D).subtract(ex(cav, back, D + 1)).subtract(ex(k.rrect(W + 0.4, H + 0.4, 5.2), D - T - 0.2, D + 1));
+        // keyholes (back), USB lead slot (bottom wall, right side)
+        for (const x of [-W / 4, W / 4]) box = box.subtract(ex(k.circle(4.2, x, H * 0.12), -1, back + 1)).subtract(ex(k.rrect(3.4, 9, 1.7, x, H * 0.12 + 4.5), -1, back + 1))
+          .add(ex(k.rrect(14, 20, 3, x, H * 0.12 + 2.5).subtract(k.rrect(11, 17, 2, x, H * 0.12 + 2.5)), back - 0.01, back + 3.2));
+        box = box.subtract(M.extrude(k.rrect(13.5, 7, 3), 12).rotate([0, 90, 0]).translate([W / 2 - 4, -H / 2 + 9, back + 7])); // USB lead out the right side, low
+        // little feet ridges so it stands steady
+        const lay = W + 2 * wall + 8;
+        return { base: opaque, raised: glow, extras: [{ name: 'box', m: box.translate([0, H + 2 * wall + 8, 0]) }] };
+      };
+      return g;
+    },
+  },
+
   favor_heart: {
     name: 'Wedding favor keychain (heart)', sku: 'BSFL-FAVOR',
     fields: [
