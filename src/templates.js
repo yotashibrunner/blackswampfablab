@@ -311,6 +311,88 @@ const TEMPLATES = {
     },
   },
 
+  node_case: {
+    name: 'Meshtastic node case (Heltec V4 + GPS + battery)', sku: 'BSFL-NODE', sizeLabel: 'Battery',
+    fields: [{ key: 'name', label: 'Callsign / name on lid', max: 12, def: 'NODE 01' }],
+    sizes: { b3000: '3000 mAh (up to 69 x 37 x 12 mm)', b2000: '2000 mAh 103450 (50 x 34 x 10 mm)' },
+    colors: { 'Black / Orange': ['#1d1d1d', '#e8731f'], 'Black / Green': ['#1d1d1d', '#3fbf4f'], 'OD Green / Black': ['#4b5320', '#1d1d1d'], 'Tan / Black': ['#c2a878', '#1d1d1d'],
+      'Gray / Orange': ['#6b6e70', '#e8731f'], 'White / Black': ['#f4f4f2', '#1d1d1d'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Blue / White': ['#2554c7', '#f4f4f2'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Black / White': ['#1d1d1d', '#f4f4f2'] },
+    upper: true,
+    // Heltec WiFi LoRa 32 V4 (datasheet sec. 5): 51.69 x 25.40, PCB 1.6, top stack 5.5 (OLED
+    // bracket), bottom parts 3.6, USB-C + PRG/RST at x=0 end, LoRa IPEX at the tapered end.
+    D: { Wt: 2.4, L: 80, Wi: 39, Ro: 4, floor: 1.6, deckT: 1.2, under: 3.9, pcb: 1.6, top: 5.5, lidT: 1.6, bx: 1.2, BL: 51.69, BW: 25.4 },
+    Z(size) {
+      const d = this.D, z = { bay: size === 'b2000' ? 10.6 : 12.6 };
+      z.deck0 = d.floor + z.bay; z.deck1 = z.deck0 + d.deckT; z.pcb0 = z.deck1 + d.under; z.pcb1 = z.pcb0 + d.pcb;
+      z.br = z.pcb1 + d.top; z.li = z.br + 0.2; z.top = z.li + d.lidT; return z;
+    },
+    build(k, v, size) {
+      const d = this.D, L = d.L, cx = L / 2;
+      const win = k.rrect(24.4, 13.6, 1, d.bx + 31.35, 1.4);
+      const btn = [7.95, -7.95];
+      const tongue = y => k.rrect(12.8, 7.6, 0.8, 7.0, y).subtract(k.rrect(12.6, 6.0, 0.6, 7.7, y));
+      const base = k.rrect(L + 2 * d.Wt, d.Wi + 2 * d.Wt, d.Ro, cx, 0).subtract(win).subtract(k.union(btn.map(tongue)));
+      const raised = k.union([...btn.map(y => k.circle(1.4, d.bx + 3.1, y)), k.text(v.name, FONTS.block, 42, 7.5, 37, -13.4, 0.05)]);
+      const g = { base, raised, T: 1.6, R: 0.6, W: L + 2 * d.Wt, H: d.Wi + 2 * d.Wt, partNames: ['lid', 'lid_inlay'],
+        note: 'Three prints + lid inlay. LID prints top-face DOWN (callsign inlaid flush; 3MF already flipped). TRAY prints floor down. DECK prints flat side down - run it in the accent color for a stripe. No supports.\nHardware: 4x M3x16 socket head, 4x M3 heat-set inserts (5.7 mm, OD 4.6) melted into the tray posts, SMA female bulkhead + IPEX(U.FL) pigtail ~10 cm, 915 MHz SMA antenna.\nAssembly: battery in tray -> lead up through deck slot -> board on deck rails (USB toward the cut-out end) -> GPS in deck pocket -> SMA nut in lid end wall -> lid on -> 4 screws.' };
+      g.solid = w => this._solid(w, k, base, raised, size);
+      return g;
+    },
+    _solid(w, k, top2d, text2d, size) {
+      const { Manifold: M, CrossSection: CS } = w, d = this.D, z = this.Z(size), L = d.L, cx = L / 2, Wi = d.Wi;
+      const ex = (cs, z0, z1) => M.extrude(cs, z1 - z0).translate([0, 0, z0]);
+      const outer = k.rrect(L + 2 * d.Wt, Wi + 2 * d.Wt, d.Ro, cx, 0), inner = k.rrect(L, Wi, 1.2, cx, 0);
+      const posts = [[1.2, 1], [L - 1.2, 1], [1.2, -1], [L - 1.2, -1]].map(([x, s]) => [x, s * (Wi / 2 - 1.2)]);
+      const postCS = k.union(posts.map(([x, y]) => k.circle(3.4, x, y)));
+      const holeCS = r => k.union(posts.map(([x, y]) => k.circle(r, x, y)));
+      // BASE: battery tray
+      let base = ex(outer, 0, z.deck0).subtract(ex(inner.subtract(postCS), d.floor, z.deck0 + 1))
+        .subtract(ex(holeCS(2.0), z.deck0 - 6.5, z.deck0 + 1));
+      const lug = ex(k.rrect(9, 10, 2, -d.Wt - 3.5, -12), 0, 6).subtract(ex(k.rrect(3.2, 6, 1, -d.Wt - 4.2, -12), -1, 7));
+      base = base.add(lug);
+      // DECK: plate + board rails + GPS pocket
+      const bx0 = d.bx, bx1 = d.bx + d.BL, hw = d.BW / 2;
+      let deck = ex(outer.subtract(holeCS(1.7)).subtract(k.rrect(10.5, 18, 1.5, 6.8, 0)), z.deck0, z.deck1);
+      const rails = k.union([1, -1].map(s => k.rrect(44, 1.5, 0.2, bx0 + 24.5, s * (hw - 0.65))));
+      const lips = k.union([1, -1].map(s => k.rrect(46, 1.2, 0.2, bx0 + 24.5, s * (hw + 0.2 + 0.6))));
+      const tipStop = k.union([1, -1].map(s => k.rrect(1.6, 3, 0.3, bx1 + 0.15 + 0.8, s * 7)));
+      const usbStop = k.union([1, -1].map(s => k.rrect(1.05, 3.2, 0.2, 0.525, s * 11.2)));
+      deck = deck.add(ex(rails, z.deck1, z.pcb0)).add(ex(lips, z.deck1, z.pcb0 + 1.2))
+        .add(ex(tipStop, z.deck1, z.pcb1)).add(ex(usbStop, z.deck1, z.pcb0));
+      const gx = 65.3, gy = -5.9, gps = k.rrect(21, 19, 1.5, gx, gy).subtract(k.rrect(18.6, 16.6, 0.5, gx, gy)).subtract(k.rrect(3, 7, 0.1, gx - 10, gy));
+      deck = deck.add(ex(gps, z.deck1, z.deck1 + 2));
+      // LID
+      let lid = ex(outer, z.deck1, z.top).subtract(ex(inner.subtract(postCS), z.deck1 - 1, z.li))
+        .subtract(ex(outer.subtract(top2d).intersect(inner), z.li - 1, z.top + 1));
+      lid = lid.subtract(ex(holeCS(1.7), z.deck1 - 1, z.top + 1)).subtract(ex(holeCS(3.1), z.top - 3, z.top + 1));
+      // OLED window chamfer (wider at the outer face)
+      lid = lid.subtract(M.extrude(k.rrect(24.4, 13.6, 1), d.lidT + 0.02, 1, 0, [26.0 / 24.4, 15.2 / 13.6]).translate([d.bx + 31.35, 1.4, z.li - 0.01]));
+      // bracket press frame
+      lid = lid.add(ex(k.rrect(30, 17.5, 1.5, d.bx + 31.35, 0.6).subtract(k.rrect(26.4, 15.6, 1.2, d.bx + 31.35, 1.4)), z.br - 0.05, z.li + 0.01));
+      // button flexures: thin the tongues from below, add nubs down to the switches
+      for (const y of [7.95, -7.95]) {
+        lid = lid.subtract(ex(k.rrect(12.0, 6.0, 0.6, 7.4, y), z.li - 0.01, z.li + 0.6));
+        lid = lid.add(ex(k.circle(1.6, d.bx + 3.1, y), z.pcb1 + 2.3, z.li + 0.61));
+      }
+      // USB-C opening + plug recess (lid wall at x=0 end)
+      const uz = z.pcb1 + 2.0;
+      const usb = M.extrude(k.rrect(4.4, 9.6, 1.6), 10).rotate([0, 90, 0]).translate([-6, 0, uz]);
+      const usbRec = M.extrude(k.rrect(7.4, 12.8, 3), 2).rotate([0, 90, 0]).translate([-d.Wt - 1, 0, uz]);
+      lid = lid.subtract(usb).subtract(usbRec.translate([0.4 + 0.01, 0, 0]));
+      // SMA bulkhead hole (far end wall)
+      lid = lid.subtract(M.cylinder(10, 3.3, 3.3, 48).rotate([0, 90, 0]).translate([L - 3, 9, (z.deck1 + z.li) / 2]));
+      // inlay: text/dots recessed 0.6 into the top face
+      const inl = ex(text2d, z.top - 0.6, z.top + 0.01).intersect(ex(top2d, z.top - 1, z.top + 1));
+      lid = lid.subtract(inl);
+      const raisedM = inl.intersect(ex(outer, z.top - 0.6, z.top));
+      // print orientation: lid flipped (top on bed), shells laid out beside it
+      const flip = m => m.rotate([180, 0, 0]).translate([0, 0, z.top]);
+      const H = Wi + 2 * d.Wt + 6;
+      return { base: flip(lid), raised: flip(raisedM),
+        extras: [{ name: 'tray', m: base.translate([0, H, 0]) }, { name: 'deck', m: deck.translate([0, 2 * H, -z.deck0]) }] };
+    },
+  },
+
   favor_heart: {
     name: 'Wedding favor keychain (heart)', sku: 'BSFL-FAVOR',
     fields: [
@@ -355,14 +437,16 @@ async function build(key, input) {
   const w = await wasm(), k = makeKit(w), { Manifold } = w;
   const n = normalize(key, input);
   const g = n.t.build(k, n.values, n.size, n.style);
-  let base, raised, extra = null;
-  if (g.solid) ({ base, raised, extra } = g.solid(w));
+  let base, raised, extra = null, ex = [];
+  if (g.solid) ({ base, raised, extra, extras: ex = [] } = g.solid(w));
   else { base = Manifold.extrude(g.base, g.T); raised = Manifold.extrude(g.raised, g.R).translate([0, 0, g.T]); }
   const parts = { base: meshOf(base), raised: meshOf(raised) };
-  let vol = base.volume() + raised.volume(), standMesh = null;
+  let vol = base.volume() + raised.volume();
   if (g.stand) extra = stand(w, g.stand, g.T + g.R).translate([0, g.base.bounds().min[1] - 26, 0]);
-  if (extra) { vol += extra.volume(); standMesh = meshOf(extra); }
-  return { ...n, g, parts, standMesh, extraName: g.extraName || 'stand', grams: vol / 1000 * 1.24 * 0.8, svg: svgOf(g, n.t.colors[n.colors]) };
+  if (extra) ex = [{ name: g.extraName || 'stand', m: extra }, ...ex];
+  const extras = ex.map(e => { vol += e.m.volume(); return { name: e.name, mesh: meshOf(e.m) }; });
+  // infill-ish estimate for flat pieces; solid shells (cases) are mostly walls
+  return { ...n, g, parts, extras, standMesh: extras[0]?.mesh || null, extraName: extras.map(e => e.name).join(' + ') || 'stand', grams: vol / 1000 * 1.24 * 0.8, svg: svgOf(g, n.t.colors[n.colors]) };
 }
 
 function meshOf(m) {
@@ -412,13 +496,14 @@ const slug = vals => Object.values(vals).filter(Boolean).join('_').normalize('NF
 async function makeZip(key, input, meta = {}) {
   const b = await build(key, input), tag = `${key}_${slug(b.values)}`, enc = s => new TextEncoder().encode(s);
   const objects = [{ name: key, parts: [{ name: 'base', mesh: b.parts.base }, { name: 'raised', mesh: b.parts.raised }] }];
-  if (b.standMesh) objects.push({ name: b.extraName, parts: [{ name: b.extraName, mesh: b.standMesh }] });
+  for (const e of b.extras) objects.push({ name: e.name, parts: [{ name: e.name, mesh: e.mesh }] });
+  const pn = b.g.partNames || ['base', 'raised'];
   const files = [
     { name: `${tag}.3mf`, data: threeMF(objects) },
-    { name: `${tag}_base.stl`, data: core.stlBinary(triList(b.parts.base), 'base') },
-    { name: `${tag}_raised.stl`, data: core.stlBinary(triList(b.parts.raised), 'raised') },
+    { name: `${tag}_${pn[0]}.stl`, data: core.stlBinary(triList(b.parts.base), pn[0]) },
+    { name: `${tag}_${pn[1]}.stl`, data: core.stlBinary(triList(b.parts.raised), pn[1]) },
   ];
-  if (b.standMesh) files.push({ name: `${tag}_${b.extraName}.stl`, data: core.stlBinary(triList(b.standMesh), b.extraName) });
+  for (const e of b.extras) files.push({ name: `${tag}_${e.name}.stl`, data: core.stlBinary(triList(e.mesh), e.name) });
   const qty = Math.max(1, Math.min(500, parseInt(meta.qty, 10) || 1));
   files.push({ name: 'work_order.txt', data: enc(workOrder(b, meta.ref, qty, tag)) });
   return { name: `${tag}.zip`, data: Buffer.from(core.zipStore(files)), build: b, files };
@@ -427,7 +512,7 @@ async function makeZip(key, input, meta = {}) {
 function workOrder(b, ref, qty, tag) {
   return `WORK ORDER - ${b.t.name}\n${ref ? 'Order ' + ref + '  |  ' : ''}${new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York' })}\n\n` +
     b.t.fields.map(f => `${(f.label + ':').padEnd(28)}${b.values[f.key] || '(none)'}`).join('\n') +
-    `\n\nSize:   ${b.t.sizes[b.size]}\n${b.t.style ? 'Font:   ' + FONT_STYLES[b.style] + '\n' : ''}Colors: ${b.colors} (base / raised)\nQty:    ${qty}\nFilament est: ${b.grams.toFixed(1)} g each, ${(b.grams * qty).toFixed(0)} g total\n\n` +
+    `\n\n${((b.t.sizeLabel || 'Size') + ':').padEnd(9)}${b.t.sizes[b.size]}\n${b.t.style ? 'Font:   ' + FONT_STYLES[b.style] + '\n' : ''}Colors: ${b.colors} (base / raised)\nQty:    ${qty}\nFilament est: ${b.grams.toFixed(1)} g each, ${(b.grams * qty).toFixed(0)} g total\n\n` +
     `Bambu Studio: open ${tag}.3mf. Each piece loads as one object with parts; set part 1 (base${b.standMesh ? ', and the ' + b.extraName : ''}) to the base color and part 2 (raised) to the accent color.\n${b.g.note ? '\n' + b.g.note + '\n' : ''}`;
 }
 
@@ -449,13 +534,13 @@ async function makeBatch(entries, bed = 250, gap = 4) {
     const b = await build(e.key, e.input);
     const n = Math.max(1, Math.min(500, parseInt(e.qty, 10) || 1));
     for (let i = 0; i < n; i++) {
-      pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised], stand: b.standMesh, grams: b.grams });
+      pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised], extras: b.extras, grams: b.grams });
     }
   }
   // each piece (+ its stand) as one footprint; shelf-pack into plates
   const plates = [[]]; let x = gap, y = gap, row = 0, total = 0;
   for (const p of pieces) {
-    const all = [...p.parts, ...(p.stand ? [p.stand] : [])], bb = bounds(all);
+    const all = [...p.parts, ...p.extras.map(e => e.mesh)], bb = bounds(all);
     const w = bb.x1 - bb.x0, hgt = bb.y1 - bb.y0;
     if (w > bed - 2 * gap || hgt > bed - 2 * gap) throw new Error(`${p.label} is larger than the ${bed} mm bed.`);
     if (x + w > bed - gap) { x = gap; y += row + gap; row = 0; }
@@ -468,7 +553,7 @@ async function makeBatch(entries, bed = 250, gap = 4) {
     const objects = [];
     pl.forEach((p, j) => {
       objects.push({ name: `${p.label} ${j + 1}`, parts: [{ name: 'base', mesh: shiftMesh(p.parts[0], p.dx, p.dy) }, { name: 'raised', mesh: shiftMesh(p.parts[1], p.dx, p.dy) }] });
-      if (p.stand) objects.push({ name: `stand ${j + 1}`, parts: [{ name: 'stand', mesh: shiftMesh(p.stand, p.dx, p.dy) }] });
+      for (const e of p.extras) objects.push({ name: `${e.name} ${j + 1}`, parts: [{ name: e.name, mesh: shiftMesh(e.mesh, p.dx, p.dy) }] });
     });
     return { name: `plate_${i + 1}_of_${plates.length}.3mf`, data: threeMF(objects) };
   });

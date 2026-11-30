@@ -496,12 +496,12 @@ router.get('/make', (req, res) => {
   const opt=(o,cur)=>Object.entries(o).map(([k,l])=>'<option value="'+e(k)+'"'+(k===cur?' selected':'')+'>'+e(Array.isArray(l)?k:l)+'</option>').join('');
   function draw(){const t=CAT.find(c=>c.key===sel.value),v=first?INIT:{};first=false;
     box.innerHTML=t.fields.map(x=>'<label>'+e(x.label)+' <span class="muted small">(up to '+x.max+')</span><input name="'+x.key+'" maxlength="'+x.max+'" value="'+e(v[x.key]??x.def)+'"'+(x.req?' required':'')+'></label>').join('')+
-      '<label>Size<select name="size">'+opt(t.sizes,v.size)+'</select></label>'+
+      '<label>'+(t.sizeLabel||'Size')+'<select name="size">'+opt(t.sizes,v.size)+'</select></label>'+
       (t.style?'<label>Font<select name="style">'+opt(STY,v.style)+'</select></label>':'')+
       '<label>Colors <span class="muted small">(base / raised)</span><select name="colors">'+opt(t.colors,v.colors)+'</select></label>';go();}
   async function go(){const u=new URLSearchParams(new FormData(f));u.set('t',sel.value);const r=await fetch('/admin/make/preview?'+u);const j=await r.json();
     if(j.error){pv.innerHTML='<p class="small">'+e(j.error)+'</p>';pg.textContent='';return;}pv.innerHTML=j.svg;const q=+f.qty.value||1;
-    pg.textContent='About '+j.grams.toFixed(1)+' g each'+(q>1?', '+Math.round(j.grams*q)+' g for '+q:'')+(j.stand?' (includes stand)':'')+'.';}
+    pg.textContent='About '+j.grams.toFixed(1)+' g each'+(q>1?', '+Math.round(j.grams*q)+' g for '+q:'')+(j.stand?' (includes '+j.extraName+')':'')+'.';}
   sel.addEventListener('change',draw);f.addEventListener('input',ev=>{if(ev.target!==sel){clearTimeout(tm);tm=setTimeout(go,250);}});draw();
   </script>`));
 });
@@ -585,7 +585,7 @@ router.get('/jobs/:id', (req, res) => {
   <div class="two"><div>
    <table class="tbl"><tr><th>Design</th><td>${esc(t?.name || j.template)}</td></tr>
    ${t ? t.fields.map(f => `<tr><th>${esc(f.label)}</th><td><b>${esc(j.input[f.key] || '—')}</b></td></tr>`).join('') : ''}
-   <tr><th>Size</th><td>${esc(t?.sizes[j.input.size] || j.input.size || '')}</td></tr>
+   <tr><th>${esc(t?.sizeLabel || 'Size')}</th><td>${esc(t?.sizes[j.input.size] || j.input.size || '')}</td></tr>
    ${t?.style ? `<tr><th>Font</th><td>${esc(T.FONT_STYLES[j.input.style] || '')}</td></tr>` : ''}
    <tr><th>Colors</th><td>${esc(j.input.colors || '')}</td></tr><tr><th>Qty</th><td>${j.qty}</td></tr>
    <tr><th>Source</th><td>${j.source === 'etsy' ? `Etsy order #${esc(j.ref)}${j.buyer ? ' · ' + esc(j.buyer) : ''}` : esc(j.ref || 'manual')}</td></tr>
