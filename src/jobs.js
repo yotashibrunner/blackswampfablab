@@ -70,6 +70,8 @@ function parsePersonalization(tpl, text) {
   let parts = clean.split(/\s*(?:\/|\||\n|;)\s*/).map(s => s.trim()).filter(Boolean);
   const required = fields.filter(f => f.req);
   const out = {};
+  // a part that exactly names an option choice (e.g. "script", "heart") sets that option
+  if (parts.length > 1) parts = parts.filter(p => { for (const o of t.opts || []) { const hit = Object.entries(o.choices).find(([k, l]) => norm(k) === norm(p) || norm(l) === norm(p)); if (hit) { out[o.key] = hit[0]; return false; } } return true; });
   if (parts.length === 1 && required.length === 1) out[required[0].key] = parts[0];
   else if (parts.length === fields.length) fields.forEach((f, i) => (out[f.key] = parts[i]));
   else if (parts.length < fields.length && parts.length >= required.length) {
