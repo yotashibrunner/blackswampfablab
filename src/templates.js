@@ -825,7 +825,7 @@ const TEMPLATES = {
       { key: 'name', label: 'Name', max: 22, def: 'Ms. Johnson', req: true },
       { key: 'title', label: 'Title / line 2', max: 30, def: '3rd Grade Teacher' },
     ],
-    sizes: { std: 'Plate 200 x 50 mm (8") + stand', small: 'Plate 150 x 40 mm (6") + stand' },
+    sizes: { std: '8 inch plate (200 x 50 mm) + stand', small: '6 inch plate (150 x 40 mm) + stand' },
     colors: { 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Blue / White': ['#2554c7', '#f6f6f4'] },
     style: true,
     build(k, v, size, style) {
