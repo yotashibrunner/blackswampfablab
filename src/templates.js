@@ -559,6 +559,69 @@ const TEMPLATES = {
     },
   },
 
+  roof_node: {
+    name: 'Vehicle roof-mount node, sealed (Heltec V4, 12V/USB powered + 18650 buffer)', sku: 'BSFL-ROOF', sizeLabel: 'Mount',
+    fields: [{ key: 'name', label: 'Name on top', max: 10, def: 'RIG 01' }],
+    sizes: { std: 'Magnets + rack bolt slots (M6 / 1/4-20)' },
+    colors: { 'Black / Orange': ['#1d1d1d', '#e8731f'], 'Black / White': ['#1d1d1d', '#f4f4f2'], 'OD Green / Black': ['#4b5320', '#1d1d1d'], 'Tan / Black': ['#c2a878', '#1d1d1d'], 'Gray / Orange': ['#6b6e70', '#e8731f'], 'White / Black': ['#f4f4f2', '#1d1d1d'] },
+    upper: true,
+    R: { Hs: 30, t: 2.6, sTop: 0.88, plate: 5 },
+    plan(k, w) { return w.CrossSection.hull([k.circle(38, 22, 0), k.rrect(64, 76, 8, -28, 0)]); },
+    screws: [[-52.5, -31], [-52.5, 31], [12, -32], [12, 32], [44, -20], [44, 20]],
+    build(k, v) {
+      const raised = k.text(v.name, FONTS.block, 46, 8, 14, 0, 0.05) || k.circle(0.01, 14, 0);
+      const g = { base: null, raised, T: 2, R: 0.6, W: 150, H: 76, partNames: ['shell', 'shell_inlay'],
+        note: 'Three prints + top inlay. SHELL prints top DOWN (name inlaid; 3MF already flipped). PLATE prints bottom down. GASKET in TPU 95A. No supports.\nHardware: 6x M3x12 socket head from underneath + 6x M3 heat-set inserts in the shell bosses; SMA female bulkhead with O-ring + IPEX(U.FL) pigtail; 915 MHz whip (5-6 dBi, roof is a great ground plane); PG7 cable gland (rear) for a USB-C lead from a 12V->5V/USB socket; 1x 18650 + holder with JST 1.25 to the Heltec battery plug (buffer so it keeps relaying parked); optional L76K GPS; 4x 20x3 mm rubber-coated or plain magnets glued in the plate, and/or 2x M6 or 1/4-20 bolts through the end slots into rack slats / T-track.\nSeal: gland nut tight on the cable, O-ring on the SMA, gasket under the shell rim. Role: CLIENT (mobile), screen off, GPS on.' };
+      g.prep = w => { g.base = this.plan(k, w); };
+      g.solid = w => this._solid(w, k, raised);
+      return g;
+    },
+    _solid(w, k, text2d) {
+      const { Manifold: M, CrossSection: CS } = w, R = this.R, D = TEMPLATES.node_case.D;
+      const ex = (cs, z0, z1) => M.extrude(cs, z1 - z0).translate([0, 0, z0]);
+      const P = this.plan(k, w), zb = R.plate, H = R.Hs, s2 = (R.sTop * 52 - R.t) / (52 - R.t);
+      const at = r => k.union(this.screws.map(([x, y]) => k.circle(r, x, y)));
+      const drafted = (cs, h, sc) => M.extrude(cs, h, 0, 0, [sc, sc]);
+      // ---- SHELL (z zb .. zb+H), drafted walls
+      const outerS = drafted(P, H, R.sTop), innerS = drafted(P.offset(-R.t), H - R.t, s2);
+      const bosses = ex(at(4.5), 0, H - R.t + 0.01).intersect(drafted(P, H, R.sTop));
+      let shell = outerS.subtract(innerS.subtract(bosses)).subtract(ex(at(2.0), -1, 7)).translate([0, 0, zb]);
+      // SMA on top (vertical) + O-ring seat, PG7 gland in the rear wall
+      const sx = -36, sy = -4;
+      shell = shell.subtract(ex(k.circle(3.3, sx, sy), zb + H - 5, zb + H + 1)).subtract(ex(k.circle(5.6, sx, sy), zb + H - 0.6, zb + H + 1));
+      shell = shell.subtract(M.cylinder(14, 6.35, 6.35, 48).rotate([0, 90, 0]).translate([-66, 12, zb + 11]));
+      // top inlay (name)
+      const topFace = drafted(P, H, R.sTop).translate([0, 0, zb]);
+      const inl = ex(text2d, zb + H - 0.6, zb + H + 0.01).intersect(topFace);
+      shell = shell.subtract(inl);
+      // ---- BASE PLATE: footprint + bolt flanges, magnets underneath, locating lip, board rails, bays
+      const flange = k.rrect(152, 30, 8, -1, 0);
+      let plate = ex(P.add(flange), 0, zb);
+      for (const x of [-68, 66]) plate = plate.subtract(ex(k.rrect(16, 6.6, 3.3, x, 0), -1, zb + 1));
+      for (const [x, y] of [[-40, -22], [-40, 22], [24, -22], [24, 22]]) plate = plate.subtract(ex(k.circle(10.2, x, y), -1, 3.2));
+      plate = plate.subtract(ex(at(1.7), -1, zb + 1)).subtract(ex(at(3.1), -1, 3.0));
+      const lip = P.offset(-R.t - 1.0).subtract(P.offset(-R.t - 2.6)).subtract(at(5.2));
+      plate = plate.add(ex(lip, zb - 0.01, zb + 2.0));
+      // Heltec V4 on rails (USB toward the rear gland), board centre y=-20
+      const b0 = -47, yb = -20, hw = D.BW / 2, zr = zb + 4;
+      const rails = k.union([1, -1].map(q => k.rrect(44, 1.5, 0.2, b0 + 24.5, yb + q * (hw - 0.65))));
+      const lips = k.union([1, -1].map(q => k.rrect(46, 1.2, 0.2, b0 + 24.5, yb + q * (hw + 0.8))));
+      const stops = k.union([...[1, -1].map(q => k.rrect(1.6, 3, 0.3, b0 + D.BL + 0.95, yb + q * 7)), ...[1, -1].map(q => k.rrect(1.2, 3.2, 0.2, b0 - 0.75, yb + q * 6))]);
+      plate = plate.add(ex(rails, zb - 0.01, zr)).add(ex(lips, zb - 0.01, zr + 1.2)).add(ex(stops, zb - 0.01, zr + 1.6));
+      // 18650 holder cradle (77 x 21) and GPS pocket
+      const cx = -1.5, cy = 17;
+      plate = plate.add(ex(k.rrect(80.4, 24.4, 1.5, cx, cy).subtract(k.rrect(78, 22, 1, cx, cy)).subtract(k.rrect(8, 30, 0.1, cx - 40, cy)).subtract(at(4.9)), zb - 0.01, zb + 4));
+      const gx = 20, gy = -16;
+      plate = plate.add(ex(k.rrect(21, 19, 1.5, gx, gy).subtract(k.rrect(18.6, 16.6, 0.5, gx, gy)).subtract(k.rrect(3, 7, 0.1, gx - 10, gy)), zb - 0.01, zb + 2.5));
+      // ---- GASKET (TPU flat ring under the shell rim)
+      const gasket = ex(P.offset(-0.3).subtract(P.offset(-R.t - 0.3)).add(at(4.0).intersect(P.offset(-0.3))).subtract(at(1.8)), 0, 1.6);
+      // layout: shell flipped (top on bed), plate + gasket beside
+      const top = zb + H, flip = m => m.rotate([180, 0, 0]).translate([0, 0, top]);
+      const raisedM = inl.intersect(topFace);
+      return { base: flip(shell), raised: flip(raisedM), extras: [{ name: 'plate', m: plate.translate([0, 90, 0]) }, { name: 'gasket_TPU', m: gasket.translate([0, -90, 0]) }] };
+    },
+  },
+
   favor_heart: {
     name: 'Wedding favor keychain (heart)', sku: 'BSFL-FAVOR',
     fields: [
@@ -603,6 +666,7 @@ async function build(key, input) {
   const w = await wasm(), k = makeKit(w), { Manifold } = w;
   const n = normalize(key, input);
   const g = n.t.build(k, n.values, n.size, n.style);
+  if (g.prep) g.prep(w);
   let base, raised, extra = null, ex = [];
   if (g.solid) ({ base, raised, extra, extras: ex = [] } = g.solid(w));
   else { base = Manifold.extrude(g.base, g.T); raised = Manifold.extrude(g.raised, g.R).translate([0, 0, g.T]); }
