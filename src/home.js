@@ -32,6 +32,9 @@ const GIFTS = [
   ['gi_ornament', '4628720663', 'Martial arts gi ornament', 'Name plus their belt color'],
   ['badge_buddy', '4628643194', 'Badge buddy', 'For nurses, teachers and staff'],
   ['bag_charm', '4628640866', 'Sports bag charm', 'Name and jersey number'],
+  ['pet_tag', '4629230923', 'Pet ID tag', 'Name and phone, bone, round or heart'],
+  ['name_keychain', '4629232789', 'Name keychain', 'Any name, script or serif'],
+  ['desk_plate', '4629233991', 'Desk name plate', 'Name and title, with stand'],
 ];
 const BIN_PHOTOS = [['gf-bin-1x1', '1×1'], ['gf-bin-1x2', '1×2'], ['gf-bin-2x2', '2×2'], ['gf-bin-1x3', '1×3'], ['gf-bin-2x3', '2×3']];
 
@@ -198,7 +201,7 @@ figcaption b{color:var(--amber);margin-right:6px}
 .parts .acts{margin-top:8px}
 .parts .btn:not(.hot){color:var(--paper)}
 .gifts .acts{margin-top:36px}
-.gift-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:40px}
+.gift-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:40px}
 .gift-grid a{text-decoration:none;color:var(--ink)}
 .gift-grid img{aspect-ratio:1/1;border-radius:6px;transition:transform .2s}
 .gift-grid a:hover img{transform:translateY(-3px)}
