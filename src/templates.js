@@ -80,7 +80,7 @@ function makeKit(w) {
     let out = null;
     for (let i = 0; i < pts.length - 1; i++) {
       const [x1, y1] = pts[i], [x2, y2] = pts[i + 1], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1e-6, nx = -dy / L * wd / 2, ny = dx / L * wd / 2;
-      let seg = new CrossSection([[[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]]]);
+      let seg = new CrossSection([[[x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x2 - nx, y2 - ny], [x2 + nx, y2 + ny]]]); // CCW
       seg = seg.add(CrossSection.circle(wd / 2, 16).translate([x2, y2]));
       if (i === 0) seg = seg.add(CrossSection.circle(wd / 2, 16).translate([x1, y1]));
       out = out ? out.add(seg) : seg;
@@ -268,7 +268,7 @@ const TEMPLATES = {
       let base = ball, raised = marks, numCS = null;
       if (numBox) {
         numCS = k.text(num, FONTS.block, numBox[0], numBox[1], numBox[2], numBox[3], 0.05);
-        if (raised && numCS) raised = raised.subtract(numCS.offset(1.2, 'Round'));
+        if (raised && numCS) { const nb = numCS.bounds(); raised = raised.subtract(numCS.offset(1.2, 'Round')).subtract(k.rrect(nb.max[0] - nb.min[0] + 2.0, nb.max[1] - nb.min[1] + 2.0, 1.5, (nb.min[0] + nb.max[0]) / 2, (nb.min[1] + nb.max[1]) / 2)); }
         raised = k.union([raised, numCS]);
       }
       if (nm !== undefined) {
@@ -622,6 +622,56 @@ const TEMPLATES = {
     },
   },
 
+  gi_ornament: {
+    name: 'Martial arts gi with belt - ornament / keychain', sku: 'BSFL-GI', sizeLabel: 'Style',
+    fields: [{ key: 'name', label: 'Name', max: 10, def: 'MADDIE', req: true }, { key: 'stripes', label: 'Stripes (0-4)', max: 1, def: '' }],
+    opts: [{ key: 'belt', label: 'Belt', choices: { white: 'White', yellow: 'Yellow', orange: 'Orange', green: 'Green', blue: 'Blue', purple: 'Purple', red: 'Red', brown: 'Brown', black: 'Black', gray: 'Gray' } }],
+    BELT: { white: '#f7f7f5', yellow: '#f5c400', orange: '#e8731f', green: '#2e9e44', blue: '#2554c7', purple: '#6a3fa0', red: '#c8102e', brown: '#6b4423', black: '#1d1d1d', gray: '#8a8d90' },
+    sizes: { ornament: 'Ornament 75 x 70 mm (3")', keychain: 'Keychain 52 x 48 mm (2")' },
+    colors: { 'White gi': ['#f4f4f2', '#1d1d1d'], 'Blue gi': ['#2554c7', '#f4f4f2'], 'Black gi': ['#1d1d1d', '#f4f4f2'] },
+    upper: true,
+    build(k, v, size) {
+      const sc = size === 'keychain' ? 0.68 : 1, T = size === 'keychain' ? 3.0 : 3.2;
+      const P = pts => k.poly(pts.map(([x, y]) => [x * sc, y * sc]));
+      const mir = pts => pts.map(([x, y]) => [-x, y]);
+      const half = [[0, 27.5], [-6.5, 29.6], [-21, 26.2], [-35.5, 15.8], [-29, 6.6], [-19.6, 12.6], [-20.6, -28.6], [-18.6, -31]];
+      let gi = P([...half, ...mir(half).reverse()]);
+      // hanging loop / keyring
+      const ro = 4.4, ri = size === 'keychain' ? 2.4 : 2.1, ly = 32.4 * sc;
+      gi = gi.add(k.circle(ro, 0, ly)).subtract(k.circle(ri, 0, ly));
+      const lw = 0.75, S = (pts) => k.stroke(pts.map(([x, y]) => [x * sc, y * sc]), lw);
+      // lapels: wearer's left over right
+      const lapA = P([[-7.2, 29.4], [-2.4, 29.4], [12.5, -2.6], [7.6, -2.6]]);
+      const lapB = P([[2.4, 29.4], [7.2, 29.4], [-7.6, -2.6], [-12.5, -2.6]]).subtract(lapA);
+      const outline = cs => cs.offset(lw / 2, 'Round').subtract(cs.offset(-lw / 2, 'Round'));
+      // belt: waist band, knot, two tails
+      const band = P([[-21.5, -3.2], [21.5, -3.2], [21.5, -9.6], [-21.5, -9.6]]).intersect(gi);
+      const knot = k.rrect(10.2 * sc, 9.4 * sc, 2.2 * sc, 2.2 * sc, -6.4 * sc);
+      const tail1 = P([[-1.6, -9.4], [3.4, -9.4], [-2.6, -19.2], [-7.6, -18.4]]);
+      const tail2 = P([[2.6, -9.4], [7.6, -9.4], [10.6, -19.6], [5.4, -20.2]]);
+      const belt = k.union([band, knot, tail1, tail2]);
+      let accent = belt.offset(-lw / 2, 'Round');
+      const n = Math.max(0, Math.min(4, parseInt(v.stripes, 10) || 0));
+      for (let i = 0; i < n; i++) { // rank stripes as gaps near the end of tail 2 (base color shows)
+        const t = 0.72 - i * 0.13, ax = (4.2 + (8.0 - 4.2) * t), ay = (-9.4 + (-19.9 + 9.4) * t);
+        accent = accent.subtract(P([[ax - 3.4, ay + 0.55], [ax + 3.4, ay + 1.5], [ax + 3.4, ay + 0.3], [ax - 3.4, ay - 0.65]]).intersect(tail2));
+      }
+      const text = k.text(v.name, FONTS.block, 36 * sc, 7.2 * sc, 0, -24.4 * sc, 0.04);
+      const raised = k.union([outline(lapA), outline(lapB).subtract(lapA.offset(-0.01)), S([[-32.4, 18.0], [-25.9, 8.8]]), S([[32.4, 18.0], [25.9, 8.8]]), outline(belt), text]).intersect(gi).subtract(accent);
+      const beltName = this.opts[0].choices[v.belt] || v.belt;
+      const g = { base: gi, raised, accent, accentColor: this.BELT[v.belt] || '#888', accentName: `the ${beltName.toLowerCase()} belt color`, T, R: 0.6, W: 72 * sc, H: 66 * sc,
+        partNames: ['gi', 'name_lines', 'belt'],
+        note: `Three-color face-down print: part 1 gi color, part 2 name + lines color, part 3 belt = ${beltName}. Inlays are 0.6 mm, flush. ${n ? n + ' rank stripe(s) show through in the gi color.' : ''}` };
+      g.solid = w => {
+        const { Manifold: M } = w, m = cs => cs.mirror([1, 0]);
+        const mb = m(gi), mr = m(raised).intersect(mb), ma = m(accent).intersect(mb);
+        const R = M.extrude(mr, 0.6), A = M.extrude(ma, 0.6);
+        return { base: M.extrude(mb, T).subtract(M.extrude(mr.add(ma), 0.6)), raised: R, accent: A };
+      };
+      return g;
+    },
+  },
+
   favor_heart: {
     name: 'Wedding favor keychain (heart)', sku: 'BSFL-FAVOR',
     fields: [
@@ -656,6 +706,7 @@ function normalize(key, input) {
     values[f.key] = cleanVal(input[f.key] ?? '', f, t.upper);
     if (f.req && !values[f.key]) throw new Error(`${f.label} is required.`);
   }
+  for (const o of t.opts || []) values[o.key] = input[o.key] in o.choices ? input[o.key] : Object.keys(o.choices)[0];
   const size = input.size in t.sizes ? input.size : Object.keys(t.sizes)[0];
   const style = input.style in FONT_STYLES ? input.style : 'script';
   const colors = input.colors in t.colors ? input.colors : Object.keys(t.colors)[0];
@@ -668,10 +719,12 @@ async function build(key, input) {
   const g = n.t.build(k, n.values, n.size, n.style);
   if (g.prep) g.prep(w);
   let base, raised, extra = null, ex = [];
-  if (g.solid) ({ base, raised, extra, extras: ex = [] } = g.solid(w));
+  let accent = null;
+  if (g.solid) ({ base, raised, accent = null, extra, extras: ex = [] } = g.solid(w));
   else { base = Manifold.extrude(g.base, g.T); raised = Manifold.extrude(g.raised, g.R).translate([0, 0, g.T]); }
   const parts = { base: meshOf(base), raised: meshOf(raised) };
   let vol = base.volume() + raised.volume();
+  if (accent) { parts.accent = meshOf(accent); vol += accent.volume(); }
   if (g.stand) extra = stand(w, g.stand, g.T + g.R).translate([0, g.base.bounds().min[1] - 26, 0]);
   if (extra) ex = [{ name: g.extraName || 'stand', m: extra }, ...ex];
   const extras = ex.map(e => { vol += e.m.volume(); return { name: e.name, mesh: meshOf(e.m) }; });
@@ -694,6 +747,7 @@ function svgOf(g, [c1, c2]) {
   const x0 = b.min[0] - pad, y0 = -b.max[1] - pad, vw = b.max[0] - b.min[0] + 2 * pad, vh = b.max[1] - b.min[1] + 2 * pad;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0.toFixed(1)} ${y0.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" width="${Math.round(vw * 6)}" height="${Math.round(vh * 6)}">` +
     `<path d="${d(g.base)}" fill="${c1}" stroke="#999" stroke-width=".3" fill-rule="evenodd"/>` +
+    (g.accent ? `<path d="${d(g.accent)}" fill="${g.accentColor || '#888'}" fill-rule="nonzero"/>` : '') +
     `<path d="${d(g.raised)}" fill="${c2}" fill-rule="nonzero"/></svg>`;
 }
 
@@ -725,7 +779,7 @@ const slug = vals => Object.values(vals).filter(Boolean).join('_').normalize('NF
 // Zip for one job: 3MF + STLs + work order. meta: { ref, qty }
 async function makeZip(key, input, meta = {}) {
   const b = await build(key, input), tag = `${key}_${slug(b.values)}`, enc = s => new TextEncoder().encode(s);
-  const objects = [{ name: key, parts: [{ name: 'base', mesh: b.parts.base }, { name: 'raised', mesh: b.parts.raised }] }];
+  const objects = [{ name: key, parts: [{ name: 'base', mesh: b.parts.base }, { name: 'raised', mesh: b.parts.raised }, ...(b.parts.accent ? [{ name: 'accent', mesh: b.parts.accent }] : [])] }];
   for (const e of b.extras) objects.push({ name: e.name, parts: [{ name: e.name, mesh: e.mesh }] });
   const pn = b.g.partNames || ['base', 'raised'];
   const files = [
@@ -733,6 +787,7 @@ async function makeZip(key, input, meta = {}) {
     { name: `${tag}_${pn[0]}.stl`, data: core.stlBinary(triList(b.parts.base), pn[0]) },
     { name: `${tag}_${pn[1]}.stl`, data: core.stlBinary(triList(b.parts.raised), pn[1]) },
   ];
+  if (b.parts.accent) files.push({ name: `${tag}_${pn[2] || 'accent'}.stl`, data: core.stlBinary(triList(b.parts.accent), pn[2] || 'accent') });
   for (const e of b.extras) files.push({ name: `${tag}_${e.name}.stl`, data: core.stlBinary(triList(e.mesh), e.name) });
   const qty = Math.max(1, Math.min(500, parseInt(meta.qty, 10) || 1));
   files.push({ name: 'work_order.txt', data: enc(workOrder(b, meta.ref, qty, tag)) });
@@ -741,9 +796,9 @@ async function makeZip(key, input, meta = {}) {
 
 function workOrder(b, ref, qty, tag) {
   return `WORK ORDER - ${b.t.name}\n${ref ? 'Order ' + ref + '  |  ' : ''}${new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York' })}\n\n` +
-    b.t.fields.map(f => `${(f.label + ':').padEnd(28)}${b.values[f.key] || '(none)'}`).join('\n') +
+    [...b.t.fields.map(f => `${(f.label + ':').padEnd(28)}${b.values[f.key] || '(none)'}`), ...(b.t.opts || []).map(o => `${(o.label + ':').padEnd(28)}${o.choices[b.values[o.key]]}`)].join('\n') +
     `\n\n${((b.t.sizeLabel || 'Size') + ':').padEnd(9)}${b.t.sizes[b.size]}\n${b.t.style ? 'Font:   ' + FONT_STYLES[b.style] + '\n' : ''}Colors: ${b.colors} (base / raised)\nQty:    ${qty}\nFilament est: ${b.grams.toFixed(1)} g each, ${(b.grams * qty).toFixed(0)} g total\n\n` +
-    `Bambu Studio: open ${tag}.3mf. Each piece loads as one object with parts; set part 1 (base${b.standMesh ? ', and the ' + b.extraName : ''}) to the base color and part 2 (raised) to the accent color.\n${b.g.note ? '\n' + b.g.note + '\n' : ''}`;
+    `Bambu Studio: open ${tag}.3mf. Each piece loads as one object with parts; set part 1 (base${b.standMesh ? ', and the ' + b.extraName : ''}) to the base color and part 2 (raised) to the accent color${b.parts.accent ? ', part 3 (accent) to ' + (b.g.accentName || 'the third color') : ''}.\n${b.g.note ? '\n' + b.g.note + '\n' : ''}`;
 }
 
 async function preview(key, input) {
@@ -764,7 +819,7 @@ async function makeBatch(entries, bed = 250, gap = 4) {
     const b = await build(e.key, e.input);
     const n = Math.max(1, Math.min(500, parseInt(e.qty, 10) || 1));
     for (let i = 0; i < n; i++) {
-      pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised], extras: b.extras, grams: b.grams });
+      pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised, ...(b.parts.accent ? [b.parts.accent] : [])], extras: b.extras, grams: b.grams });
     }
   }
   // each piece (+ its stand) as one footprint; shelf-pack into plates
@@ -790,7 +845,7 @@ async function makeBatch(entries, bed = 250, gap = 4) {
   return { data: Buffer.from(core.zipStore(files)), plates: plates.length, pieces: pieces.length, grams: total };
 }
 
-const catalog = () => Object.entries(TEMPLATES).map(([key, t]) => ({ key, name: t.name, sku: t.sku, fields: t.fields, sizes: t.sizes, sizeLabel: t.sizeLabel || 'Size', colors: t.colors, style: !!t.style, upper: !!t.upper }));
+const catalog = () => Object.entries(TEMPLATES).map(([key, t]) => ({ key, name: t.name, sku: t.sku, fields: t.fields, sizes: t.sizes, sizeLabel: t.sizeLabel || 'Size', colors: t.colors, opts: (t.opts || []).map(o => ({ key: o.key, label: o.label, choices: o.choices })), style: !!t.style, upper: !!t.upper }));
 const bySku = sku => Object.keys(TEMPLATES).find(k => sku && String(sku).toUpperCase().startsWith(TEMPLATES[k].sku));
 
 module.exports = { TEMPLATES, FONT_STYLES, catalog, bySku, build, makeZip, makeBatch, preview, normalize };

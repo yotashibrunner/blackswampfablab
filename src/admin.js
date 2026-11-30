@@ -497,6 +497,7 @@ router.get('/make', (req, res) => {
   function draw(){const t=CAT.find(c=>c.key===sel.value),v=first?INIT:{};first=false;
     box.innerHTML=t.fields.map(x=>'<label>'+e(x.label)+' <span class="muted small">(up to '+x.max+')</span><input name="'+x.key+'" maxlength="'+x.max+'" value="'+e(v[x.key]??x.def)+'"'+(x.req?' required':'')+'></label>').join('')+
       '<label>'+(t.sizeLabel||'Size')+'<select name="size">'+opt(t.sizes,v.size)+'</select></label>'+
+      (t.opts||[]).map(o=>'<label>'+e(o.label)+'<select name="'+o.key+'">'+opt(o.choices,v[o.key])+'</select></label>').join('')+
       (t.style?'<label>Font<select name="style">'+opt(STY,v.style)+'</select></label>':'')+
       '<label>Colors <span class="muted small">(base / raised)</span><select name="colors">'+opt(t.colors,v.colors)+'</select></label>';go();}
   async function go(){const u=new URLSearchParams(new FormData(f));u.set('t',sel.value);const r=await fetch('/admin/make/preview?'+u);const j=await r.json();
@@ -531,7 +532,7 @@ router.post('/make', async (req, res) => {
 
 // ----- print queue -----
 const jobPill = s => statusPill(s, jobs.STATUS);
-const jobSummary = j => { const t = T.TEMPLATES[j.template]; return t ? t.fields.map(f => j.input[f.key]).filter(Boolean).join(' · ') : '(unknown design)'; };
+const jobSummary = j => { const t = T.TEMPLATES[j.template]; return t ? [...t.fields.map(f => j.input[f.key]), ...(t.opts || []).map(o => o.choices[j.input[o.key]])].filter(Boolean).join(' · ') : '(unknown design)'; };
 
 router.get('/jobs', (req, res) => {
   const s = req.query.s || 'open';

@@ -86,12 +86,17 @@ function parsePersonalization(tpl, text) {
 // Etsy variation values -> size / colors / style
 function mapOptions(tpl, variations) {
   const t = T.TEMPLATES[tpl], o = {};
+  const best = (val, entries) => entries.filter(([k, l]) => { const a = norm(k), b = norm(Array.isArray(l) ? k : l); return (a && val.includes(a)) || (b && val.includes(b)); })
+    .sort((x, y) => norm(y[0]).length - norm(x[0]).length)[0];
   for (const v of variations) {
     const name = norm(v.formatted_name), val = norm(v.formatted_value);
-    if (v.property_id === 54) continue;
-    if (/colou?r/.test(name)) { const c = Object.keys(t.colors).find(c => norm(c) === val || val.includes(norm(c))); if (c) o.colors = c; }
-    else if (/style|size/.test(name)) { const s = Object.entries(t.sizes).find(([k, l]) => val.split(' ')[0] && (norm(k) === val.split(' ')[0] || norm(l).startsWith(val.split(' ')[0]))); if (s) o.size = s[0]; }
-    else if (/font/.test(name)) o.style = /serif|classic|block/.test(val) ? 'serif' : 'script';
+    if (v.property_id === 54 || /personali[sz]ation/.test(name)) continue;
+    const opt = (t.opts || []).find(x => name.includes(norm(x.label)));
+    if (opt) { const c = best(val, Object.entries(opt.choices)); if (c) o[opt.key] = c[0]; continue; }
+    if (/font/.test(name)) { o.style = /serif|classic|block/.test(val) ? 'serif' : 'script'; continue; }
+    // value-based: one variation may carry color and/or size (e.g. "White gi - Ornament")
+    const c = best(val, Object.keys(t.colors).map(k => [k, k])); if (c) o.colors = c[0];
+    const sz = Object.entries(t.sizes).find(([k, l]) => { const w = norm(l).split(' ')[0]; return val.includes(norm(k)) || (w && val.includes(w)); }); if (sz) o.size = sz[0];
   }
   return o;
 }
