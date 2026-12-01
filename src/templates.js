@@ -859,7 +859,9 @@ const TEMPLATES = {
       zig.push([0, top + 2]); for (let i = 0; i <= n; i++) zig.push([(i % 2 ? 2.6 : -2.6) * (i === n ? 0 : 1), y0 - (y0 - y1) * i / n]); zig.push([0, bot - 2]);
       const cut = k.stroke(zig, 0.7);
       const hx = W * 0.27, hy = top - 7.5;
-      const base = h.subtract(cut).subtract(k.circle(2.1, -hx, hy)).subtract(k.circle(2.1, hx, hy));
+      let base = h.subtract(cut).subtract(k.circle(2.1, -hx, hy)).subtract(k.circle(2.1, hx, hy));
+      // drop slivers the seam can leave at the top dip / tip (they print as loose floaters)
+      base = k.union(base.decompose().filter(c => c.area() > 40));
       const halfL = base.intersect(k.rrect(W + 4, W + 4, 0, -(W + 4) / 2 - 0.01, (top + bot) / 2)), halfR = base.subtract(halfL);
       const rim = hs => hs.offset(-1.4, 'Round').subtract(hs.offset(-2.3, 'Round'));
       const keep = k.circle(4.3, -hx, hy).add(k.circle(4.3, hx, hy));
