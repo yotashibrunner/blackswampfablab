@@ -977,7 +977,7 @@ const TEMPLATES = {
     sizes: { std: 'Standard about 70 mm wide', large: 'Large about 90 mm wide' },
     // backer / letters / glow line
     colors: { 'Black / Pink / Teal': ['#141414', '#ff3ea5', '#22e0d6'], 'Black / Teal / Pink': ['#141414', '#22e0d6', '#ff3ea5'], 'Purple / Pink / Teal': ['#3b1e6e', '#ff3ea5', '#22e0d6'],
-      'Black / Orange / Lavender': ['#141414', '#ff7a1a', '#b9a7e0'], 'Navy / Lavender / Orange': ['#1f2a44', '#b9a7e0', '#ff7a1a'], 'Black / Red / Blue': ['#141414', '#e0202e', '#2f6bff'] },
+      'Black/Orange/Lilac': ['#141414', '#ff7a1a', '#b9a7e0'], 'Navy/Lilac/Orange': ['#1f2a44', '#b9a7e0', '#ff7a1a'], 'Black / Red / Blue': ['#141414', '#e0202e', '#2f6bff'] },
     build(k, v, size) {
       const L = size === 'large' ? 90 : 70, Hm = size === 'large' ? 22 : 17, T = 2.4, R = 1.0;
       const block = v.font === 'block', f = block ? FONTS.block : FONTS.script;
