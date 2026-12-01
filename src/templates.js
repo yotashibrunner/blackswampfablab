@@ -1045,6 +1045,122 @@ const TEMPLATES = {
     },
   },
 
+  phone_stand: {
+    name: 'Phone stand with name (flat-pack, slots together)', sku: 'BSFL-PHONE',
+    fields: [{ key: 'name', label: 'Name', max: 12, def: 'Ava', req: true }],
+    sizes: { std: 'Phone stand (fits all phones, cases up to 13 mm)' },
+    colors: { 'Black / Red': ['#1d1d1d', '#c8102e'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Black / Lavender': ['#1d1d1d', '#b9a7e0'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Red / Black': ['#c8102e', '#1d1d1d'] },
+    style: true,
+    build(k, v, size, style) {
+      // 3 flat parts: a name plate (front lip) + 2 side legs that cross-slot into it.
+      // Legs sit 50 mm apart so the charging cable drops between them.
+      const T = 5, R = 1.0, SW = T + 0.4, PW = 90, PH = 32, LX = 25;
+      const f = style === 'serif' ? FONTS.serif : FONTS.script;
+      const slotP = x => k.rrect(SW, 16.2, 0.3, x, 8 - 0.1);               // from plate bottom up 16
+      const plate = k.rrect(PW, PH, 4, 0, PH / 2).subtract(slotP(-LX)).subtract(slotP(LX));
+      const name = k.text(v.name, f, PW - 16, 18, 0, PH / 2 + 1, f === FONTS.script ? 0.22 : 0.12);
+      const ring = k.ring(PW, PH, 4, 2.2, 1.0).translate([0, PH / 2]).subtract(k.rrect(SW + 3, 18, 0.3, -LX, 8)).subtract(k.rrect(SW + 3, 18, 0.3, LX, 8));
+      // leg side profile: front lip block, phone ledge at 26 mm (room for a USB-C plug), backrest leaning 20 deg
+      const leg = () => {
+        let p = k.poly([[0, 0], [88, 0], [88, 8], [66, 110], [57, 110], [26, 26], [13, 26], [13, 32], [2, 32], [0, 30]]);
+        const win = k.poly([[22, 8], [76, 8], [61, 80], [36, 30], [22, 22]]).offset(-1, 'Round');
+        p = p.subtract(win).offset(-1, 'Round').offset(1, 'Round');
+        return p.subtract(k.rrect(SW, 16.2, 0.3, 7.5, 32 - 8 + 0.1));       // from top down 16, matches the plate slot
+      };
+      const l1 = leg().translate([-95, -122]), l2 = leg().translate([5, -122]);
+      const base = k.union([plate, l1, l2]);
+      const b = base.bounds();
+      return { base, raised: k.union([name, ring].filter(Boolean)), T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1], partNames: ['stand', 'name'],
+        note: 'Prints as 3 flat parts. Push each leg (slot down) onto a slot in the name plate, ledge facing back. Phone sits on the ledges behind the name, charger cable drops between the legs. PLA or PETG.' };
+    },
+  },
+
+  cable_labels: {
+    name: 'Cable labels, snap-on (set, custom words)', sku: 'BSFL-CABLE', sizeLabel: 'Set', list: true,
+    fields: Array.from({ length: 10 }, (_, i) => ({ key: 'c' + (i + 1), label: 'Label ' + (i + 1), max: 10, def: ['PHONE', 'LAPTOP', 'TV', 'ROUTER', 'MONITOR', 'LAMP', 'PRINTER', 'SPEAKER', 'XBOX', 'FAN'][i], req: i === 0 })),
+    sizes: { set6: 'Set of 6 (thin cords 3-5 mm: phone, USB)', set10: 'Set of 10 (thin cords 3-5 mm)', thick6: 'Set of 6 (thick cords 6-8 mm: laptop, power)' },
+    colors: { 'Black / White': ['#1d1d1d', '#f6f6f4'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Black / Lavender': ['#1d1d1d', '#b9a7e0'], 'Black / Orange': ['#1d1d1d', '#e8731f'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'] },
+    build(k, v, size) {
+      const thick = size === 'thick6', n = size === 'set10' ? 10 : 6, T = 3.2, R = 0.8;
+      const ri = thick ? 3.7 : 2.3, wall = 1.7, gap = thick ? 5.0 : 3.0, tw = 34, th = 12;
+      const words = Array.from({ length: 10 }, (_, i) => v['c' + (i + 1)]).filter(Boolean);
+      const list = Array.from({ length: n }, (_, i) => words[i % Math.max(words.length, 1)] || '');
+      const cols = 2, dx = tw + 2 * (ri + wall) + 10, dy = th + 9;
+      const bases = [], raised = [];
+      list.forEach((w, i) => {
+        const cx = (i % cols - (cols - 1) / 2) * dx, cy = (Math.floor(i / cols) - (Math.ceil(n / cols) - 1) / 2) * -dy;
+        const rx = cx - tw / 2 - ri - wall + 0.6;                            // clip centre, left of the tag
+        const clip = k.circle(ri + wall, rx, cy).subtract(k.circle(ri, rx, cy)).subtract(k.rrect(ri + wall + 1, gap, 0.2, rx - (ri + wall) / 2 - 0.5, cy));
+        bases.push(k.rrect(tw, th, 3, cx, cy).add(clip));
+        raised.push(k.ring(tw, th, 3, 1.4, 0.8).translate([cx, cy]));
+        const t = k.text(w.toUpperCase(), FONTS.block, tw - 7, th * 0.5, cx, cy, 0.06); if (t) raised.push(t);
+      });
+      const base = k.union(bases), b = base.bounds();
+      return { base, raised: k.union(raised), T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: 'Prints as a full set, face up. The open ring snaps onto the cord near the plug. PETG flexes best; PLA works if you open the ring gently.' };
+    },
+  },
+
+  wine_charms: {
+    name: 'Wine glass charms with names (set)', sku: 'BSFL-WINE', sizeLabel: 'Set', list: true,
+    fields: Array.from({ length: 8 }, (_, i) => ({ key: 'n' + (i + 1), label: 'Name ' + (i + 1), max: 9, def: ['Mom', 'Dad', 'Jess', 'Mike', 'Ana', 'Tom', 'Kate', 'Sam'][i], req: i === 0 })),
+    sizes: { set4: 'Set of 4', set6: 'Set of 6', set8: 'Set of 8' },
+    colors: { 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Black / Lavender': ['#1d1d1d', '#b9a7e0'], 'Green / White': ['#2f7d3a', '#f6f6f4'] },
+    style: true,
+    build(k, v, size, style) {
+      const n = +size.replace('set', ''), T = 2.6, R = 0.8, f = style === 'serif' ? FONTS.serif : FONTS.script;
+      const ri = 5.2, wall = 1.5, gap = 3.6, tw = 30, th = 13;
+      const names = Array.from({ length: 8 }, (_, i) => v['n' + (i + 1)]).filter(Boolean);
+      const list = Array.from({ length: n }, (_, i) => names[i % Math.max(names.length, 1)] || '');
+      const cols = 2, dx = 56, dy = 32, bases = [], raised = [];
+      list.forEach((nm, i) => {
+        const cx = (i % cols - 0.5) * dx, cy = (Math.floor(i / cols) - (Math.ceil(n / cols) - 1) / 2) * -dy;
+        const ry = cy + th / 2 + ri + wall - 1.2;                            // stem ring above the tag
+        const ring = k.circle(ri + wall, cx, ry).subtract(k.circle(ri, cx, ry)).subtract(k.rrect(gap, ri + wall + 1, 0.2, cx, ry + (ri + wall) / 2 + 0.5));
+        bases.push(k.rrect(tw, th, th / 2, cx, cy).add(ring));
+        const t = k.text(nm, f, tw - 6, th * (f === FONTS.script ? 0.62 : 0.5), cx, cy, f === FONTS.script ? 0.22 : 0.1); if (t) raised.push(t);
+      });
+      const base = k.union(bases), b = base.bounds();
+      return { base, raised: k.union(raised), T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: 'Prints as a full set, face up. The open ring slips around the glass stem. PETG flexes best; PLA is fine. Hand wash.' };
+    },
+  },
+
+  teacher_apple: {
+    name: 'Teacher apple ornament / magnet (personalized)', sku: 'BSFL-APPLE',
+    fields: [
+      { key: 'name', label: 'Teacher name', max: 14, def: 'Ms. Lopez', req: true },
+      { key: 'line', label: 'Small line', max: 18, def: 'Thank you' },
+    ],
+    sizes: { ornament: 'Ornament with hanging hole (80 mm)', magnet: 'Fridge magnet, no hole (80 mm, recess for a 20 mm magnet)', keychain: 'Keychain (55 mm)' },
+    colors: { 'Red / White': ['#c8102e', '#f6f6f4'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Green / White': ['#2f7d3a', '#f6f6f4'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Red / Gold': ['#c8102e', '#c9a23f'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Blue / White': ['#2554c7', '#f6f6f4'] },
+    style: true,
+    build(k, v, size, style) {
+      const sc = size === 'keychain' ? 55 / 80 : 1, T = size === 'keychain' ? 3.0 : 3.6, R = 1.0;
+      const f = style === 'serif' ? FONTS.serif : FONTS.script;
+      const S = x => x * sc;
+      let apple = k.union([k.circle(S(21), S(-12), S(-2)), k.circle(S(21), S(12), S(-2)), k.ellipse(S(24), S(22), 0, S(-12)),
+        k.ellipse(S(12), S(10), S(-10), S(-27)), k.ellipse(S(12), S(10), S(10), S(-27))]).subtract(k.circle(S(6), 0, S(22)));
+      apple = apple.offset(S(-2), 'Round').offset(S(2), 'Round');
+      const stem = k.rrect(S(4.5), S(12), S(1.5), S(1.5), S(22)).rotate(-12);
+      const leaf = k.ellipse(S(10), S(4.6), S(11), S(25)).rotate(-20);
+      let base = k.union([apple, stem, leaf]);
+      if (size !== 'magnet') base = base.subtract(k.circle(S(2.6), S(-14), S(13)));
+      const name = k.text(v.name, f, S(52), S(15), 0, S(-4), f === FONTS.script ? 0.2 : 0.1);
+      const line = v.line ? k.text(v.line.toUpperCase(), FONTS.block, S(36), S(6), 0, S(-17), 0.05) : null;
+      const border = apple.offset(S(-2.2), 'Round').subtract(apple.offset(S(-3.2), 'Round'));
+      const raised = k.union([name, line, border, leaf.intersect(base)].filter(Boolean));
+      const b = base.bounds();
+      const g = { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: size === 'magnet' ? 'Prints face up. Glue a 20 x 2 mm round magnet into the recess on the back.' : size === 'keychain' ? 'Prints face up. Add a split ring through the hole.' : 'Prints face up. Add a hanging cord through the hole.' };
+      if (size === 'magnet') g.solid = w => {
+        const { Manifold: M } = w;
+        return { base: M.extrude(base, T).subtract(M.cylinder(2.2, 10.3, 10.3, 64).translate([0, -6, -0.01])), raised: M.extrude(raised.intersect(base), R).translate([0, 0, T]) };
+      };
+      return g;
+    },
+  },
+
   favor_heart: {
     name: 'Wedding favor keychain (heart)', sku: 'BSFL-FAVOR',
     fields: [
