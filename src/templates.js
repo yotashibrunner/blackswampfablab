@@ -1002,7 +1002,7 @@ const TEMPLATES = {
   gamer_hook: {
     name: 'Under-desk gamer hook: headset or controller (personalized)', sku: 'BSFL-HOOK', sizeLabel: 'Holds',
     fields: [{ key: 'name', label: 'Name / gamer tag', max: 12, def: 'PLAYER 1', req: true }],
-    opts: [{ key: 'font', label: 'Font', choices: { block: 'Bold block', script: 'Neon script' } }],
+    opts: [{ key: 'font', label: 'Font', choices: { script: 'Neon script', block: 'Bold block' } }],
     sizes: { headset: 'Headset hook', controller: 'Controller hook' },
     colors: { 'Black / Pink / Teal': ['#141414', '#ff3ea5', '#22e0d6'], 'Black / Teal / Pink': ['#141414', '#22e0d6', '#ff3ea5'], 'Black / Red / Blue': ['#141414', '#e0202e', '#2f6bff'],
       'Black/Orange/Lilac': ['#141414', '#ff7a1a', '#b9a7e0'], 'Navy/Lilac/Orange': ['#1f2a44', '#b9a7e0', '#ff7a1a'], 'White / Black / Red': ['#f2f2f0', '#141414', '#e0202e'] },
