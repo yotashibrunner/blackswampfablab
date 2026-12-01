@@ -869,7 +869,7 @@ const TEMPLATES = {
       const t = (s, f, bx, inner, gr) => { const c = k.text(s, f, bx[0], bx[1], bx[2], bx[3], gr); return c && c.intersect(inner); };
       const raised = k.union([rim(halfL).add(rim(halfR)).subtract(keep),
         t(v.left, nf, [17, 7, -15.5, 4.5], inL, g), t(v.right, nf, [17, 7, 15.5, 4.5], inR, g),
-        t(v.date, FONTS.serif, [9, 2.7, -12.2, -4.2], inL, 0.08)]);
+        t(v.date, FONTS.block, [10.5, 3.8, -10.6, -4.6], inL, 0.12)]);
       return { base, raised, T, R, W, H: top - bot };
     },
   },
@@ -1062,7 +1062,7 @@ const TEMPLATES = {
       const inner = h.offset(-2.2, 'Round').subtract(h.offset(-3.2, 'Round'));
       const raised = k.union([inner.subtract(k.circle(4.4, hx, hy)),
         k.text(v.names, nf, W * 0.6, 8.5, 0, 3, 0.18),
-        k.text(v.date, FONTS.serif, W * 0.26, 3.6, 0, -5.5, 0.1)]);
+        k.text(v.date, FONTS.block, W * 0.36, 4.6, 0, -6.4, 0.12)]);
       return { base, raised, T, R, W, H: b.max[1] - b.min[1] };
     },
   },
