@@ -628,7 +628,7 @@ const TEMPLATES = {
     opts: [{ key: 'belt', label: 'Belt', choices: { white: 'White', yellow: 'Yellow', orange: 'Orange', green: 'Green', blue: 'Blue', purple: 'Purple', red: 'Red', brown: 'Brown', black: 'Black', gray: 'Gray' } }],
     BELT: { white: '#f7f7f5', yellow: '#f5c400', orange: '#e8731f', green: '#2e9e44', blue: '#2554c7', purple: '#6a3fa0', red: '#c8102e', brown: '#6b4423', black: '#1d1d1d', gray: '#8a8d90' },
     sizes: { ornament: 'Ornament 75 x 70 mm (3")', keychain: 'Keychain 52 x 48 mm (2")' },
-    colors: { 'White gi': ['#f4f4f2', '#1d1d1d'], 'Blue gi': ['#2554c7', '#f4f4f2'], 'Black gi': ['#1d1d1d', '#f4f4f2'] },
+    colors: { 'White gi': ['#f4f4f2', '#1d1d1d'], 'Blue gi': ['#2554c7', '#f4f4f2'], 'Black gi': ['#1d1d1d', '#f4f4f2'], 'Purple gi': ['#a98bdc', '#1f2a44'] },
     upper: true,
     build(k, v, size) {
       const sc = size === 'keychain' ? 0.68 : 1, T = size === 'keychain' ? 3.0 : 3.2;

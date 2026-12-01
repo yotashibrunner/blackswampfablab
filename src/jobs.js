@@ -299,7 +299,56 @@ async function handleWebhook(body) {
   await processReceipt(await etsyGet(body.resource_url));
 }
 
+// ---------- weekly shop report (Telegram) ----------
+const money = m => m ? (m.amount / m.divisor) : 0;
+async function weeklyReport() {
+  if (!etsyConfigured() || !etsyConnected()) throw new Error('Etsy not connected.');
+  const shop = getSetting('etsy_shop_id');
+  const listings = [];
+  for (let off = 0; off < 500; off += 100) {
+    const j = await etsyGet(`/shops/${shop}/listings/active?limit=100&offset=${off}`);
+    listings.push(...(j.results || []));
+    if (!j.results || j.results.length < 100) break;
+  }
+  const since = Math.floor(Date.now() / 1000) - 7 * 86400;
+  const rc = await etsyGet(`/shops/${shop}/receipts?was_paid=true&min_created=${since}&limit=100`);
+  const sold = {}; let revenue = 0, orders = 0;
+  for (const r of rc.results || []) {
+    orders++; revenue += money(r.grandtotal);
+    for (const t of r.transactions || []) { const k = t.listing_id; sold[k] = sold[k] || { qty: 0, rev: 0 }; sold[k].qty += t.quantity || 1; sold[k].rev += money(t.price) * (t.quantity || 1); }
+  }
+  const prev = JSON.parse(getSetting('stats_snapshot') || '{}'), first = !Object.keys(prev).length;
+  const snap = {}, rows = [];
+  for (const l of listings) {
+    snap[l.listing_id] = { v: l.views || 0, f: l.num_favorers || 0 };
+    const p = prev[l.listing_id] || { v: 0, f: 0 };
+    rows.push({ id: l.listing_id, t: (l.title || '').split(',')[0].slice(0, 34), v: (l.views || 0) - p.v, f: (l.num_favorers || 0) - p.f, s: sold[l.listing_id] || { qty: 0, rev: 0 } });
+  }
+  setSetting('stats_snapshot', JSON.stringify(snap));
+  setSetting('stats_last_report', new Date().toISOString());
+  const tv = rows.reduce((a, r) => a + r.v, 0), tf = rows.reduce((a, r) => a + r.f, 0);
+  const top = [...rows].sort((a, b) => (b.s.qty - a.s.qty) || (b.v - a.v)).slice(0, 10);
+  const cold = rows.filter(r => r.v <= 2).map(r => r.t);
+  const line = r => `${h(r.t)}: ${r.v} views · ${r.f}♥${r.s.qty ? ` · <b>${r.s.qty} sold ($${r.s.rev.toFixed(2)})</b>` : ''}`;
+  const text = `📊 <b>Etsy ${first ? 'baseline (lifetime)' : 'last 7 days'}</b>\n` +
+    `${orders} orders · $${revenue.toFixed(2)} · ${tv} views · ${tf} new favorites` + (tv ? ` · ${(orders / tv * 100).toFixed(1)}% conversion` : '') +
+    `\n\n<b>Top listings</b>\n${top.map(line).join('\n')}` +
+    (cold.length ? `\n\n<b>Barely seen (≤2 views)</b> — new photos, tags or ads:\n${h(cold.slice(0, 12).join(', '))}` : '') +
+    `\n\nAds spend/ROAS: Etsy Ads dashboard (not in the API).`;
+  await send(text);
+  return { orders, revenue, views: tv };
+}
+function nyNow() { const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()); const g = t => p.find(x => x.type === t)?.value; return { day: g('weekday'), hour: Number(g('hour')), date: `${g('year')}-${g('month')}-${g('day')}` }; }
+function reportTick() {
+  const n = nyNow();
+  if (n.day !== 'Mon' || n.hour < 9 || getSetting('stats_report_day') === n.date || !tgReady2()) return;
+  setSetting('stats_report_day', n.date);
+  weeklyReport().catch(e => console.error('weekly report', e.message));
+}
+const tgReady2 = () => !!tgToken() && etsyConfigured() && etsyConnected();
+
 function startPolling() {
+  setInterval(reportTick, 15 * 60e3);
   const run = () => syncEtsy().catch(e => console.error('etsy sync', e.message));
   setTimeout(run, 20e3);
   setInterval(run, 10 * 60e3);
@@ -315,4 +364,4 @@ async function addManualJob(template, input, qty, ref) {
 
 module.exports = { STATUS, getJob, zipPath, renderJob, alertJob, addManualJob, addEtsyTransaction, parsePersonalization, mapOptions,
   etsyConfigured, etsyConnected, etsyAuthUrl, etsyCallback, syncEtsy, verifyWebhook, handleWebhook, startPolling,
-  detectChat, send, tgReady: () => !!tgToken(), tgChat, pngPreview };
+  detectChat, send, weeklyReport, tgReady: () => !!tgToken(), tgChat, pngPreview };
