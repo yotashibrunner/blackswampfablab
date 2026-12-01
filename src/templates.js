@@ -101,7 +101,7 @@ function stand(w, len, thick) {
   const prof = new CrossSection([[[-D / 2, 0], [D / 2, 0], [top / 2, H], [-top / 2, H]]]); // (y,z) profile
   let block = Manifold.extrude(prof, len).rotate([90, 0, 90]).translate([-len / 2, 0, 0]);
   const slotW = thick + 0.4;
-  const slot = Manifold.cube([len + 2, slotW, 30], true).translate([0, 0, 15 + 4]).rotate([-8, 0, 0]);
+  const slot = Manifold.cube([len + 2, slotW, 30], true).translate([0, 0, 15 + 8]).rotate([-8, 0, 0]); // 7 mm deep: grips without hiding the bottom line
   block = block.subtract(slot);
   return block;
 }
@@ -835,8 +835,8 @@ const TEMPLATES = {
       const nf = style === 'serif' ? FONTS.serif : FONTS.script, W = S.W, H = S.H;
       const base = k.rrect(W, H, 4);
       const raised = k.union([k.ring(W, H, 4, 3, 1.2),
-        k.text(v.name, nf, W * 0.82, v.title ? H * 0.42 : H * 0.55, 0, v.title ? H * 0.11 : 0, nf === FONTS.script ? 0.22 : 0.12),
-        k.text(v.title.toUpperCase(), FONTS.block, W * 0.7, H * 0.15, 0, -H * 0.27, 0.05)]);
+        k.text(v.name, nf, W * 0.82, v.title ? H * 0.40 : H * 0.5, 0, v.title ? H * 0.15 : H * 0.06, nf === FONTS.script ? 0.22 : 0.12),
+        k.text(v.title.toUpperCase(), FONTS.block, W * 0.7, H * 0.15, 0, -H * 0.2, 0.05)]);
       return { base, raised, T, R, W, H, stand: Math.round(W * 0.55) };
     },
   },
