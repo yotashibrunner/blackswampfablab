@@ -1124,7 +1124,8 @@ function svgOf(g, [c1, c2, c3]) {
 function threeMF(objects) {
   // objects: [{ name, parts: [{ name, mesh }] }] -> one build item per object, parts as components
   const enc = s => new TextEncoder().encode(s);
-  let id = 0; const res = [], items = [];
+  let id = 0; const res = [], items = [], cfg = [];
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   for (const o of objects) {
     const ids = o.parts.map(p => {
       id++;
@@ -1135,12 +1136,16 @@ function threeMF(objects) {
     });
     id++; res.push(`<object id="${id}" type="model" name="${o.name}"><components>${ids.map(i => `<component objectid="${i}"/>`).join('')}</components></object>`);
     items.push(`<item objectid="${id}"/>`);
+    // Bambu Studio / Orca: pre-assign filament per part (base -> 1, raised/letters -> 2, third color -> 3)
+    cfg.push(`<object id="${id}"><metadata key="name" value="${esc(o.name)}"/><metadata key="extruder" value="1"/>` +
+      ids.map((pid, i) => `<part id="${pid}" subtype="normal_part"><metadata key="name" value="${esc(o.parts[i].name)}"/><metadata key="extruder" value="${Math.min(i + 1, 3)}"/></part>`).join('') + '</object>');
   }
   const model = `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources>${res.join('')}</resources><build>${items.join('')}</build></model>`;
   return core.zipStore([
     { name: '[Content_Types].xml', data: enc('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>') },
     { name: '_rels/.rels', data: enc('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>') },
     { name: '3D/3dmodel.model', data: enc(model) },
+    { name: 'Metadata/model_settings.config', data: enc(`<?xml version="1.0" encoding="UTF-8"?>\n<config>${cfg.join('')}</config>`) },
   ]);
 }
 
