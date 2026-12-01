@@ -178,6 +178,19 @@ async function send(text, files = []) {
 }
 const h = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
+// what goes in the box besides the print (listings promise these)
+function packNote(tpl, size, qty) {
+  const n = Math.max(1, qty || 1), x = c => c * n;
+  const ring = c => `${x(c)} split ring${x(c) > 1 ? 's' : ''}`, cord = `${x(1)} gold hanging cord${n > 1 ? 's' : ''}`;
+  const m = {
+    name_keychain: ring(1), neon_keychain: ring(1), pet_tag: ring(1), favor_heart: ring(1), couples_keychain: ring(2),
+    xmas_ornament: cord, gamer_hook: `${x(2)} #8 wood screws`,
+    plate: size === 'keychain' ? ring(1) : cord, gi_ornament: size === 'keychain' ? ring(1) : cord,
+    bag_charm: `${x(1)} printed backer cap${n > 1 ? 's' : ''}`,
+  };
+  return m[tpl] || '';
+}
+
 async function alertJob(id, z) {
   const j = getJob(id);
   if (!j || !tgToken()) return;
@@ -187,6 +200,7 @@ async function alertJob(id, z) {
   const head = j.status === 'review' ? '⚠️ <b>NEEDS REVIEW</b>' : '🖨️ <b>Ready to print</b>';
   const text = `${head} · ${h(t.name)}\n${j.source === 'etsy' ? 'Etsy order #' + h(j.ref) : 'Job #' + id}${j.buyer ? ' · ' + h(j.buyer) : ''}\n\n${lines}\n` +
     `Colors: ${h(j.input.colors || '—')} · Qty ${j.qty}${j.ship_by ? ' · Ship by ' + j.ship_by : ''}` +
+    (packNote(j.template, j.input.size, j.qty) ? `\n📦 Pack: <b>${h(packNote(j.template, j.input.size, j.qty))}</b>` : '') +
     (j.note ? `\n\n${h(j.note)}` : '') + (j.status === 'review' && j.raw ? `\nBuyer wrote: <i>${h(j.raw)}</i>` : '') +
     (base ? `\n\n${base}/admin/jobs/${id}` : '');
   const files = [];
@@ -366,6 +380,6 @@ async function addManualJob(template, input, qty, ref) {
   return r.lastInsertRowid;
 }
 
-module.exports = { STATUS, getJob, zipPath, renderJob, alertJob, addManualJob, addEtsyTransaction, parsePersonalization, mapOptions,
+module.exports = { STATUS, getJob, zipPath, renderJob, alertJob, addManualJob, addEtsyTransaction, parsePersonalization, mapOptions, packNote,
   etsyConfigured, etsyConnected, etsyAuthUrl, etsyCallback, syncEtsy, verifyWebhook, handleWebhook, startPolling,
   detectChat, send, weeklyReport, trendRadar, tgReady: () => !!tgToken(), tgChat, pngPreview };
