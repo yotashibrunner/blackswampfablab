@@ -74,17 +74,21 @@ function parsePersonalization(tpl, text) {
   if (parts.length > 1) parts = parts.filter(p => { for (const o of t.opts || []) { const hit = Object.entries(o.choices).find(([k, l]) => norm(k) === norm(p) || norm(l) === norm(p)); if (hit) { out[o.key] = hit[0]; return false; } } return true; });
   // font word on templates with a font choice ("olivia / 2026 / serif")
   if (t.style && parts.length > 1) parts = parts.filter(p => { const n = norm(p); if (/^(serif|classic|classic serif|script|cursive)$/.test(n)) { out.style = /script|cursive/.test(n) ? 'script' : 'serif'; return false; } return true; });
+  let warn = '';
   if (parts.length === 1 && required.length === 1) out[required[0].key] = parts[0];
   else if (parts.length === fields.length) fields.forEach((f, i) => (out[f.key] = parts[i]));
   else if (parts.length < fields.length && parts.length >= required.length) {
     // fill required fields first, in order; leftovers go to the remaining fields in order
     const order = [...required, ...fields.filter(f => !f.req)];
     order.slice(0, parts.length).sort((a, b) => fields.indexOf(a) - fields.indexOf(b)).forEach((f, i) => (out[f.key] = parts[i]));
-    return { values: out, warn: `Got ${parts.length} of ${fields.length} lines; check the layout.` };
+    // list templates (plant markers) take any number of lines; others get a heads-up
+    if (!t.list) warn = `Got ${parts.length} of ${fields.length} lines; check the layout.`;
   } else return { error: `Expected ${fields.length} lines separated by "/", got ${parts.length}.` };
+  // all-lowercase entries ("jackson", "basil") read better capitalized; mixed case is left exactly as typed
+  for (const f of fields) { const v = out[f.key]; if (v && /[a-z]/.test(v) && v === v.toLowerCase()) out[f.key] = v.replace(/(^|[\s-])([a-z])/g, (m, a, c) => a + c.toUpperCase()); }
   const long = fields.filter(f => out[f.key] && out[f.key].length > f.max);
   if (long.length) return { values: out, error: long.map(f => `${f.label} is over ${f.max} characters`).join('; ') };
-  return { values: out };
+  return warn ? { values: out, warn } : { values: out };
 }
 
 // Etsy variation values -> size / colors / style

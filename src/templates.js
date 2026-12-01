@@ -944,7 +944,7 @@ const TEMPLATES = {
   },
 
   plant_markers: {
-    name: 'Plant markers / garden stakes (set, custom names)', sku: 'BSFL-PLANT', sizeLabel: 'Set',
+    name: 'Plant markers / garden stakes (set, custom names)', sku: 'BSFL-PLANT', sizeLabel: 'Set', list: true,
     fields: Array.from({ length: 10 }, (_, i) => ({ key: 'p' + (i + 1), label: 'Plant ' + (i + 1), max: 14, def: ['Basil', 'Thyme', 'Rosemary', 'Mint', 'Sage', 'Garlic', 'Tomato', 'Parsley', 'Oregano', 'Chives'][i], req: i === 0 })),
     sizes: { set5: 'Set of 5 markers (130 mm / 5 in)', set10: 'Set of 10 markers (130 mm / 5 in)', big5: 'Set of 5 large garden stakes (200 mm / 8 in)' },
     colors: { 'Black / White': ['#1d1d1d', '#f6f6f4'], 'Green / White': ['#2f7d3a', '#f6f6f4'], 'White / Green': ['#f6f6f4', '#2f7d3a'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Terracotta / White': ['#c0643f', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Orange / Black': ['#e8731f', '#1d1d1d'] },
