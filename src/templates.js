@@ -1008,29 +1008,32 @@ const TEMPLATES = {
       'Black/Orange/Lilac': ['#141414', '#ff7a1a', '#b9a7e0'], 'Navy/Lilac/Orange': ['#1f2a44', '#b9a7e0', '#ff7a1a'], 'White / Black / Red': ['#f2f2f0', '#141414', '#e0202e'] },
     build(k, v, size) {
       const ctrl = size === 'controller', T = 20, R = 1.0;
-      // side profile, desk underside at y = 0; x grows away from the wall/back edge
-      const armL = ctrl ? 62 : 46, armY = ctrl ? -66 : -74, armH = ctrl ? 9 : 7, lipH = ctrl ? 10 : 12;
-      const panel = k.rrect(44, 40, 5, 12, -27);
+      // side profile, desk underside at y = 0. The flange runs back past the spine (x < -10) and the
+      // screw holes sit there, with nothing under them, so a driver reaches them from below.
+      // Name panel hangs off the spine above the arm; the controller arm sits lower so the controller
+      // body clears the panel.
+      const armL = ctrl ? 62 : 46, armY = ctrl ? -88 : -74, armH = ctrl ? 9 : 7, lipH = ctrl ? 10 : 12;
+      const PY = -21, panel = k.rrect(44, 30, 5, 12, PY);
       const profile = k.union([
-        k.rrect(54, 6, 2.5, 17, -3),                     // mounting flange
+        k.rrect(84, 6, 2.5, -8, -3),                     // mounting flange (x -50..34)
         k.rrect(10, -armY + 3, 3, -5, armY / 2),         // spine
         panel,                                           // name panel
         k.rrect(armL, armH, armH / 2, -10 + armL / 2, armY + armH / 2), // arm
         k.rrect(7, lipH, 3.5, -10 + armL - 3.5, armY + lipH / 2),      // retaining lip
       ]).offset(-1.5, 'Round').offset(1.5, 'Round');
       const f = v.font === 'script' ? FONTS.script : FONTS.block;
-      const txt = k.text(f === FONTS.block ? v.name.toUpperCase() : v.name, f, 29, 14, 12, -27, f === FONTS.script ? 0.28 : 0.1);
+      const txt = k.text(f === FONTS.block ? v.name.toUpperCase() : v.name, f, 30, 12, 12, PY, f === FONTS.script ? 0.28 : 0.1);
       const glow = txt ? k.union(txt.offset(1.6, 'Round').subtract(txt.offset(0.8, 'Round')).decompose().filter(c => c.area() > 2.5)) : null;
-      const ring = k.rrect(44, 40, 5, 12, -27).offset(-2.2, 'Round').subtract(k.rrect(44, 40, 5, 12, -27).offset(-3.2, 'Round'));
+      const ring = panel.offset(-2.2, 'Round').subtract(panel.offset(-3.2, 'Round'));
       const accent = glow ? glow.add(ring) : ring;
       const b = profile.bounds();
       const g = { base: profile, raised: txt, accent, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1], partNames: ['hook', 'name', 'glow'],
         accentName: 'the glow / border color',
-        note: `Prints lying on its side (name up), no supports. Mount the flat flange to the underside of a desk with 2 x #8 wood screws (holes included) or a strip of VHB tape. ${ctrl ? 'The arm slides between the controller grips.' : 'Hang the headband over the arm.'} PETG is stiffer if you have it; PLA is fine.` };
+        note: `Prints lying on its side (name up), no supports. Mount the flat flange to the underside of a desk: drive 2 x #8 wood screws up through the holes in the back tab (open underneath, countersunk) or use a strip of VHB tape. ${ctrl ? 'The arm slides between the controller grips.' : 'Hang the headband over the arm.'} PETG is stiffer if you have it; PLA is fine.` };
       g.solid = w => {
         const { Manifold: M } = w;
         let body = M.extrude(profile, T);
-        for (const x of [8, 34]) {
+        for (const x of [-40, -24]) {
           const hole = M.cylinder(12, 2.2, 2.2, 24).rotate([90, 0, 0]).translate([x, 3, T / 2]);       // shank through the flange
           const csk = M.cylinder(3.2, 2.2, 4.6, 24).rotate([-90, 0, 0]).translate([x, -6.01, T / 2]);    // head recess from below
           body = body.subtract(hole).subtract(csk);
