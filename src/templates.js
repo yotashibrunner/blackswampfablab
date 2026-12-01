@@ -970,6 +970,35 @@ const TEMPLATES = {
     },
   },
 
+  neon_keychain: {
+    name: '80s neon name keychain (3-color)', sku: 'BSFL-NEON',
+    fields: [{ key: 'name', label: 'Name / gamer tag', max: 12, def: 'Jessie', req: true }],
+    opts: [{ key: 'font', label: 'Font', choices: { script: 'Neon script', block: 'Bold block' } }],
+    sizes: { std: 'Standard about 70 mm wide', large: 'Large about 90 mm wide' },
+    // backer / letters / glow line
+    colors: { 'Black / Pink / Teal': ['#141414', '#ff3ea5', '#22e0d6'], 'Black / Teal / Pink': ['#141414', '#22e0d6', '#ff3ea5'], 'Purple / Pink / Teal': ['#3b1e6e', '#ff3ea5', '#22e0d6'],
+      'Black / Orange / Lavender': ['#141414', '#ff7a1a', '#b9a7e0'], 'Navy / Lavender / Orange': ['#1f2a44', '#b9a7e0', '#ff7a1a'], 'Black / Red / Blue': ['#141414', '#e0202e', '#2f6bff'] },
+    build(k, v, size) {
+      const L = size === 'large' ? 90 : 70, Hm = size === 'large' ? 22 : 17, T = 2.4, R = 1.0;
+      const block = v.font === 'block', f = block ? FONTS.block : FONTS.script;
+      const txt = k.text(block ? v.name.toUpperCase() : v.name, f, L - 16, Hm, 0, 0, block ? 0.12 : 0.3);
+      // neon "tube": a thin line traced around the letters, with a dark gap so it reads as a separate glow
+      let glow = txt.offset(1.9, 'Round').subtract(txt.offset(1.0, 'Round'));
+      glow = k.union(glow.decompose().filter(c => c.area() > 2.5)); // drop specks inside letter loops
+      const outline = txt.offset(3.4, 'Round').offset(-1, 'Round').offset(1, 'Round');
+      const b = outline.bounds(), lx = b.min[0] - 1.8, ly = (b.min[1] + b.max[1]) / 2;
+      const base = outline.add(k.circle(5.2, lx, ly)).add(k.rrect(9, 6.5, 1, lx + 4.5, ly)).subtract(k.circle(2.3, lx, ly));
+      const g = { base, raised: txt, accent: glow, T, R, W: b.max[0] - lx + 5.2, H: b.max[1] - b.min[1], partNames: ['backer', 'letters', 'glow'],
+        accentName: 'the glow-line color (3rd color in the name)',
+        note: 'Three colors, face up: part 1 backer, part 2 letters, part 3 glow line. 0.16 mm layers keep the thin glow line crisp.' };
+      g.solid = w => {
+        const { Manifold: M } = w;
+        return { base: M.extrude(base, T), raised: M.extrude(txt, R).translate([0, 0, T]), accent: M.extrude(glow.intersect(base), R).translate([0, 0, T]) };
+      };
+      return g;
+    },
+  },
+
   favor_heart: {
     name: 'Wedding favor keychain (heart)', sku: 'BSFL-FAVOR',
     fields: [
@@ -1039,13 +1068,13 @@ function meshOf(m) {
 }
 const triList = mesh => mesh.tris.map(([a, b, c]) => [mesh.verts[a], mesh.verts[b], mesh.verts[c]]);
 
-function svgOf(g, [c1, c2]) {
+function svgOf(g, [c1, c2, c3]) {
   const d = cs => cs.toPolygons().map(p => 'M' + p.map(([x, y]) => `${x.toFixed(2)},${(-y).toFixed(2)}`).join('L') + 'Z').join('');
   const b = g.base.bounds(), pad = 3;
   const x0 = b.min[0] - pad, y0 = -b.max[1] - pad, vw = b.max[0] - b.min[0] + 2 * pad, vh = b.max[1] - b.min[1] + 2 * pad;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0.toFixed(1)} ${y0.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" width="${Math.round(vw * 6)}" height="${Math.round(vh * 6)}">` +
     `<path d="${d(g.base)}" fill="${c1}" stroke="#999" stroke-width=".3" fill-rule="evenodd"/>` +
-    (g.accent ? `<path d="${d(g.accent)}" fill="${g.accentColor || '#888'}" fill-rule="nonzero"/>` : '') +
+    (g.accent ? `<path d="${d(g.accent)}" fill="${g.accentColor || c3 || '#888'}" fill-rule="nonzero"/>` : '') +
     `<path d="${d(g.raised)}" fill="${c2}" fill-rule="nonzero"/></svg>`;
 }
 
