@@ -136,17 +136,18 @@ async function addEtsyTransaction(receipt, tx) {
 }
 
 // ---------- Telegram ----------
-const tgToken = () => process.env.TELEGRAM_BOT_TOKEN;
-const tgChat = () => process.env.TELEGRAM_CHAT_ID || getSetting('telegram_chat_id');
+const tgToken = () => (process.env.TELEGRAM_BOT_TOKEN || '').trim().replace(/^bot/i, '');
+const tgChat = () => (process.env.TELEGRAM_CHAT_ID || '').trim() || getSetting('telegram_chat_id');
 async function tg(method, form) {
-  const r = await fetch(`https://api.telegram.org/bot${tgToken()}/${method}`, { method: 'POST', body: form });
+  // no body -> plain GET (an empty multipart POST gets a 400 from Telegram)
+  const r = await fetch(`https://api.telegram.org/bot${tgToken()}/${method}`, form ? { method: 'POST', body: form } : {});
   const j = await r.json().catch(() => ({}));
   if (!j.ok) throw new Error(`Telegram ${method}: ${j.description || r.status}`);
   return j.result;
 }
 async function detectChat() {
   if (!tgToken()) throw new Error('TELEGRAM_BOT_TOKEN is not set.');
-  const ups = await tg('getUpdates', new FormData());
+  const ups = await tg('getUpdates');
   const m = ups.reverse().find(u => u.message?.chat?.id);
   if (!m) throw new Error('No messages yet. Send your bot any message in Telegram, then try again.');
   setSetting('telegram_chat_id', String(m.message.chat.id));
@@ -196,8 +197,8 @@ async function alertJob(id, z) {
 }
 
 // ---------- Etsy API ----------
-const etsyKey = () => process.env.ETSY_KEYSTRING;
-const apiKeyHeader = () => `${process.env.ETSY_KEYSTRING}:${process.env.ETSY_SHARED_SECRET}`;
+const etsyKey = () => (process.env.ETSY_KEYSTRING || '').trim();
+const apiKeyHeader = () => `${etsyKey()}:${(process.env.ETSY_SHARED_SECRET || '').trim()}`;
 const etsyConfigured = () => !!(process.env.ETSY_KEYSTRING && process.env.ETSY_SHARED_SECRET);
 const etsyConnected = () => !!(getSetting('etsy_refresh') && getSetting('etsy_shop_id'));
 const redirectUri = () => (process.env.BASE_URL || '').replace(/\/$/, '') + '/admin/etsy/callback';
