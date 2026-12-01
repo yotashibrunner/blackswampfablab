@@ -41,6 +41,7 @@ const GIFTS = [
   ['door_sign', '4629419950', 'Kids door sign', 'Name plus an icon, 8" or 11"'],
   ['plant_markers', '4629411519', 'Plant markers', 'Herbs, veggies, flowers, sets of 5 or 10'],
   ['bookmark', '4629310927', 'Bookmark', 'Name, a short line and an icon'],
+  ['neon_keychain', '4629466840', '80s neon keychain', 'Any name or gamer tag, 3 colors'],
 ];
 const BIN_PHOTOS = [['gf-bin-1x1', '1×1'], ['gf-bin-1x2', '1×2'], ['gf-bin-2x2', '2×2'], ['gf-bin-1x3', '1×3'], ['gf-bin-2x3', '2×3']];
 
