@@ -38,13 +38,24 @@ router.post('/login', (req, res) => {
   const ok = real && pw.length === real.length && crypto.timingSafeEqual(Buffer.from(pw), Buffer.from(real));
   if (!ok) { a.push(now); loginAttempts.set(ip, a); return res.redirect('/admin/login?e=1'); }
   const exp = String(Date.now() + 14 * 864e5);
-  res.setHeader('Set-Cookie', `rr_admin=${exp}.${sign('admin:' + exp)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${14 * 86400}${req.secure ? '; Secure' : ''}`);
+  res.setHeader('Set-Cookie', `rr_admin=${exp}.${sign('admin:' + exp)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${14 * 86400}${req.secure ? '; Secure' : ''}`);
   res.redirect('/admin');
 });
 
 router.post('/logout', (req, res) => {
   res.setHeader('Set-Cookie', 'rr_admin=; Path=/; Max-Age=0');
   res.redirect('/admin/login');
+});
+
+// Etsy's OAuth redirect lands here from etsy.com; it's protected by the one-time PKCE state, not the session
+// (some browsers drop the admin cookie on cross-site redirects).
+router.get('/etsy/callback', async (req, res) => {
+  try {
+    if (req.query.error) throw new Error(req.query.error_description || req.query.error);
+    const s = await jobs.etsyCallback(String(req.query.code || ''), String(req.query.state || ''));
+    const r = await jobs.syncEtsy();
+    res.redirect('/admin/jobs?msg=' + encodeURIComponent(`Connected ${s.shop_name}. ${r.added || 0} recent order(s) imported.`));
+  } catch (e) { res.redirect('/admin/jobs?msg=' + encodeURIComponent('Etsy connect failed: ' + e.message)); }
 });
 
 router.use((req, res, next) => (isAuthed(req) ? next() : res.redirect('/admin/login')));
@@ -636,15 +647,6 @@ router.get('/etsy/connect', (req, res) => {
   if (!jobs.etsyConfigured()) return res.redirect('/admin/jobs?msg=' + encodeURIComponent('Set ETSY_KEYSTRING and ETSY_SHARED_SECRET in Railway first.'));
   if (!process.env.BASE_URL) return res.redirect('/admin/jobs?msg=' + encodeURIComponent('Set BASE_URL in Railway first.'));
   res.redirect(jobs.etsyAuthUrl());
-});
-
-router.get('/etsy/callback', async (req, res) => {
-  try {
-    if (req.query.error) throw new Error(req.query.error_description || req.query.error);
-    const s = await jobs.etsyCallback(String(req.query.code || ''), String(req.query.state || ''));
-    const r = await jobs.syncEtsy();
-    res.redirect('/admin/jobs?msg=' + encodeURIComponent(`Connected ${s.shop_name}. ${r.added || 0} recent order(s) imported.`));
-  } catch (e) { res.redirect('/admin/jobs?msg=' + encodeURIComponent('Etsy connect failed: ' + e.message)); }
 });
 
 module.exports = router;
