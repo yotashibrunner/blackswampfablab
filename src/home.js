@@ -38,6 +38,9 @@ const GIFTS = [
   ['cake_topper', '4629238409', 'Custom cake topper', "New Year's, birthdays, weddings"],
   ['couples_keychain', '4629239621', 'Couples keychains', 'Split heart, a name on each half'],
   ['favor_heart', '4629240763', 'Heart keychain', 'Both names and your date'],
+  ['door_sign', '4629419950', 'Kids door sign', 'Name plus an icon, 8" or 11"'],
+  ['plant_markers', '4629411519', 'Plant markers', 'Herbs, veggies, flowers, sets of 5 or 10'],
+  ['bookmark', '4629310927', 'Bookmark', 'Name, a short line and an icon'],
 ];
 const BIN_PHOTOS = [['gf-bin-1x1', '1×1'], ['gf-bin-1x2', '1×2'], ['gf-bin-2x2', '2×2'], ['gf-bin-1x3', '1×3'], ['gf-bin-2x3', '2×3']];
 
