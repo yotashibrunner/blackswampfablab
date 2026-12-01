@@ -567,6 +567,7 @@ router.get('/jobs', (req, res) => {
   <form method="post" action="/admin/jobs/sync" style="display:inline"><button class="btn sm"${jobs.etsyConnected() ? '' : ' disabled'}>Check Etsy now</button></form>
   <form method="post" action="/admin/jobs/test-telegram" style="display:inline"><button class="btn sm ghost"${jobs.tgReady() ? '' : ' disabled'}>Test Telegram</button></form>
   <form method="post" action="/admin/jobs/report" style="display:inline"><button class="btn sm ghost"${jobs.tgReady() && jobs.etsyConnected() ? '' : ' disabled'}>Send shop report</button></form>
+  <form method="post" action="/admin/jobs/trends" style="display:inline"><button class="btn sm ghost"${jobs.tgReady() && jobs.etsyConnected() ? '' : ' disabled'}>Send trend radar</button></form>
   <a class="btn sm ghost" href="/admin/make">+ Manual job</a>
   <p class="small">${['open', 'ready', 'review', 'printed', 'shipped', 'all'].map(k => k === s ? `<b>${k}</b>` : `<a href="?s=${k}">${k}</a>`).join(' · ')}</p>
   ${Object.values(groups).length ? `<h2>Batch plates</h2><table class="tbl"><tr><th>Design</th><th>Size / colors</th><th class="r">Pieces</th><th></th></tr>${Object.values(groups).map(g => `<tr><td>${esc(g.t)}</td><td>${esc(g.size)} · ${esc(g.colors)}</td><td class="r">${g.pcs}</td>
@@ -634,6 +635,10 @@ router.post('/jobs/sync', async (req, res) => {
 router.post('/jobs/report', async (req, res) => {
   try { const r = await jobs.weeklyReport(); res.redirect('/admin/jobs?msg=' + encodeURIComponent(`Report sent: ${r.orders} orders, ${r.views} views.`)); }
   catch (e) { res.redirect('/admin/jobs?msg=' + encodeURIComponent('Report failed: ' + e.message)); }
+});
+router.post('/jobs/trends', async (req, res) => {
+  try { const r = await jobs.trendRadar(); res.redirect('/admin/jobs?msg=' + encodeURIComponent(`Trend radar sent: ${r.ideas} ideas, ${r.checked} searches checked.`)); }
+  catch (e) { res.redirect('/admin/jobs?msg=' + encodeURIComponent('Trend radar failed: ' + e.message)); }
 });
 router.post('/jobs/test-telegram', async (req, res) => {
   try {

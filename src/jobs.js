@@ -343,12 +343,16 @@ function reportTick() {
   const n = nyNow();
   if (n.day !== 'Mon' || n.hour < 9 || getSetting('stats_report_day') === n.date || !tgReady2()) return;
   setSetting('stats_report_day', n.date);
-  weeklyReport().catch(e => console.error('weekly report', e.message));
+  weeklyReport().catch(e => console.error('weekly report', e.message))
+    .then(() => trendRadar()).catch(e => console.error('trend radar', e.message));
 }
+const trendRadar = () => require('./trends').radar({ etsyGet, send });
 const tgReady2 = () => !!tgToken() && etsyConfigured() && etsyConnected();
 
 function startPolling() {
   setInterval(reportTick, 15 * 60e3);
+  const trend = () => require('./trends').collect().catch(e => console.warn('trend collect', e.message));
+  setTimeout(trend, 60e3); setInterval(trend, 4 * 3600e3);
   const run = () => syncEtsy().catch(e => console.error('etsy sync', e.message));
   setTimeout(run, 20e3);
   setInterval(run, 10 * 60e3);
@@ -364,4 +368,4 @@ async function addManualJob(template, input, qty, ref) {
 
 module.exports = { STATUS, getJob, zipPath, renderJob, alertJob, addManualJob, addEtsyTransaction, parsePersonalization, mapOptions,
   etsyConfigured, etsyConnected, etsyAuthUrl, etsyCallback, syncEtsy, verifyWebhook, handleWebhook, startPolling,
-  detectChat, send, weeklyReport, tgReady: () => !!tgToken(), tgChat, pngPreview };
+  detectChat, send, weeklyReport, trendRadar, tgReady: () => !!tgToken(), tgChat, pngPreview };
