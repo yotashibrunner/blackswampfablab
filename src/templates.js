@@ -1053,13 +1053,14 @@ const TEMPLATES = {
     style: true,
     build(k, v, size, style) {
       // 3 flat parts: a name plate (front lip) + 2 side legs that cross-slot into it.
-      // Legs sit 50 mm apart so the charging cable drops between them.
-      const T = 5, R = 1.0, SW = T + 0.4, PW = 90, PH = 32, LX = 25;
+      // Legs sit 60 mm apart: phones 64-80 mm wide rest on both ledges and the cable drops between them.
+      // The leg tabs show on the front at +/-30, so the name sits between them.
+      const T = 5, R = 1.0, SW = T + 0.4, PW = 90, PH = 32, LX = 30;
       const f = style === 'serif' ? FONTS.serif : FONTS.script;
       const slotP = x => k.rrect(SW, 16.2, 0.3, x, 8 - 0.1);               // from plate bottom up 16
       const plate = k.rrect(PW, PH, 4, 0, PH / 2).subtract(slotP(-LX)).subtract(slotP(LX));
-      const name = k.text(v.name, f, PW - 16, 18, 0, PH / 2 + 1, f === FONTS.script ? 0.22 : 0.12);
-      const ring = k.ring(PW, PH, 4, 2.2, 1.0).translate([0, PH / 2]).subtract(k.rrect(SW + 3, 18, 0.3, -LX, 8)).subtract(k.rrect(SW + 3, 18, 0.3, LX, 8));
+      const name = k.text(v.name, f, 2 * (LX - T / 2 - 2.5), 19, 0, PH / 2 + 1, f === FONTS.script ? 0.22 : 0.12);
+      const bar = x => k.rrect(PW / 2 - LX - T / 2 - 4, 1.2, 0.6, x, PH / 2);            // small accent dashes outside the tabs
       // leg side profile: front lip block, phone ledge at 26 mm (room for a USB-C plug), backrest leaning 20 deg
       const leg = () => {
         let p = k.poly([[0, 0], [88, 0], [88, 8], [66, 110], [57, 110], [26, 26], [13, 26], [13, 32], [2, 32], [0, 30]]);
@@ -1070,7 +1071,7 @@ const TEMPLATES = {
       const l1 = leg().translate([-95, -122]), l2 = leg().translate([5, -122]);
       const base = k.union([plate, l1, l2]);
       const b = base.bounds();
-      return { base, raised: k.union([name, ring].filter(Boolean)), T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1], partNames: ['stand', 'name'],
+      return { base, raised: k.union([name, bar(-(PW / 2 + LX + T / 2) / 2), bar((PW / 2 + LX + T / 2) / 2)].filter(Boolean)), T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1], partNames: ['stand', 'name'],
         note: 'Prints as 3 flat parts. Push each leg (slot down) onto a slot in the name plate, ledge facing back. Phone sits on the ledges behind the name, charger cable drops between the legs. PLA or PETG.' };
     },
   },
