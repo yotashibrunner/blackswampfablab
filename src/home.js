@@ -43,6 +43,10 @@ const GIFTS = [
   ['bookmark', '4629310927', 'Bookmark', 'Name, a short line and an icon'],
   ['neon_keychain', '4629466840', '80s neon keychain', 'Any name or gamer tag, 3 colors'],
   ['gamer_hook', '4629481098', 'Gamer headset hook', 'Under-desk headset or controller hook'],
+  ['phone_stand', '4630162520', 'Phone stand', 'Name on the front, slots together'],
+  ['cable_labels', '4630164308', 'Cable labels', 'Snap-on cord tags, your words'],
+  ['wine_charms', '4630155895', 'Wine charms', 'A name on every glass'],
+  ['teacher_apple', '4630167352', 'Teacher apple', 'Ornament, magnet or keychain'],
 ];
 const BIN_PHOTOS = [['gf-bin-1x1', '1×1'], ['gf-bin-1x2', '1×2'], ['gf-bin-2x2', '2×2'], ['gf-bin-1x3', '1×3'], ['gf-bin-2x3', '2×3']];
 

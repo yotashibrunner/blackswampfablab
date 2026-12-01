@@ -187,6 +187,7 @@ function packNote(tpl, size, qty) {
     xmas_ornament: cord, gamer_hook: `${x(2)} #8 wood screws`,
     plate: size === 'keychain' ? ring(1) : cord, gi_ornament: size === 'keychain' ? ring(1) : cord,
     bag_charm: `${x(1)} printed backer cap${n > 1 ? 's' : ''}`,
+    teacher_apple: size === 'magnet' ? `${x(1)} 20 x 2 mm magnet (glue in back)` : size === 'keychain' ? ring(1) : cord,
   };
   return m[tpl] || '';
 }
