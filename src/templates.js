@@ -999,6 +999,49 @@ const TEMPLATES = {
     },
   },
 
+  gamer_hook: {
+    name: 'Under-desk gamer hook: headset or controller (personalized)', sku: 'BSFL-HOOK', sizeLabel: 'Holds',
+    fields: [{ key: 'name', label: 'Name / gamer tag', max: 12, def: 'PLAYER 1', req: true }],
+    opts: [{ key: 'font', label: 'Font', choices: { block: 'Bold block', script: 'Neon script' } }],
+    sizes: { headset: 'Headset hook', controller: 'Controller hook' },
+    colors: { 'Black / Pink / Teal': ['#141414', '#ff3ea5', '#22e0d6'], 'Black / Teal / Pink': ['#141414', '#22e0d6', '#ff3ea5'], 'Black / Red / Blue': ['#141414', '#e0202e', '#2f6bff'],
+      'Black/Orange/Lilac': ['#141414', '#ff7a1a', '#b9a7e0'], 'Navy/Lilac/Orange': ['#1f2a44', '#b9a7e0', '#ff7a1a'], 'White / Black / Red': ['#f2f2f0', '#141414', '#e0202e'] },
+    build(k, v, size) {
+      const ctrl = size === 'controller', T = 20, R = 1.0;
+      // side profile, desk underside at y = 0; x grows away from the wall/back edge
+      const armL = ctrl ? 62 : 46, armY = ctrl ? -66 : -74, armH = ctrl ? 9 : 7, lipH = ctrl ? 10 : 12;
+      const panel = k.rrect(44, 40, 5, 12, -27);
+      const profile = k.union([
+        k.rrect(54, 6, 2.5, 17, -3),                     // mounting flange
+        k.rrect(10, -armY + 3, 3, -5, armY / 2),         // spine
+        panel,                                           // name panel
+        k.rrect(armL, armH, armH / 2, -10 + armL / 2, armY + armH / 2), // arm
+        k.rrect(7, lipH, 3.5, -10 + armL - 3.5, armY + lipH / 2),      // retaining lip
+      ]).offset(-1.5, 'Round').offset(1.5, 'Round');
+      const f = v.font === 'script' ? FONTS.script : FONTS.block;
+      const txt = k.text(f === FONTS.block ? v.name.toUpperCase() : v.name, f, 29, 14, 12, -27, f === FONTS.script ? 0.28 : 0.1);
+      const glow = txt ? k.union(txt.offset(1.6, 'Round').subtract(txt.offset(0.8, 'Round')).decompose().filter(c => c.area() > 2.5)) : null;
+      const ring = k.rrect(44, 40, 5, 12, -27).offset(-2.2, 'Round').subtract(k.rrect(44, 40, 5, 12, -27).offset(-3.2, 'Round'));
+      const accent = glow ? glow.add(ring) : ring;
+      const b = profile.bounds();
+      const g = { base: profile, raised: txt, accent, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1], partNames: ['hook', 'name', 'glow'],
+        accentName: 'the glow / border color',
+        note: `Prints lying on its side (name up), no supports. Mount the flat flange to the underside of a desk with 2 x #8 wood screws (holes included) or a strip of VHB tape. ${ctrl ? 'The arm slides between the controller grips.' : 'Hang the headband over the arm.'} PETG is stiffer if you have it; PLA is fine.` };
+      g.solid = w => {
+        const { Manifold: M } = w;
+        let body = M.extrude(profile, T);
+        for (const x of [8, 34]) {
+          const hole = M.cylinder(12, 2.2, 2.2, 24).rotate([90, 0, 0]).translate([x, 3, T / 2]);       // shank through the flange
+          const csk = M.cylinder(3.2, 2.2, 4.6, 24).rotate([-90, 0, 0]).translate([x, -6.01, T / 2]);    // head recess from below
+          body = body.subtract(hole).subtract(csk);
+        }
+        const raised = txt ? M.extrude(txt.intersect(panel), R).translate([0, 0, T]) : null;
+        return { base: body, raised, accent: M.extrude(accent.intersect(panel), R).translate([0, 0, T]) };
+      };
+      return g;
+    },
+  },
+
   favor_heart: {
     name: 'Wedding favor keychain (heart)', sku: 'BSFL-FAVOR',
     fields: [
