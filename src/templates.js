@@ -637,8 +637,9 @@ const TEMPLATES = {
       const half = [[0, 27.5], [-6.5, 29.6], [-21, 26.2], [-35.5, 15.8], [-29, 6.6], [-19.6, 12.6], [-20.6, -28.6], [-18.6, -31]];
       let gi = P([...half, ...mir(half).reverse()]);
       // hanging loop / keyring
-      const ro = 4.4, ri = size === 'keychain' ? 2.4 : 2.1, ly = 32.4 * sc;
-      gi = gi.add(k.circle(ro, 0, ly)).subtract(k.circle(ri, 0, ly));
+      // solid neck so the loop is fused into the collar, not touching it at two points
+      const ro = 4.8, ri = size === 'keychain' ? 2.4 : 2.1, ly = 32.4 * sc;
+      gi = gi.add(k.circle(ro, 0, ly)).add(k.rrect(2 * ro, ly - 24 * sc, 1, 0, (ly + 24 * sc) / 2)).subtract(k.circle(ri, 0, ly));
       const lw = 0.75, S = (pts) => k.stroke(pts.map(([x, y]) => [x * sc, y * sc]), lw);
       // lapels: wearer's left over right
       const lapA = P([[-7.2, 29.4], [-2.4, 29.4], [12.5, -2.6], [7.6, -2.6]]);
@@ -758,7 +759,8 @@ const TEMPLATES = {
         shape = k.union([k.circle(36, 0, 0), k.rrect(15, 8, 1.5, 0, 37)]);
         lx = 0; ly = 42.5; nb = [56, 17, 0, 7]; yb = [26, 7, 0, -18];
       }
-      const base = shape.add(k.circle(4.6, lx, ly)).subtract(k.circle(2.1, lx, ly));
+      const neck = (size === 'tree' || size === 'star') ? k.rrect(7, 9, 1, lx, ly - 4).intersect(shape.offset(2.5)) : k.circle(0.1, lx, ly);
+      const base = shape.add(neck).add(k.circle(4.6, lx, ly)).subtract(k.circle(2.1, lx, ly));
       let border = shape.offset(-1.6, 'Round').subtract(shape.offset(-2.8, 'Round'));
       if (size === 'stocking') border = border.add(k.rrect(38, 16, 3.5, -4, 33).offset(-1.6, 'Round').subtract(k.rrect(38, 16, 3.5, -4, 33).offset(-2.8, 'Round')));
       if (size === 'bauble') border = border.add(k.rrect(66, 1.2, 0.6, 0, -9).intersect(shape.offset(-2.8)));
