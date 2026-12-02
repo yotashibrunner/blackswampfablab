@@ -1049,7 +1049,7 @@ const TEMPLATES = {
     name: 'Phone stand with name (flat-pack, slots together)', sku: 'BSFL-PHONE',
     fields: [{ key: 'name', label: 'Name', max: 12, def: 'Ava', req: true }],
     sizes: { std: 'Phone stand (fits all phones, cases up to 13 mm)' },
-    colors: { 'Black / Red': ['#1d1d1d', '#c8102e'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Black': ['#f6f6f4', '#1d1d1d'] },
+    colors: { 'Black / Red': ['#1d1d1d', '#c8102e'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Black': ['#f6f6f4', '#1d1d1d'] , 'Navy / Lavender': ['#1f2a44', '#b9a7e0']},
     style: true,
     build(k, v, size, style) {
       // 3 flat parts: a name plate (front lip) + 2 side legs that cross-slot into it.
@@ -1080,7 +1080,7 @@ const TEMPLATES = {
     name: 'Cable labels, snap-on (set, custom words)', sku: 'BSFL-CABLE', sizeLabel: 'Set', list: true,
     fields: Array.from({ length: 10 }, (_, i) => ({ key: 'c' + (i + 1), label: 'Label ' + (i + 1), max: 10, def: ['PHONE', 'LAPTOP', 'TV', 'ROUTER', 'MONITOR', 'LAMP', 'PRINTER', 'SPEAKER', 'XBOX', 'FAN'][i], req: i === 0 })),
     sizes: { set6: 'Set of 6 (thin cords 3-5 mm: phone, USB)', set10: 'Set of 10 (3-5 mm)', thick6: 'Set of 6 (thick cords 6-8 mm: laptop, power)' },
-    colors: { 'Black / Red': ['#1d1d1d', '#c8102e'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'White / Black': ['#f6f6f4', '#1d1d1d'] },
+    colors: { 'Black / Red': ['#1d1d1d', '#c8102e'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'White / Black': ['#f6f6f4', '#1d1d1d'] , 'Navy / Lavender': ['#1f2a44', '#b9a7e0']},
     build(k, v, size) {
       const thick = size === 'thick6', n = size === 'set10' ? 10 : 6, T = 3.2, R = 0.8;
       const ri = thick ? 3.7 : 2.3, wall = 1.7, gap = thick ? 5.0 : 3.0, tw = 34, th = 12;
@@ -1106,7 +1106,7 @@ const TEMPLATES = {
     name: 'Wine glass charms with names (set)', sku: 'BSFL-WINE', sizeLabel: 'Set', list: true,
     fields: Array.from({ length: 8 }, (_, i) => ({ key: 'n' + (i + 1), label: 'Name ' + (i + 1), max: 9, def: ['Mom', 'Dad', 'Jess', 'Mike', 'Ana', 'Tom', 'Kate', 'Sam'][i], req: i === 0 })),
     sizes: { set4: 'Set of 4', set6: 'Set of 6', set8: 'Set of 8' },
-    colors: { 'Black / Red': ['#1d1d1d', '#c8102e'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'White / Black': ['#f6f6f4', '#1d1d1d'] },
+    colors: { 'Black / Red': ['#1d1d1d', '#c8102e'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'White / Black': ['#f6f6f4', '#1d1d1d'] , 'Navy / Lavender': ['#1f2a44', '#b9a7e0']},
     style: true,
     build(k, v, size, style) {
       const n = +size.replace('set', ''), T = 2.6, R = 0.8, f = style === 'serif' ? FONTS.serif : FONTS.script;
@@ -1134,15 +1134,16 @@ const TEMPLATES = {
       { key: 'line', label: 'Small line', max: 18, def: 'Thank you' },
     ],
     sizes: { ornament: 'Ornament with hanging hole (80 mm)', magnet: 'Fridge magnet, no hole (80 mm, recess for a 20 mm magnet)', keychain: 'Keychain (55 mm)' },
-    colors: { 'Red / White': ['#c8102e', '#f6f6f4'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Green / White': ['#2f7d3a', '#f6f6f4'], 'White / Black': ['#f6f6f4', '#1d1d1d'] },
+    colors: { 'Red / White': ['#c8102e', '#f6f6f4'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Green / White': ['#2f7d3a', '#f6f6f4'], 'White / Black': ['#f6f6f4', '#1d1d1d'] , 'Navy / Lavender': ['#1f2a44', '#b9a7e0']},
     style: true,
     build(k, v, size, style) {
       const sc = size === 'keychain' ? 55 / 80 : 1, T = size === 'keychain' ? 3.0 : 3.6, R = 1.0;
       const f = style === 'serif' ? FONTS.serif : FONTS.script;
       const S = x => x * sc;
-      let apple = k.union([k.circle(S(21), S(-12), S(-2)), k.circle(S(21), S(12), S(-2)), k.ellipse(S(24), S(22), 0, S(-12)),
-        k.ellipse(S(12), S(10), S(-10), S(-27)), k.ellipse(S(12), S(10), S(10), S(-27))]).subtract(k.circle(S(6), 0, S(22)));
-      apple = apple.offset(S(-2), 'Round').offset(S(2), 'Round');
+      // apple: hull of two wide shoulders + a narrower bottom, top dip for the stem, small dimple at the base
+      let apple = k.CS.hull([k.circle(S(19), S(-13), S(3)), k.circle(S(19), S(13), S(3)), k.circle(S(13), S(-10), S(-17)), k.circle(S(13), S(10), S(-17))])
+        .subtract(k.ellipse(S(7), S(5), 0, S(23.5))).subtract(k.ellipse(S(4), S(2.6), 0, S(-31)));
+      apple = apple.offset(S(-1.5), 'Round').offset(S(1.5), 'Round');
       const stem = k.rrect(S(4.5), S(12), S(1.5), S(1.5), S(22)).rotate(-12);
       const leaf = k.ellipse(S(10), S(4.6), S(11), S(25)).rotate(-20);
       let base = k.union([apple, stem, leaf]);
