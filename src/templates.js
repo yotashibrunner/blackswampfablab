@@ -1332,6 +1332,113 @@ const TEMPLATES = {
       return g;
     },
   },
+  airtag: {
+    name: 'AirTag holder with name (pet collar or keychain)', sku: 'BSFL-AIRTAG', sizeLabel: 'Style',
+    fields: [{ key: 'name', label: 'Name', max: 10, def: 'Biscuit', req: true }],
+    opts: [{ key: 'icon', label: 'Icon', choices: { none: 'None', paw: 'Paw', heart: 'Heart', star: 'Star' } }],
+    sizes: { collar: 'Pet collar (fits collars up to 1 in / 25 mm)', key: 'Keychain', bag: 'Bag / luggage loop' },
+    colors: { 'Black / Red': ['#1d1d1d', '#c8102e'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Navy / Lavender': ['#1f2a44', '#b9a7e0'], 'Black / White': ['#1d1d1d', '#f6f6f4'], 'White / Black': ['#f6f6f4', '#1d1d1d'] },
+    style: true,
+    build(k, v, size, style) {
+      // AirTag: 31.9 mm dia, 8.0 mm thick. Cup holds it; a cap with the name presses over the cup.
+      const AT = 32.4, CUPR = AT / 2 + 1.6, H = 8.6, FLOOR = 1.4, CAP = 1.8, SK = 3.2, CL = 0.18;
+      const f = style === 'serif' ? FONTS.serif : FONTS.script;
+      const capR = CUPR + CL + 1.4;
+      const face = k.circle(capR);
+      const ic = v.icon && v.icon !== 'none' ? TEMPLATES.light_box.icon(k, null, v.icon, 7.5, 0, 8.4) : null;
+      const nm = k.text(v.name, f, capR * 1.62, ic ? 9 : 11, 0, ic ? -2.6 : 0, f === FONTS.script ? 0.16 : 0.1);
+      const raised = k.union([nm, ic, k.ring(2 * capR, 2 * capR, capR, 1.1, 0.9)]).intersect(face.offset(-0.4));
+      // footprint for preview/layout: cap face
+      const g = { base: face, raised, T: CAP, R: 0.6, W: 2 * capR, H: 2 * capR,
+        partNames: ['cap', 'name'],
+        note: `Two pieces in the base color: the holder (cup) and the name cap, which prints FACE DOWN with the name inlaid flush. Assembly: drop the AirTag in (white side up), press the cap over the cup until it seats; a few dots of CA glue on the cup rim make it permanent.${size === 'collar' ? ' Collar threads through the two back slots.' : size === 'key' ? ' Add a split ring through the tab.' : ' Loop a zip tie or strap through the slot.'}` };
+      g.solid = w => {
+        const { Manifold: M } = w, ex = (cs, z0, z1) => M.extrude(cs, z1 - z0).translate([0, 0, z0]);
+        // ---- cap (face down: mirror x), skirt goes over the cup ----
+        const s = inlaySolid(w, face, raised, CAP, 0.6);
+        const skirt = ex(k.circle(capR).subtract(k.circle(CUPR + CL)), CAP - 0.01, CAP + SK);
+        const capBase = s.base.add(skirt), capName = s.raised;
+        // ---- holder ----
+        let body = ex(k.circle(CUPR), 0, FLOOR + H).subtract(ex(k.circle(AT / 2), FLOOR, FLOOR + H + 1));
+        // small vents in the floor so the speaker isn't muffled
+        for (const a of [0, 120, 240]) body = body.subtract(ex(k.circle(1.6, 9 * Math.cos(a * Math.PI / 180), 9 * Math.sin(a * Math.PI / 180)), -1, FLOOR + 0.01));
+        if (size === 'collar') {
+          const plate = k.rrect(2 * CUPR + 22, 2 * CUPR, 6), slots = k.union([k.rrect(4.2, 27, 2, CUPR + 5.5, 0), k.rrect(4.2, 27, 2, -CUPR - 5.5, 0)]);
+          body = body.add(ex(plate.subtract(slots), 0, 2.8));
+        } else if (size === 'key') {
+          body = body.add(ex(k.rrect(12, 14, 4, 0, CUPR + 3).subtract(k.circle(2.6, 0, CUPR + 5.5)), 0, 3.2));
+        } else {
+          body = body.add(ex(k.rrect(22, 14, 4, 0, CUPR + 3).subtract(k.rrect(14, 4.5, 2.2, 0, CUPR + 5.2)), 0, 3.2));
+        }
+        const off = size === 'collar' ? CUPR + 11 + capR + 6 : CUPR + capR + 6;
+        return { base: capBase.translate([off, 0, 0]), raised: capName.translate([off, 0, 0]), extras: [{ name: 'holder', m: body }] };
+      };
+      return g;
+    },
+  },
+
+  pickle_clip: {
+    name: 'Pickleball holder clip with name (2 or 3 balls)', sku: 'BSFL-PICKLE', sizeLabel: 'Holds',
+    fields: [{ key: 'name', label: 'Name', max: 12, def: 'DINK QUEEN', req: true }],
+    sizes: { two: '2 pickleballs', three: '3 pickleballs' },
+    colors: { 'Black / Lime': ['#1d1d1d', '#b5d334'], 'Navy / Lime': ['#1f2a44', '#b5d334'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Navy / Lavender': ['#1f2a44', '#b9a7e0'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'White / Black': ['#f6f6f4', '#1d1d1d'] },
+    upper: false, style: true,
+    build(k, v, size, style) {
+      // ball 74 mm. Each holder is a C-ring that snaps around the ball's equator (opening 60 mm).
+      const n = size === 'three' ? 3 : 2, Rb = 74 / 2 - 0.4, Wr = 2.8, T = 14, open = 64;
+      const f = style === 'serif' ? FONTS.serif : FONTS.block;
+      const pitch = 2 * Rb + 2 * Wr + 6;
+      const rings = [];
+      for (let i = 0; i < n; i++) {
+        const cx = (i - (n - 1) / 2) * pitch;
+        const half = Math.asin(open / 2 / (Rb + Wr / 2)) * 180 / Math.PI; // gap facing down
+        const pts = k.arc(cx, 0, Rb + Wr / 2, -90 + half, 270 - half, 90);
+        rings.push(k.stroke(pts, Wr));
+      }
+      const plateW = (n - 1) * pitch + 30, plateY = Rb + 7; // plate overlaps the ring tops so they fuse solidly
+      const plate = k.rrect(plateW, 18, 6, 0, plateY);
+      const eye = k.circle(7, plateW / 2 - 9, plateY).subtract(k.circle(4, plateW / 2 - 9, plateY));
+      let base = k.union([...rings, plate, eye]).subtract(k.circle(4, plateW / 2 - 9, plateY));
+      const nm = k.text(v.name, f, plateW - 34, 10, -7, plateY, 0.12);
+      const raised = k.union([nm]).intersect(plate.offset(-1));
+      const b = base.bounds();
+      return { base, raised, T: 3.0, R: 0.8, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: `Prints flat, no supports. Rings are 14 mm tall and grip the ball's equator; balls snap in through the bottom gap. Use PETG for outdoor heat (PLA is OK for bags). Clip a small carabiner through the eye.`,
+        solid: w => {
+          const { Manifold: M } = w;
+          // rings full height for grip, plate + name normal height
+          const ringsM = M.extrude(k.union(rings), T), plateM = M.extrude(k.union([plate, eye]).subtract(k.circle(4, plateW / 2 - 9, plateY)), 3.0);
+          return { base: ringsM.add(plateM), raised: M.extrude(raised, 0.8).translate([0, 0, 3.0]) };
+        } };
+    },
+  },
+
+  cord_winder: {
+    name: 'Paracord / cable winder with name (set of 3)', sku: 'BSFL-WINDER', list: true,
+    fields: [
+      { key: 'w1', label: 'Winder 1', max: 10, def: 'TENT', req: true },
+      { key: 'w2', label: 'Winder 2', max: 10, def: 'TARP' },
+      { key: 'w3', label: 'Winder 3', max: 10, def: 'BEAR BAG' },
+    ],
+    sizes: { std: 'Set of 3, 100 mm (4 in) winders' },
+    colors: { 'Black / Red': ['#1d1d1d', '#c8102e'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Black / Lime': ['#1d1d1d', '#b5d334'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Navy / Lavender': ['#1f2a44', '#b9a7e0'], 'White / Black': ['#f6f6f4', '#1d1d1d'] },
+    upper: true,
+    build(k, v) {
+      const L = 100, Wd = 34, T = 4.0;
+      const one = (txt, oy) => {
+        const outer = k.rrect(L, Wd, 6, 0, oy);
+        const notches = k.union([k.rrect(22, 14, 5, -L / 2, oy), k.rrect(22, 14, 5, L / 2, oy)]);
+        const slot = k.union([k.rrect(9, 2.2, 1.1, -L / 2 + 15, oy + 9), k.rrect(9, 2.2, 1.1, L / 2 - 15, oy - 9)]); // cord-end locks
+        const shape = outer.subtract(notches).subtract(slot);
+        const t = txt ? k.text(txt, FONTS.block, L - 46, 11, 0, oy, 0.08) : null;
+        return { shape, t };
+      };
+      const items = [v.w1, v.w2, v.w3].map((t, i) => one(t, (1 - i) * (Wd + 6))).filter((x, i) => i === 0 || [v.w1, v.w2, v.w3][i]);
+      const base = k.union(items.map(x => x.shape)), raised = k.union(items.map(x => x.t));
+      const b = base.bounds();
+      return { base, raised: raised.intersect(base), T, R: 0.8, W: L, H: b.max[1] - b.min[1], note: 'Prints flat. Wrap cord between the end notches; tuck the cord end into the small slot to lock it.' };
+    },
+  },
 };
 
 // ---------- build ----------
