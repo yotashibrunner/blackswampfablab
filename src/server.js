@@ -247,11 +247,30 @@ app.get('/photo/:id/preview', async (req, res) => {
 app.get('/relay/rr/:file', async (req, res) => {
   const f = String(req.params.file);
   if (!/^[\w.-]+\.(webp|jpe?g|png)$/i.test(f)) return res.sendStatus(400);
-  try {
-    const r = await fetch('https://www.rav4retro.net/uploads/' + f);
-    if (!r.ok) return res.sendStatus(r.status);
-    res.set('Access-Control-Allow-Origin', '*').set('Cache-Control', 'public, max-age=86400').type(r.headers.get('content-type') || 'image/webp').send(Buffer.from(await r.arrayBuffer()));
-  } catch { res.sendStatus(502); }
+  res.set('Access-Control-Allow-Origin', '*');
+  const st = stash.get(f);
+  if (st && st.t > Date.now() - 3600e3) return res.type(st.type).send(st.buf);
+  let last = 502;
+  for (const host of ['https://www.rav4retro.net', 'https://rav4retro.net']) {
+    try {
+      const r = await fetch(host + '/uploads/' + f, { headers: { 'User-Agent': 'Mozilla/5.0 (BSFL relay)', Accept: 'image/*' } });
+      if (!r.ok) { last = r.status; console.log('relay', host, f, r.status); continue; }
+      return res.set('Cache-Control', 'public, max-age=86400').type(r.headers.get('content-type') || 'image/webp').send(Buffer.from(await r.arrayBuffer()));
+    } catch (e) { console.log('relay err', host, e.message); }
+  }
+  res.sendStatus(last);
+});
+// short-lived stash: a browser tab on rav4retro.net can hand images over (images only, 1h, capped)
+const stash = new Map();
+app.options('/relay/rr/:file', (req, res) => res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST', 'Access-Control-Allow-Headers': 'Content-Type' }).sendStatus(204));
+app.post('/relay/rr/:file', express.raw({ type: ['image/webp', 'image/jpeg', 'image/png'], limit: '4mb' }), (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  const f = String(req.params.file);
+  if (!/^[\w.-]+\.(webp|jpe?g|png)$/i.test(f) || !Buffer.isBuffer(req.body) || !req.body.length) return res.sendStatus(400);
+  for (const [k, v] of stash) if (v.t < Date.now() - 3600e3) stash.delete(k);
+  if (stash.size >= 40) return res.sendStatus(429);
+  stash.set(f, { buf: req.body, type: req.headers['content-type'], t: Date.now() });
+  res.sendStatus(201);
 });
 
 app.get('/healthz', (req, res) => res.send('ok'));
