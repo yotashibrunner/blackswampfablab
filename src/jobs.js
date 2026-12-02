@@ -381,9 +381,10 @@ function startPolling() {
 const PHOTO_DIR = path.join(DATA_DIR, 'photos');
 fs.mkdirSync(PHOTO_DIR, { recursive: true });
 async function savePhoto(buf) {
-  const name = `${Date.now()}_${crypto.randomBytes(5).toString('hex')}.jpg`;
   const img = require('sharp')(buf, { failOn: 'none' }).rotate();
   const m = await img.metadata();
+  const tall = m.orientation >= 5 ? m.width > m.height : m.height > m.width; // EXIF 5-8 = rotated 90
+  const name = `${Date.now()}_${crypto.randomBytes(5).toString('hex')}_${tall ? 'p' : 'l'}.jpg`;
   if (!m.width || !m.height) throw new Error('That file is not a photo we can read (JPG, PNG, HEIC or WebP).');
   if (Math.min(m.width, m.height) < 400) throw new Error(`That photo is very small (${m.width} x ${m.height}). Please send the original, not a screenshot or thumbnail.`);
   await img.resize({ width: 2400, height: 2400, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 92 }).toFile(path.join(PHOTO_DIR, name));

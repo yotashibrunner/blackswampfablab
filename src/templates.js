@@ -1197,8 +1197,9 @@ const TEMPLATES = {
     ],
     sizes: { std: 'Counter sign 100 x 130 mm (4 x 5 in) with stand', large: 'Large 130 x 170 mm (5 x 7 in) with stand', wall: 'Wall / door 100 x 130 mm, no stand' },
     colors: { 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Black / White': ['#1d1d1d', '#f6f6f4'], 'Natural / Black': ['#e9dfc9', '#1d1d1d'], 'Sage / Black': ['#b9c7ad', '#1d1d1d'], 'Pink / Black': ['#f3c9d3', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'] },
+    isWifi: v => v.kind === 'wifi' || (!/^(https?:\/\/|www\.)/i.test(v.code) && !/\.[a-z]{2,}\//i.test(v.code) && v.code.includes(',')),
     qrText(v) {
-      if (v.kind !== 'wifi') return v.code;
+      if (!this.isWifi(v)) return /^[a-z][a-z0-9+.-]*:/i.test(v.code) ? v.code : /^[^\s,]+\.[a-z]{2,}(\/|$)/i.test(v.code) ? 'https://' + v.code : v.code;
       const [ssid, ...pw] = String(v.code).split(','), esc = s => s.trim().replace(/([\;,:"])/g, '\\$1'), p = pw.join(',').trim();
       return `WIFI:T:${p ? 'WPA' : 'nopass'};S:${esc(ssid)};${p ? 'P:' + esc(p) + ';' : ''};`;
     },
@@ -1222,7 +1223,7 @@ const TEMPLATES = {
       const code = new k.CS(rows, 'NonZero');
       const base = k.rrect(W, H, CR);
       const titleY = H / 2 - 7 - H * 0.06;
-      const wifiLine = v.kind === 'wifi' ? (() => { const [s, ...p] = String(v.code).split(','); return `WI-FI: ${s.trim()}${p.length ? '   PW: ' + p.join(',').trim() : ''}`; })() : '';
+      const wifiLine = this.isWifi(v) ? (() => { const [s, ...p] = String(v.code).split(','); return `WI-FI: ${s.trim()}${p.length ? '   PW: ' + p.join(',').trim() : ''}`; })() : '';
       const botTop = qy - side / 2 - 4;
       const raised = k.union([code, k.ring(W, H, CR, 3, 1.6),
         v.title ? k.text(v.title.toUpperCase(), FONTS.block, W - 20, H * 0.085, 0, titleY, 0.05) : null,
@@ -1245,13 +1246,13 @@ const TEMPLATES = {
     name: 'Photo lithophane light box (your photo, USB LED)', sku: 'BSFL-LITHO', sizeLabel: 'Size', photo: true,
     fields: [{ key: 'name', label: 'Name / words under the photo', max: 26, def: '' }],
     opts: [
-      { key: 'orient', label: 'Orientation', choices: { land: 'Landscape (wide)', port: 'Portrait (tall)' } },
+      { key: 'orient', label: 'Orientation', choices: { auto: 'Match the photo', land: 'Landscape (wide)', port: 'Portrait (tall)' } },
       { key: 'font', label: 'Font', choices: { script: 'Script', serif: 'Classic serif', block: 'Bold block' } },
     ],
     sizes: { s: '4 x 6 in photo light box (USB LED)', l: '5 x 7 in photo light box (USB LED)', panel: '4 x 6 in photo panel only (no light)' },
     colors: { 'Black box / White name': ['#1d1d1d', '#f4f4f2', '#f4f4f2'], 'White box / Black name': ['#f4f4f2', '#1d1d1d', '#f4f4f2'], 'Wood tone / Black name': ['#b88a5a', '#1d1d1d', '#f4f4f2'], 'Charcoal / Gold name': ['#3a3d40', '#c9a23f', '#f4f4f2'] },
     build(k, v, size) {
-      const big = size === 'l', land = v.orient !== 'port';
+      const big = size === 'l', land = v.orient === 'land' || (v.orient !== 'port' && !/_p\.jpg$/.test(v.photo || '')); // auto: photo file is tagged _p when tall
       let PW = big ? 178 : 152, PH = big ? 127 : 102; if (!land) [PW, PH] = [PH, PW];
       const fr = 3, tMin = 0.8, tMax = 3.0, res = big ? 0.32 : 0.28;
       const wall = 2.6, band = v.name ? 20 : 8, D = 32, back = 2.0;
