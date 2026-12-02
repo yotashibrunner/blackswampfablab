@@ -243,6 +243,17 @@ app.get('/photo/:id/preview', async (req, res) => {
   try { const p = await require('./templates').preview(j.template, j.input); res.type('png').send(await jobs.pngPreview(p.svg)); } catch { res.sendStatus(500); }
 });
 
+// image relay for listing tools: RAV4 Retro product photos with CORS (only rav4retro.net/uploads)
+app.get('/relay/rr/:file', async (req, res) => {
+  const f = String(req.params.file);
+  if (!/^[\w.-]+\.(webp|jpe?g|png)$/i.test(f)) return res.sendStatus(400);
+  try {
+    const r = await fetch('https://www.rav4retro.net/uploads/' + f);
+    if (!r.ok) return res.sendStatus(r.status);
+    res.set('Access-Control-Allow-Origin', '*').set('Cache-Control', 'public, max-age=86400').type(r.headers.get('content-type') || 'image/webp').send(Buffer.from(await r.arrayBuffer()));
+  } catch { res.sendStatus(502); }
+});
+
 app.get('/healthz', (req, res) => res.send('ok'));
 app.use((req, res) => res.status(404).send(views.message('Not found', '<p><a href="/">Back home</a></p>')));
 
