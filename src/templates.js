@@ -681,7 +681,7 @@ const TEMPLATES = {
       { key: 'font', label: 'Font', choices: { block: 'Bold block', script: 'Script', serif: 'Classic serif' } },
     ],
     sizes: { small: 'Small 165 x 69 mm face (6.5 in)', large: 'Large 235 x 95 mm face (9.3 in)' },
-    colors: { 'Black / glowing letters': ['#1d1d1d', '#f4f4f2'], 'Charcoal / glowing letters': ['#3a3d40', '#f4f4f2'], 'White / dark letters': ['#f4f4f2', '#1d1d1d'] },
+    colors: { 'Black frame': ['#1d1d1d', '#f4f4f2'], 'Charcoal frame': ['#3a3d40', '#f4f4f2'], 'White frame': ['#f4f4f2', '#1d1d1d'] },
     upper: false,
     icon(k, w, kind, size, cx, cy) {
       const s = size / 2, P = pts => k.poly(pts.map(([x, y]) => [cx + x * s, cy + y * s]));
@@ -1250,7 +1250,7 @@ const TEMPLATES = {
       { key: 'font', label: 'Font', choices: { script: 'Script', serif: 'Classic serif', block: 'Bold block' } },
     ],
     sizes: { s: '4 x 6 in photo light box (USB LED)', l: '5 x 7 in photo light box (USB LED)', panel: '4 x 6 in photo panel only (no light)' },
-    colors: { 'Black box / White name': ['#1d1d1d', '#f4f4f2', '#f4f4f2'], 'White box / Black name': ['#f4f4f2', '#1d1d1d', '#f4f4f2'], 'Wood tone / Black name': ['#b88a5a', '#1d1d1d', '#f4f4f2'], 'Charcoal / Gold name': ['#3a3d40', '#c9a23f', '#f4f4f2'] },
+    colors: { 'Black box': ['#1d1d1d', '#f4f4f2', '#f4f4f2'], 'White box': ['#f4f4f2', '#1d1d1d', '#f4f4f2'], 'Wood tone box': ['#b88a5a', '#1d1d1d', '#f4f4f2'], 'Charcoal box': ['#3a3d40', '#c9a23f', '#f4f4f2'] },
     build(k, v, size) {
       const big = size === 'l', land = v.orient === 'land' || (v.orient !== 'port' && !/_p\.jpg$/.test(v.photo || '')); // auto: photo file is tagged _p when tall
       let PW = big ? 178 : 152, PH = big ? 127 : 102; if (!land) [PW, PH] = [PH, PW];
