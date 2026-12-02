@@ -1439,6 +1439,77 @@ const TEMPLATES = {
       return { base, raised: raised.intersect(base), T, R: 0.8, W: L, H: b.max[1] - b.min[1], note: 'Prints flat. Wrap cord between the end notches; tuck the cord end into the small slot to lock it.' };
     },
   },
+  camper_sign: {
+    name: 'Retro camper name sign / ornament / keychain', sku: 'BSFL-CAMPER', sizeLabel: 'Size',
+    fields: [
+      { key: 'name', label: 'Name', max: 16, def: 'The Smiths', req: true },
+      { key: 'line', label: 'Small line', max: 22, def: 'Happy Campers' },
+    ],
+    sizes: { wall: 'Wall / door sign 250 mm (10 in), keyholes on back', mid: 'Hanging sign 160 mm (6.3 in) with hole', orn: 'Ornament 90 mm (3.5 in)', key: 'Keychain 60 mm' },
+    colors: { 'White / Teal': ['#f6f6f4', '#1c8c8c'], 'White / Red': ['#f6f6f4', '#c8102e'], 'Teal / White': ['#1c8c8c', '#f6f6f4'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Black / White': ['#1d1d1d', '#f6f6f4'], 'Navy / Lavender': ['#1f2a44', '#b9a7e0'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'] },
+    style: true,
+    shape(k, W) { // retro trailer silhouette, W = overall length; returns { body, win, door, wheel, stripe, H }
+      const s = W / 100;
+      const body = k.union([k.rrect(84 * s, 46 * s, 14 * s, 4 * s, 6 * s), k.ellipse(20 * s, 23 * s, -26 * s, 6 * s)]).intersect(k.rrect(84 * s, 46 * s, 2 * s, 4 * s, 6 * s).add(k.rrect(30 * s, 46 * s, 2 * s, -30 * s, 6 * s)));
+      const hitch = k.poly([[-38 * s, -13 * s], [-50 * s, -15 * s], [-50 * s, -17.5 * s], [-36 * s, -16.5 * s]]).add(k.circle(2.4 * s, -50 * s, -16.2 * s));
+      const wheel = k.circle(8 * s, 12 * s, -17 * s);
+      const outline = k.union([body, hitch, wheel, k.rrect(4 * s, 8 * s, 1 * s, 40 * s, -17 * s)]);
+      return { outline, s };
+    },
+    build(k, v, size, style) {
+      const L = { wall: 250, mid: 160, orn: 90, key: 60 }[size] || 160, T = size === 'wall' ? 4 : size === 'mid' ? 3.2 : 2.6, R = size === 'wall' ? 1.2 : 0.9;
+      const { outline, s } = this.shape(k, L);
+      const f = style === 'serif' ? FONTS.serif : FONTS.script;
+      let base = outline;
+      if (size === 'mid' || size === 'orn') base = base.subtract(k.circle(2.6 * (size === 'mid' ? 1.3 : 1), 4 * s, 24 * s));
+      if (size === 'key') base = base.add(k.circle(5 * s, -44 * s, 22 * s)).subtract(k.circle(3.2 * s, -44 * s, 22 * s));
+      const inset = outline.offset(-2.2 * s, 'Round').subtract(outline.offset(-3.6 * s, 'Round'));
+      const win1 = k.rrect(12 * s, 9 * s, 2.5 * s, -28 * s, 17 * s), win2 = k.rrect(14 * s, 9 * s, 2.5 * s, 30 * s, 17 * s);
+      const door = k.rrect(11 * s, 22 * s, 4 * s, 34 * s, 0).subtract(k.rrect(8 * s, 19 * s, 3 * s, 34 * s, 0));
+      const hub = k.circle(8 * s, 12 * s, -17 * s).subtract(k.circle(5.5 * s, 12 * s, -17 * s)).add(k.circle(2 * s, 12 * s, -17 * s));
+      const stripe = k.rrect(78 * s, 2.2 * s, 1 * s, 2 * s, -9.5 * s).subtract(k.circle(9 * s, 12 * s, -17 * s));
+      const hasLine = !!(v.line && size !== 'key');
+      const name = k.text(v.name, f, 56 * s, hasLine ? 10.5 * s : 13 * s, -2 * s, hasLine ? 5 * s : 3 * s, f === FONTS.script ? 0.18 : 0.1);
+      const line = hasLine ? k.text(v.line.toUpperCase(), FONTS.block, 44 * s, 4.4 * s, -2 * s, -5.6 * s, 0.06) : null;
+      const raised = k.union([inset, win1, win2, door, hub, stripe, name, line].filter(Boolean)).intersect(base.offset(-0.3));
+      const b = base.bounds();
+      const g = { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: size === 'wall' ? 'Prints face up. Two keyholes on the back for nails or screws.' : size === 'key' ? 'Prints face up. Add a split ring.' : 'Prints face up. Add a hanging cord.' };
+      if (size === 'wall') g.solid = w => {
+        const { Manifold: M } = w, ex = (cs, z0, z1) => M.extrude(cs, z1 - z0).translate([0, 0, z0]);
+        let bb = ex(base, 0, T);
+        for (const x of [-20 * s, 24 * s]) bb = bb.subtract(ex(k.circle(4.2, x, 12 * s), -1, 2.2)).subtract(ex(k.rrect(3.4, 9, 1.7, x, 12 * s + 4.5), -1, 2.2)).subtract(ex(k.rrect(9, 14, 3, x, 12 * s + 2.5), 1.2, 2.2));
+        return { base: bb, raised: ex(raised, T, T + R) };
+      };
+      return g;
+    },
+  },
+
+  stake_pusher: {
+    name: 'Tent stake pusher / puller with name', sku: 'BSFL-STAKE', sizeLabel: 'Size',
+    fields: [{ key: 'name', label: 'Name / camp name', max: 12, def: 'CAMP BROWN', req: true }],
+    sizes: { std: 'Palm size 80 x 50 mm' },
+    colors: { 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Black / Orange': ['#1d1d1d', '#e8731f'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Lime / Black': ['#b5d334', '#1d1d1d'], 'Navy / Lavender': ['#1f2a44', '#b9a7e0'] },
+    upper: true,
+    build(k, v) {
+      const L = 80, Wd = 50, T = 16, R = 0.8;
+      const outline = k.rrect(L, Wd, 18);
+      const hole = k.rrect(16, 9, 4.5, L / 2 - 14, 0); // pull hook: loop the stake's hook / cord through this
+      const base = outline.subtract(hole);
+      const name = k.text(v.name, FONTS.block, L - 38, 13, -8, 0, 0.1);
+      const raised = k.union([name, outline.offset(-2.4, 'Round').subtract(outline.offset(-3.6, 'Round')).subtract(hole.offset(1.8))]).intersect(base.offset(-0.3));
+      const g = { base, raised, T, R, W: L, H: Wd, note: 'Prints groove-side DOWN (the stake groove bridges, no supports). 5 walls, 30% infill for strength; PETG preferred.' };
+      g.solid = w => {
+        const { Manifold: M } = w, ex = (cs, z0, z1) => M.extrude(cs, z1 - z0).translate([0, 0, z0]);
+        // groove across the bottom to seat stake heads, plus a cross groove for hook stakes
+        const groove = ex(k.rrect(L + 2, 6.5, 0.5, 0, 0).subtract(hole.offset(3)), -1, 4.5).add(ex(k.rrect(6.5, Wd + 2, 0.5, -10, 0), -1, 4.5));
+        // soft top: chamfer by stacking two offsets
+        const body = ex(base, 0, T - 2).add(ex(base.offset(-1.2, 'Round'), T - 2.01, T - 0.8)).add(ex(base.offset(-2.4, 'Round'), T - 0.81, T)).subtract(groove);
+        return { base: body, raised: ex(raised.intersect(base.offset(-2.6, 'Round')), T, T + R) };
+      };
+      return g;
+    },
+  },
 };
 
 // ---------- build ----------
