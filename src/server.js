@@ -36,7 +36,7 @@ app.post('/webhook/stripe', express.raw({ type: 'application/json' }), async (re
 
 // Etsy order.paid webhook (raw body for signature check)
 app.post('/webhook/etsy', express.raw({ type: '*/*', limit: '100kb' }), (req, res) => {
-  const jobs = require('./jobs'), raw = req.body.toString('utf8');
+  const raw = req.body.toString('utf8');
   if (!jobs.verifyWebhook(req.headers, raw)) return res.sendStatus(401);
   res.sendStatus(200);
   let body; try { body = JSON.parse(raw); } catch { return; }
@@ -202,6 +202,46 @@ app.post('/request/:id/decline', (req, res) => {
 
 // ---------- admin ----------
 app.use('/admin', require('./admin'));
+
+// ---------- buyer photo upload (lithophanes) ----------
+const jobs = require('./jobs');
+const photoUp = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 1 } });
+const photoPage = (body, err = '') => views.message('Upload your photo', `${err ? `<div class="notice err">${views.esc(err)}</div>` : ''}${body}`);
+const photoForm = (b = {}) => `<p>Ordered a photo lithophane? Upload your photo here. Use your Etsy <b>order number</b> (in your Etsy purchase receipt email) and the <b>last name</b> on the order.</p>
+  <form class="form narrow" method="post" action="/photo"><label>Etsy order number<input name="order" inputmode="numeric" required value="${views.esc(b.order || '')}"></label>
+  <label>Last name<input name="last" required value="${views.esc(b.last || '')}"></label><button class="btn">Find my order</button></form>
+  <p class="small muted">Tips: send the original photo (not a screenshot). Faces close up with good light work best. Busy backgrounds and dark photos come out muddy.</p>`;
+const photoItems = (b, jobsList, msg = '') => (msg ? `<div class="notice">${views.esc(msg)}</div>` : '') + jobsList.map((j, i) => {
+  const t = require('./templates').TEMPLATES[j.template];
+  const done = !!j.input.photo, locked = ['printed', 'shipped', 'cancelled'].includes(j.status);
+  return `<div class="card" style="margin:1em 0;padding:1em;border:1px solid #ddd;border-radius:8px"><b>Item ${i + 1}: ${views.esc(t.name)}</b><br><span class="small">${views.esc(t.sizes[j.input.size] || '')}${j.input.name ? ' · ' + views.esc(j.input.name) : ''}</span>
+  <p>${locked ? '✅ Printed — thank you!' : done ? '✅ Photo received. You can replace it until we print.' : '📷 Waiting for your photo.'}</p>
+  ${done ? `<img src="/photo/${j.id}/preview?order=${encodeURIComponent(b.order)}&last=${encodeURIComponent(b.last)}" style="max-width:100%;border-radius:6px" alt="preview">` : ''}
+  ${locked ? '' : `<form class="form" method="post" enctype="multipart/form-data" action="/photo/${j.id}"><input type="hidden" name="order" value="${views.esc(b.order)}"><input type="hidden" name="last" value="${views.esc(b.last)}">
+  <input type="file" name="photo" accept="image/*" required> <button class="btn">${done ? 'Replace photo' : 'Upload photo'}</button></form>`}</div>`;
+}).join('') + '<p class="small muted">The preview shows roughly how it looks lit. We crop to the frame automatically, centered on faces.</p>';
+
+app.get('/photo', (req, res) => res.send(photoPage(photoForm(req.query))));
+app.post('/photo', (req, res) => {
+  if (limited(req.ip)) return res.status(429).send(photoPage(photoForm(req.body), 'Too many tries — wait a bit.'));
+  const list = jobs.photoJobsForOrder(req.body.order, req.body.last);
+  if (!list.length) return res.status(404).send(photoPage(photoForm(req.body), "We couldn't find a photo item on that order. Check the number and last name — new orders can take up to 15 minutes to show up."));
+  res.send(photoPage(photoItems(req.body, list)));
+});
+app.post('/photo/:id', (req, res, next) => photoUp.single('photo')(req, res, err => {
+  if (err) return res.status(400).send(photoPage(photoForm(req.body || {}), err.code === 'LIMIT_FILE_SIZE' ? 'That photo is over 25 MB.' : err.message));
+  next();
+}), async (req, res) => {
+  const list = jobs.photoJobsForOrder(req.body.order, req.body.last), j = list.find(x => x.id === parseInt(req.params.id, 10));
+  if (!j || !req.file) return res.status(404).send(photoPage(photoForm(req.body), 'Order not found.'));
+  try { await jobs.attachPhoto(j.id, req.file.buffer); res.send(photoPage(photoItems(req.body, jobs.photoJobsForOrder(req.body.order, req.body.last), 'Got it — thank you! We will print it next.'))); }
+  catch (e) { res.status(400).send(photoPage(photoItems(req.body, list), e.message)); }
+});
+app.get('/photo/:id/preview', async (req, res) => {
+  const j = jobs.photoJobsForOrder(req.query.order, req.query.last).find(x => x.id === parseInt(req.params.id, 10));
+  if (!j || !j.input.photo) return res.sendStatus(404);
+  try { const p = await require('./templates').preview(j.template, j.input); res.type('png').send(await jobs.pngPreview(p.svg)); } catch { res.sendStatus(500); }
+});
 
 app.get('/healthz', (req, res) => res.send('ok'));
 app.use((req, res) => res.status(404).send(views.message('Not found', '<p><a href="/">Back home</a></p>')));

@@ -510,12 +510,23 @@ router.get('/make', (req, res) => {
       '<label>'+(t.sizeLabel||'Size')+'<select name="size">'+opt(t.sizes,v.size)+'</select></label>'+
       (t.opts||[]).map(o=>'<label>'+e(o.label)+'<select name="'+o.key+'">'+opt(o.choices,v[o.key])+'</select></label>').join('')+
       (t.style?'<label>Font<select name="style">'+opt(STY,v.style)+'</select></label>':'')+
-      '<label>Colors <span class="muted small">(base / raised)</span><select name="colors">'+opt(t.colors,v.colors)+'</select></label>';go();}
+      '<label>Colors <span class="muted small">(base / raised)</span><select name="colors">'+opt(t.colors,v.colors)+'</select></label>'+
+      (t.photo?'<label>Photo<input type="file" id="ph" accept="image/*"></label><input type="hidden" name="photo" value="'+e(v.photo||'')+'">':'');
+    const ph=document.getElementById('ph');if(ph)ph.onchange=async()=>{const fd=new FormData();fd.append('photo',ph.files[0]);pv.innerHTML='Uploading...';const r=await fetch('/admin/make/photo',{method:'POST',body:fd});const j=await r.json();if(j.error){pv.textContent=j.error;return;}f.photo.value=j.photo;go();};go();}
   async function go(){const u=new URLSearchParams(new FormData(f));u.set('t',sel.value);const r=await fetch('/admin/make/preview?'+u);const j=await r.json();
     if(j.error){pv.innerHTML='<p class="small">'+e(j.error)+'</p>';pg.textContent='';return;}pv.innerHTML=j.svg;const q=+f.qty.value||1;
     pg.textContent='About '+j.grams.toFixed(1)+' g each'+(q>1?', '+Math.round(j.grams*q)+' g for '+q:'')+(j.stand?' (includes '+j.extraName+')':'')+'.';}
   sel.addEventListener('change',draw);f.addEventListener('input',ev=>{if(ev.target!==sel){clearTimeout(tm);tm=setTimeout(go,250);}});draw();
   </script>`));
+});
+
+const photoMem = multer({ storage: multer.memoryStorage(), limits: { fileSize: 40 * 1024 * 1024, files: 1 } });
+router.post('/make/photo', photoMem.single('photo'), async (req, res) => {
+  try { res.json({ photo: await jobs.savePhoto(req.file.buffer) }); } catch (e) { res.json({ error: e.message }); }
+});
+router.post('/jobs/:id/photo', photoMem.single('photo'), async (req, res) => {
+  try { if (!req.file) throw new Error('No file.'); await jobs.attachPhoto(parseInt(req.params.id, 10), req.file.buffer); res.redirect('/admin/jobs/' + req.params.id); }
+  catch (e) { res.status(400).send(page('Photo', `<div class="notice err">${esc(e.message)}</div><p><a href="/admin/jobs/${esc(req.params.id)}">Back</a></p>`)); }
 });
 
 router.get('/make/preview', async (req, res) => {
@@ -527,6 +538,7 @@ router.post('/make', async (req, res) => {
   try {
     const n = T.normalize(key, req.body);
     const input = { ...n.values, size: n.size, style: n.style, colors: n.colors };
+    if (n.t.photo && !input.photo) throw new Error('Upload a photo first.');
     if (req.body.go === 'save' && req.body.job) {
       const id = parseInt(req.body.job, 10);
       db.prepare("UPDATE print_jobs SET input = ?, qty = ?, ref = COALESCE(NULLIF(?, ''), ref), status = 'ready', note = '' WHERE id = ?").run(JSON.stringify(input), qty, ref, id);
@@ -608,6 +620,7 @@ router.get('/jobs/:id', (req, res) => {
    ${j.grams ? `<tr><th>Filament</th><td>${(j.grams * j.qty).toFixed(0)} g</td></tr>` : ''}</table>
    ${j.note ? `<div class="notice err">${esc(j.note)}</div>` : ''}
    <p>${fs.existsSync(jobs.zipPath(j.id)) && j.status !== 'review' ? `<a class="btn" href="/admin/jobs/${j.id}/files.zip">Download files</a> ` : ''}<a class="btn ghost" href="/admin/make?job=${j.id}">Edit text</a></p>
+   ${t?.photo ? `<form method="post" enctype="multipart/form-data" action="/admin/jobs/${j.id}/photo" class="form"><label>${j.input.photo ? 'Replace photo' : 'Upload the buyer\'s photo'} <input type="file" name="photo" accept="image/*" required></label><button class="btn sm">Upload</button></form>` : ''}
    <form method="post" action="/admin/jobs/${j.id}/status">${['ready', 'printed', 'shipped', 'cancelled'].filter(s => s !== j.status).map(s => `<button class="btn sm ghost" name="status" value="${s}">Mark ${esc(jobs.STATUS[s].toLowerCase())}</button>`).join(' ')}</form>
   </div><div id="pv" style="background:#fafafa;border-radius:8px;padding:16px"></div></div>
   <script>fetch('/admin/make/preview?'+new URLSearchParams(Object.assign({t:${JSON.stringify(j.template)}},${JSON.stringify(j.input)}))).then(r=>r.json()).then(x=>{document.getElementById('pv').innerHTML=x.svg||x.error})</script>`));

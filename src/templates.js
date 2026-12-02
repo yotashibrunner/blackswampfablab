@@ -91,7 +91,7 @@ function makeKit(w) {
   const ellipse = (rx, ry, cx = 0, cy = 0) => new CrossSection([Array.from({ length: 96 }, (_, i) => { const a = i / 96 * 2 * Math.PI; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; })]);
   const poly = pts => { let a = 0; for (let i = 0; i < pts.length; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length]; a += x1 * y2 - x2 * y1; } return new CrossSection([a < 0 ? [...pts].reverse() : pts]); };
   const union = list => list.filter(Boolean).reduce((a, c) => (a ? a.add(c) : c), null);
-  return { text, rrect, ring, circle, heart, union, stroke, arc, ellipse, poly };
+  return { text, rrect, ring, circle, heart, union, stroke, arc, ellipse, poly, CS: CrossSection };
 }
 
 // Slotted stand for signs: wedge block, slot tilted back 8 degrees.
@@ -1183,6 +1183,153 @@ const TEMPLATES = {
       return { base, raised, T, R, W, H: b.max[1] - b.min[1] };
     },
   },
+  qr_sign: {
+    name: 'QR code sign (review, website, payment or Wi-Fi)', sku: 'BSFL-QR', sizeLabel: 'Size',
+    split: /\s*(?:\||\n|;)\s*|\s+\/\s+/,
+    fields: [
+      { key: 'code', label: 'Link (or Wi-Fi network, password)', max: 140, def: 'https://blackswampfablab.com', req: true },
+      { key: 'title', label: 'Top text', max: 24, def: 'SCAN ME' },
+      { key: 'sub', label: 'Bottom text (business name)', max: 30, def: '' },
+    ],
+    opts: [
+      { key: 'kind', label: 'Type', choices: { link: 'Link (review, website, social, payment)', wifi: 'Wi-Fi login' } },
+      { key: 'nfc', label: 'NFC tap tag', choices: { no: 'No NFC', yes: 'Add NFC tap tag' } },
+    ],
+    sizes: { std: 'Counter sign 100 x 130 mm (4 x 5 in) with stand', large: 'Large 130 x 170 mm (5 x 7 in) with stand', wall: 'Wall / door 100 x 130 mm, no stand' },
+    colors: { 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Black / White': ['#1d1d1d', '#f6f6f4'], 'Natural / Black': ['#e9dfc9', '#1d1d1d'], 'Sage / Black': ['#b9c7ad', '#1d1d1d'], 'Pink / Black': ['#f3c9d3', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'] },
+    qrText(v) {
+      if (v.kind !== 'wifi') return v.code;
+      const [ssid, ...pw] = String(v.code).split(','), esc = s => s.trim().replace(/([\;,:"])/g, '\\$1'), p = pw.join(',').trim();
+      return `WIFI:T:${p ? 'WPA' : 'nopass'};S:${esc(ssid)};${p ? 'P:' + esc(p) + ';' : ''};`;
+    },
+    build(k, v, size) {
+      const big = size === 'large', W = big ? 130 : 100, H = big ? 170 : 130, T = 3.0, CR = 6;
+      // dark-on-light reads best; if the base is the dark color, the code is still raised color = modules
+      const q = require('qrcode').create(this.qrText(v), { errorCorrectionLevel: 'M' }), n = q.modules.size;
+      const side = W - 2 * 13, m = side / n;
+      if (m < 1.4) throw new Error(`Link is too long for a reliable printed code at this size (${m.toFixed(2)} mm squares, need 1.4+). Shorten it (use the short Google review link) or pick Large.`);
+      const qy = H / 2 - 8 - (v.title ? H * 0.12 : 0) - side / 2, x0 = -side / 2, y0 = qy + side / 2;
+      const rows = [];
+      for (let r = 0; r < n; r++) {
+        let c = 0;
+        while (c < n) {
+          if (!q.modules.get(r, c)) { c++; continue; }
+          let e = c; while (e < n && q.modules.get(r, e)) e++;
+          rows.push([[x0 + c * m, y0 - (r + 1) * m - 0.01], [x0 + e * m, y0 - (r + 1) * m - 0.01], [x0 + e * m, y0 - r * m + 0.01], [x0 + c * m, y0 - r * m + 0.01]]);
+          c = e;
+        }
+      }
+      const code = new k.CS(rows, 'NonZero');
+      const base = k.rrect(W, H, CR);
+      const titleY = H / 2 - 7 - H * 0.06;
+      const wifiLine = v.kind === 'wifi' ? (() => { const [s, ...p] = String(v.code).split(','); return `WI-FI: ${s.trim()}${p.length ? '   PW: ' + p.join(',').trim() : ''}`; })() : '';
+      const botTop = qy - side / 2 - 4;
+      const raised = k.union([code, k.ring(W, H, CR, 3, 1.6),
+        v.title ? k.text(v.title.toUpperCase(), FONTS.block, W - 20, H * 0.085, 0, titleY, 0.05) : null,
+        v.sub ? k.text(v.sub, FONTS.serif, W - 20, H * 0.075, 0, botTop - H * 0.05, 0.05) : null,
+        wifiLine ? k.text(wifiLine, FONTS.block, W - 20, H * 0.04, 0, -H / 2 + 9, 0.05) : null]).intersect(base.offset(-0.5));
+      const g = { base, raised, T, R: 0.6, W, H, stand: size === 'wall' ? 0 : W * 0.7,
+        note: `Prints FACE DOWN on the smooth/textured plate (code is inlaid flush, scans better than raised). Module size ${m.toFixed(2)} mm. SCAN-TEST the finished sign with a phone before packing.${v.nfc === 'yes' ? '\nNFC: write the same link to an NTAG215 sticker (NFC Tools app), stick it in the round recess on the back.' : ''}${size === 'wall' ? '\nWall version: 2 keyholes on the back.' : ''}` };
+      g.solid = w => {
+        const s = inlaySolid(w, base, raised, T, 0.8), M = w.Manifold;
+        let b = s.base;
+        if (v.nfc === 'yes') b = b.subtract(M.cylinder(1.2, 13.5, 13.5, 64).translate([0, -qy, T - 1.2 + 0.01])); // back is the top face (mirrored x, y unchanged)
+        if (size === 'wall') for (const x of [-W / 4, W / 4]) b = b.subtract(M.cylinder(2, 4.2, 4.2, 32).translate([x, H / 2 - 18, T - 2 + 0.01])).subtract(M.cube([3.4, 7, 2], true).translate([x, H / 2 - 18 + 4, T - 1 + 0.01]));
+        return { base: b, raised: s.raised };
+      };
+      return g;
+    },
+  },
+
+  litho: {
+    name: 'Photo lithophane light box (your photo, USB LED)', sku: 'BSFL-LITHO', sizeLabel: 'Size', photo: true,
+    fields: [{ key: 'name', label: 'Name / words under the photo', max: 26, def: '' }],
+    opts: [
+      { key: 'orient', label: 'Orientation', choices: { land: 'Landscape (wide)', port: 'Portrait (tall)' } },
+      { key: 'font', label: 'Font', choices: { script: 'Script', serif: 'Classic serif', block: 'Bold block' } },
+    ],
+    sizes: { s: '4 x 6 in photo light box (USB LED)', l: '5 x 7 in photo light box (USB LED)', panel: '4 x 6 in photo panel only (no light)' },
+    colors: { 'Black box / White name': ['#1d1d1d', '#f4f4f2', '#f4f4f2'], 'White box / Black name': ['#f4f4f2', '#1d1d1d', '#f4f4f2'], 'Wood tone / Black name': ['#b88a5a', '#1d1d1d', '#f4f4f2'], 'Charcoal / Gold name': ['#3a3d40', '#c9a23f', '#f4f4f2'] },
+    build(k, v, size) {
+      const big = size === 'l', land = v.orient !== 'port';
+      let PW = big ? 178 : 152, PH = big ? 127 : 102; if (!land) [PW, PH] = [PH, PW];
+      const fr = 3, tMin = 0.8, tMax = 3.0, res = big ? 0.32 : 0.28;
+      const wall = 2.6, band = v.name ? 20 : 8, D = 32, back = 2.0;
+      const BW = PW + 2 * wall, BH = PH + band + 2 * wall, cy = -band / 2; // panel centered at y = 0 in box coords
+      const font = { block: FONTS.block, script: FONTS.script, serif: FONTS.serif }[v.font] || FONTS.script;
+      const panelOnly = size === 'panel';
+      const outer = k.rrect(BW, BH, 6, 0, cy);
+      const name = v.name && !panelOnly ? k.text(v.name, font, BW - 24, band * 0.62, 0, -PH / 2 - band / 2 - 0.6, font === FONTS.script ? 0.15 : 0.08) : null;
+      const g = { base: panelOnly ? k.rrect(PW, PH, 2) : outer, raised: name || k.circle(0.01), T: tMax, R: 0.8, W: BW, H: BH, partNames: ['box', 'name', 'lithophane'], accentName: 'WHITE PLA (lithophane panel)',
+        note: `Lithophane panel = part 3: WHITE PLA only, 100% infill (sparse infill density 100%), 0.12 mm layers or finer, walls 5. Panel prints relief-up, no supports.\n` +
+          (panelOnly ? 'Panel only: wrap in tissue, no electronics.' :
+          `Box prints back-down in the box color; name is raised on the front lip in color 2.\nAssembly: stick a 5V USB COB LED strip (about ${big ? '55' : '45'} cm, warm white 3000K) around the inside walls, LEDs facing inward; lead out the slot on the right; press the panel (relief side FACING OUT) into the front rebate, dab of CA glue in the corners.`) };
+      g.load = async () => {
+        const sharp = require('sharp'), nx = Math.round((PW - 2 * fr) / res), ny = Math.round((PH - 2 * fr) / res);
+        let src;
+        if (v.photo) { const { DATA_DIR } = require('./db'); src = sharp(require('path').join(DATA_DIR, 'photos', v.photo)).rotate(); }
+        else { // placeholder: soft radial gradient so previews/tests build without a photo
+          const w0 = 200, h0 = Math.round(200 * ny / nx), buf = Buffer.alloc(w0 * h0);
+          for (let y = 0; y < h0; y++) for (let x = 0; x < w0; x++) buf[y * w0 + x] = Math.max(0, 235 - 260 * Math.hypot((x - w0 / 2) / w0, (y - h0 / 2) / h0));
+          src = sharp(buf, { raw: { width: w0, height: h0, channels: 1 } });
+        }
+        const prep = src.resize(nx, ny, { fit: 'cover', position: 'attention' }).grayscale().normalise({ lower: 1, upper: 99 }).gamma(1.15);
+        const { data } = await prep.clone().raw().toBuffer({ resolveWithObject: true });
+        g.img = { nx, ny, data };
+        const png = await prep.clone().png().toBuffer();
+        // preview: as it looks lit (warm), inside the box
+        const W1 = panelOnly ? PW : BW, H1 = panelOnly ? PH : BH, ox = W1 / 2, oy = panelOnly ? PH / 2 : BH / 2 + cy; // svg coords: y down
+        const nameSvg = name ? `<path d="${name.toPolygons().map(p => 'M' + p.map(([x, y]) => `${(x + ox).toFixed(2)},${(oy - y).toFixed(2)}`).join('L') + 'Z').join('')}" fill="${v._c2 || '#f4f4f2'}"/>` : '';
+        g.previewSvg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-3 -3 ${W1 + 6} ${H1 + 6}" width="${Math.round((W1 + 6) * 5)}" height="${Math.round((H1 + 6) * 5)}">` +
+          `<defs><filter id="w"><feColorMatrix type="matrix" values="1 0 0 0 0.06  0 0.93 0 0 0.02  0 0 0.78 0 0  0 0 0 1 0"/></filter></defs>` +
+          (panelOnly ? '' : `<rect x="0" y="0" width="${W1}" height="${H1}" rx="6" fill="${v._c1 || '#1d1d1d'}"/>`) +
+          `<rect x="${ox - PW / 2}" y="${oy - PH / 2}" width="${PW}" height="${PH}" rx="2" fill="#efe6d4"/>` +
+          `<image x="${ox - PW / 2 + fr}" y="${oy - PH / 2 + fr}" width="${PW - 2 * fr}" height="${PH - 2 * fr}" preserveAspectRatio="none" filter="url(#w)" href="data:image/png;base64,${png.toString('base64')}" xlink:href="data:image/png;base64,${png.toString('base64')}"/>` + nameSvg + '</svg>';
+      };
+      g.solid = w => {
+        const { Manifold: M } = w, ex = (cs, z0, z1) => M.extrude(cs, z1 - z0).translate([0, 0, z0]);
+        // ---- lithophane heightfield panel: flat back at z=0, relief on top, 3 mm frame ----
+        const { nx, ny, data } = g.img, gx = nx + 2, gy = ny + 2; // +1 ring of frame samples each side
+        const xs = i => i === 0 ? -PW / 2 : i === gx - 1 ? PW / 2 : -PW / 2 + fr + (i - 0.5) * res;
+        const ys = j => j === 0 ? PH / 2 : j === gy - 1 ? -PH / 2 : PH / 2 - fr - (j - 0.5) * res;
+        const th = (i, j) => (i === 0 || j === 0 || i === gx - 1 || j === gy - 1) ? tMax : tMin + (1 - data[(j - 1) * nx + (i - 1)] / 255) * (tMax - tMin);
+        const nTop = gx * gy, vp = new Float32Array((nTop + 2 * (gx + gy) + 1) * 3); let nv = 0;
+        const addV = (x, y, z) => { vp[nv * 3] = x; vp[nv * 3 + 1] = y; vp[nv * 3 + 2] = z; return nv++; };
+        for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) addV(xs(i), ys(j), th(i, j));
+        const tris = [];
+        for (let j = 0; j < gy - 1; j++) for (let i = 0; i < gx - 1; i++) { // CCW seen from +z (y decreases with j)
+          const a = j * gx + i, b = a + 1, c = a + gx, d = c + 1;
+          tris.push(a, c, b, b, c, d);
+        }
+        // boundary loop (top verts), CCW from +z: along bottom edge (j=gy-1) left->right, right edge up, top edge right->left, left edge down
+        const loop = [];
+        for (let i = 0; i < gx; i++) loop.push((gy - 1) * gx + i);
+        for (let j = gy - 2; j >= 0; j--) loop.push(j * gx + gx - 1);
+        for (let i = gx - 2; i >= 0; i--) loop.push(i);
+        for (let j = 1; j < gy - 1; j++) loop.push(j * gx);
+        const bot = loop.map(t => addV(vp[t * 3], vp[t * 3 + 1], 0)), ctr = addV(0, 0, 0), L = loop.length;
+        for (let s = 0; s < L; s++) {
+          const t0 = loop[s], t1 = loop[(s + 1) % L], b0 = bot[s], b1 = bot[(s + 1) % L];
+          tris.push(t0, b0, b1, t0, b1, t1); // side wall, outward
+          tris.push(ctr, b1, b0); // bottom fan, facing -z
+        }
+        let panel = new M(new w.Mesh({ numProp: 3, vertProperties: vp.slice(0, nv * 3), triVerts: new Uint32Array(tris) }));
+        if (panel.status && panel.status() && panel.status().value !== undefined && panel.status().value !== 0) throw new Error('Lithophane mesh is not watertight.');
+        if (panelOnly) {
+          return { base: panel, raised: null, accent: null };
+        }
+        // ---- light box: back-down, open front with rebate for the panel ----
+        const cav = k.rrect(PW - 4, PH - 4, 3);
+        let box = ex(outer, 0, D).subtract(ex(cav, back, D + 1)).subtract(ex(k.rrect(PW + 0.4, PH + 0.4, 2.2), D - tMax - 0.2, D + 1));
+        for (const x of [-BW / 4, BW / 4]) box = box.subtract(ex(k.circle(4.2, x, PH * 0.15), -1, back + 1)).subtract(ex(k.rrect(3.4, 9, 1.7, x, PH * 0.15 + 4.5), -1, back + 1))
+          .add(ex(k.rrect(14, 20, 3, x, PH * 0.15 + 2.5).subtract(k.rrect(11, 17, 2, x, PH * 0.15 + 2.5)), back - 0.01, back + 3.2));
+        box = box.subtract(M.extrude(k.rrect(13.5, 7, 3), 12).rotate([0, 90, 0]).translate([BW / 2 - 4, -PH / 2 + 8, back + 7]));
+        const nm = name ? ex(name, D, D + 0.8) : ex(k.circle(0.3, 0, -PH / 2 - band / 2), D, D + 0.01);
+        return { base: box, raised: nm, accent: panel.translate([0, BH / 2 + cy + PH / 2 + 8, 0]) };
+      };
+      return g;
+    },
+  },
 };
 
 // ---------- build ----------
@@ -1197,6 +1344,7 @@ function normalize(key, input) {
     if (f.req && !values[f.key]) throw new Error(`${f.label} is required.`);
   }
   for (const o of t.opts || []) values[o.key] = input[o.key] in o.choices ? input[o.key] : Object.keys(o.choices)[0];
+  if (t.photo) values.photo = String(input.photo || '').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80);
   const size = input.size in t.sizes ? input.size : Object.keys(t.sizes)[0];
   const style = input.style in FONT_STYLES ? input.style : 'script';
   const colors = input.colors in t.colors ? input.colors : Object.keys(t.colors)[0];
@@ -1206,20 +1354,22 @@ function normalize(key, input) {
 async function build(key, input) {
   const w = await wasm(), k = makeKit(w), { Manifold } = w;
   const n = normalize(key, input);
-  const g = n.t.build(k, n.values, n.size, n.style);
+  const [c1, c2] = n.t.colors[n.colors];
+  const g = n.t.build(k, { ...n.values, _c1: c1, _c2: c2 }, n.size, n.style);
+  if (g.load) await g.load();
   if (g.prep) g.prep(w);
   let base, raised, extra = null, ex = [];
   let accent = null;
   if (g.solid) ({ base, raised, accent = null, extra, extras: ex = [] } = g.solid(w));
   else { base = Manifold.extrude(g.base, g.T); raised = Manifold.extrude(g.raised, g.R).translate([0, 0, g.T]); }
-  const parts = { base: meshOf(base), raised: meshOf(raised) };
-  let vol = base.volume() + raised.volume();
+  const parts = { base: meshOf(base), raised: raised ? meshOf(raised) : null };
+  let vol = base.volume() + (raised ? raised.volume() : 0);
   if (accent) { parts.accent = meshOf(accent); vol += accent.volume(); }
   if (g.stand) extra = stand(w, g.stand, g.T + g.R).translate([0, g.base.bounds().min[1] - 26, 0]);
   if (extra) ex = [{ name: g.extraName || 'stand', m: extra }, ...ex];
   const extras = ex.map(e => { vol += e.m.volume(); return { name: e.name, mesh: meshOf(e.m) }; });
   // infill-ish estimate for flat pieces; solid shells (cases) are mostly walls
-  return { ...n, g, parts, extras, standMesh: extras[0]?.mesh || null, extraName: extras.map(e => e.name).join(' + ') || 'stand', grams: vol / 1000 * 1.24 * 0.8, svg: svgOf(g, n.t.colors[n.colors]) };
+  return { ...n, g, parts, extras, standMesh: extras[0]?.mesh || null, extraName: extras.map(e => e.name).join(' + ') || 'stand', grams: vol / 1000 * 1.24 * 0.8, svg: g.previewSvg || svgOf(g, n.t.colors[n.colors]) };
 }
 
 function meshOf(m) {
@@ -1269,19 +1419,19 @@ function threeMF(objects) {
   ]);
 }
 
-const slug = vals => Object.values(vals).filter(Boolean).join('_').normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'print';
+const slug = vals => Object.entries(vals).filter(([k]) => k !== 'photo').map(([, v]) => v).filter(Boolean).join('_').normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'print';
 
 // Zip for one job: 3MF + STLs + work order. meta: { ref, qty }
 async function makeZip(key, input, meta = {}) {
   const b = await build(key, input), tag = `${key}_${slug(b.values)}`, enc = s => new TextEncoder().encode(s);
-  const objects = [{ name: key, parts: [{ name: 'base', mesh: b.parts.base }, { name: 'raised', mesh: b.parts.raised }, ...(b.parts.accent ? [{ name: 'accent', mesh: b.parts.accent }] : [])] }];
+  const objects = [{ name: key, parts: [{ name: 'base', mesh: b.parts.base }, ...(b.parts.raised ? [{ name: 'raised', mesh: b.parts.raised }] : []), ...(b.parts.accent ? [{ name: 'accent', mesh: b.parts.accent }] : [])] }];
   for (const e of b.extras) objects.push({ name: e.name, parts: [{ name: e.name, mesh: e.mesh }] });
   const pn = b.g.partNames || ['base', 'raised'];
   const files = [
     { name: `${tag}.3mf`, data: threeMF(objects) },
     { name: `${tag}_${pn[0]}.stl`, data: core.stlBinary(triList(b.parts.base), pn[0]) },
-    { name: `${tag}_${pn[1]}.stl`, data: core.stlBinary(triList(b.parts.raised), pn[1]) },
   ];
+  if (b.parts.raised) files.push({ name: `${tag}_${pn[1]}.stl`, data: core.stlBinary(triList(b.parts.raised), pn[1]) });
   if (b.parts.accent) files.push({ name: `${tag}_${pn[2] || 'accent'}.stl`, data: core.stlBinary(triList(b.parts.accent), pn[2] || 'accent') });
   for (const e of b.extras) files.push({ name: `${tag}_${e.name}.stl`, data: core.stlBinary(triList(e.mesh), e.name) });
   const qty = Math.max(1, Math.min(500, parseInt(meta.qty, 10) || 1));
@@ -1314,13 +1464,13 @@ async function makeBatch(entries, bed = 250, gap = 4) {
     const b = await build(e.key, e.input);
     const n = Math.max(1, Math.min(500, parseInt(e.qty, 10) || 1));
     for (let i = 0; i < n; i++) {
-      pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised, ...(b.parts.accent ? [b.parts.accent] : [])], extras: b.extras, grams: b.grams });
+      pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised, b.parts.accent], extras: b.extras, grams: b.grams });
     }
   }
   // each piece (+ its stand) as one footprint; shelf-pack into plates
   const plates = [[]]; let x = gap, y = gap, row = 0, total = 0;
   for (const p of pieces) {
-    const all = [...p.parts, ...p.extras.map(e => e.mesh)], bb = bounds(all);
+    const all = [...p.parts.filter(Boolean), ...p.extras.map(e => e.mesh)], bb = bounds(all);
     const w = bb.x1 - bb.x0, hgt = bb.y1 - bb.y0;
     if (w > bed - 2 * gap || hgt > bed - 2 * gap) throw new Error(`${p.label} is larger than the ${bed} mm bed.`);
     if (x + w > bed - gap) { x = gap; y += row + gap; row = 0; }
@@ -1332,7 +1482,7 @@ async function makeBatch(entries, bed = 250, gap = 4) {
   const files = plates.map((pl, i) => {
     const objects = [];
     pl.forEach((p, j) => {
-      objects.push({ name: `${p.label} ${j + 1}`, parts: p.parts.map((m, k) => ({ name: ['base', 'raised', 'accent'][k], mesh: shiftMesh(m, p.dx, p.dy) })) });
+      objects.push({ name: `${p.label} ${j + 1}`, parts: p.parts.map((m, k) => m && ({ name: ['base', 'raised', 'accent'][k], mesh: shiftMesh(m, p.dx, p.dy) })).filter(Boolean) });
       for (const e of p.extras) objects.push({ name: `${e.name} ${j + 1}`, parts: [{ name: e.name, mesh: shiftMesh(e.mesh, p.dx, p.dy) }] });
     });
     return { name: `plate_${i + 1}_of_${plates.length}.3mf`, data: threeMF(objects) };
@@ -1340,7 +1490,7 @@ async function makeBatch(entries, bed = 250, gap = 4) {
   return { data: Buffer.from(core.zipStore(files)), plates: plates.length, pieces: pieces.length, grams: total };
 }
 
-const catalog = () => Object.entries(TEMPLATES).map(([key, t]) => ({ key, name: t.name, sku: t.sku, fields: t.fields, sizes: t.sizes, sizeLabel: t.sizeLabel || 'Size', colors: t.colors, opts: (t.opts || []).map(o => ({ key: o.key, label: o.label, choices: o.choices })), style: !!t.style, upper: !!t.upper }));
+const catalog = () => Object.entries(TEMPLATES).map(([key, t]) => ({ key, name: t.name, sku: t.sku, fields: t.fields, sizes: t.sizes, sizeLabel: t.sizeLabel || 'Size', colors: t.colors, opts: (t.opts || []).map(o => ({ key: o.key, label: o.label, choices: o.choices })), style: !!t.style, upper: !!t.upper, photo: !!t.photo }));
 const bySku = sku => Object.keys(TEMPLATES).find(k => sku && String(sku).toUpperCase().startsWith(TEMPLATES[k].sku));
 
 module.exports = { TEMPLATES, FONT_STYLES, catalog, bySku, build, makeZip, makeBatch, preview, normalize };

@@ -19,6 +19,7 @@
     "manifold-3d": "^3.5.5",
     "multer": "^2.0.2",
     "opentype.js": "^2.0.0",
+    "qrcode": "^1.5.4",
     "sharp": "^0.33.5",
     "stripe": "^17.5.0"
   }

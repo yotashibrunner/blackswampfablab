@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS print_jobs (
   UNIQUE(source, line_id)
 );`);
 
-const STATUS = { ready: 'Ready to print', review: 'Needs review', printed: 'Printed', shipped: 'Shipped', cancelled: 'Cancelled' };
+const STATUS = { photo: 'Waiting for photo', ready: 'Ready to print', review: 'Needs review', printed: 'Printed', shipped: 'Shipped', cancelled: 'Cancelled' };
 const zipPath = id => path.join(JOB_DIR, `${id}.zip`);
 const getJob = id => { const j = db.prepare('SELECT * FROM print_jobs WHERE id = ?').get(id); if (j) j.input = JSON.parse(j.input || '{}'); return j; };
 
@@ -67,7 +67,7 @@ function parsePersonalization(tpl, text) {
   const t = T.TEMPLATES[tpl], fields = t.fields;
   const clean = String(text || '').replace(/not requested on this item\.?/i, '').trim();
   if (!clean) return { error: 'No personalization text.' };
-  let parts = clean.split(/\s*(?:\/|\||\n|;)\s*/).map(s => s.trim()).filter(Boolean);
+  let parts = clean.split(t.split || /\s*(?:\/|\||\n|;)\s*/).map(s => s.trim()).filter(Boolean);
   const required = fields.filter(f => f.req);
   const out = {};
   // a part that exactly names an option choice (e.g. "script", "heart") sets that option
@@ -124,10 +124,12 @@ async function addEtsyTransaction(receipt, tx) {
   if (exists) return null;
   const pers = (tx.variations || []).filter(v => v.property_id === 54 || /personali[sz]ation/i.test(v.formatted_name || ''));
   const raw = pers.map(v => v.formatted_value).join(' / ');
-  const p = parsePersonalization(tpl, raw);
+  const photoTpl = !!T.TEMPLATES[tpl].photo;
+  let p = parsePersonalization(tpl, raw);
+  if (photoTpl && p.error === 'No personalization text.') p = { values: {} }; // the photo is the personalization
   const input = { ...(p.values || {}), ...mapOptions(tpl, tx.variations || []) };
-  const status = p.error ? 'review' : 'ready';
-  const note = p.error || p.warn || '';
+  const status = p.error ? 'review' : photoTpl ? 'photo' : 'ready';
+  const note = p.error || p.warn || (photoTpl ? 'Waiting for the buyer to upload a photo.' : '');
   const shipBy = tx.expected_ship_date ? new Date(tx.expected_ship_date * 1000).toISOString().slice(0, 10) : null;
   const r = db.prepare(`INSERT OR IGNORE INTO print_jobs (source, ref, line_id, template, input, qty, status, note, raw, buyer, title, ship_by)
     VALUES ('etsy', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(String(receipt.receipt_id), String(tx.transaction_id), tpl, JSON.stringify(input),
@@ -198,11 +200,12 @@ async function alertJob(id, z) {
   const t = T.TEMPLATES[j.template];
   const base = (process.env.BASE_URL || '').replace(/\/$/, '');
   const lines = t.fields.map(f => `${h(f.label)}: <b>${h(j.input[f.key] || '—')}</b>`).join('\n');
-  const head = j.status === 'review' ? '⚠️ <b>NEEDS REVIEW</b>' : '🖨️ <b>Ready to print</b>';
+  const head = j.status === 'review' ? '⚠️ <b>NEEDS REVIEW</b>' : j.status === 'photo' ? '📷 <b>Waiting for photo</b>' : '🖨️ <b>Ready to print</b>';
   const text = `${head} · ${h(t.name)}\n${j.source === 'etsy' ? 'Etsy order #' + h(j.ref) : 'Job #' + id}${j.buyer ? ' · ' + h(j.buyer) : ''}\n\n${lines}\n` +
     `Colors: ${h(j.input.colors || '—')} · Qty ${j.qty}${j.ship_by ? ' · Ship by ' + j.ship_by : ''}` +
     (packNote(j.template, j.input.size, j.qty) ? `\n📦 Pack: <b>${h(packNote(j.template, j.input.size, j.qty))}</b>` : '') +
     (j.note ? `\n\n${h(j.note)}` : '') + (j.status === 'review' && j.raw ? `\nBuyer wrote: <i>${h(j.raw)}</i>` : '') +
+    (j.status === 'photo' && base ? `\nBuyer upload page: ${base}/photo (order # + last name). Or upload it yourself on the job page.` : '') +
     (base ? `\n\n${base}/admin/jobs/${id}` : '');
   const files = [];
   try {
@@ -374,6 +377,37 @@ function startPolling() {
 }
 
 // manual job (from the Make page)
+// ---------- buyer photos (lithophanes) ----------
+const PHOTO_DIR = path.join(DATA_DIR, 'photos');
+fs.mkdirSync(PHOTO_DIR, { recursive: true });
+async function savePhoto(buf) {
+  const name = `${Date.now()}_${crypto.randomBytes(5).toString('hex')}.jpg`;
+  const img = require('sharp')(buf, { failOn: 'none' }).rotate();
+  const m = await img.metadata();
+  if (!m.width || !m.height) throw new Error('That file is not a photo we can read (JPG, PNG, HEIC or WebP).');
+  if (Math.min(m.width, m.height) < 400) throw new Error(`That photo is very small (${m.width} x ${m.height}). Please send the original, not a screenshot or thumbnail.`);
+  await img.resize({ width: 2400, height: 2400, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 92 }).toFile(path.join(PHOTO_DIR, name));
+  return name;
+}
+async function attachPhoto(id, buf) {
+  const j = getJob(id);
+  if (!j || !T.TEMPLATES[j.template]?.photo) throw new Error('Not a photo job.');
+  if (['printed', 'shipped', 'cancelled'].includes(j.status)) throw new Error('This item has already been printed.');
+  const name = await savePhoto(buf);
+  db.prepare("UPDATE print_jobs SET input = ?, status = CASE WHEN status IN ('photo','ready') THEN 'ready' ELSE status END, note = CASE WHEN status = 'photo' THEN '' ELSE note END WHERE id = ?")
+    .run(JSON.stringify({ ...j.input, photo: name }), id);
+  const z = await renderJob(id);
+  await alertJob(id, z);
+  return getJob(id);
+}
+// buyer lookup: Etsy order number + last name on the order
+function photoJobsForOrder(order, last) {
+  const ref = String(order || '').replace(/\D/g, ''), ln = norm(last).split(' ').pop();
+  if (!ref || !ln) return [];
+  const rows = db.prepare("SELECT id FROM print_jobs WHERE source = 'etsy' AND ref = ?").all(ref).map(r => getJob(r.id)).filter(j => T.TEMPLATES[j.template]?.photo);
+  return rows.filter(j => norm(j.buyer).split(' ').includes(ln));
+}
+
 async function addManualJob(template, input, qty, ref) {
   const r = db.prepare("INSERT INTO print_jobs (source, ref, template, input, qty, status) VALUES ('manual', ?, ?, ?, ?, 'ready')")
     .run(ref || '', template, JSON.stringify(input), qty || 1);
@@ -381,6 +415,6 @@ async function addManualJob(template, input, qty, ref) {
   return r.lastInsertRowid;
 }
 
-module.exports = { STATUS, getJob, zipPath, renderJob, alertJob, addManualJob, addEtsyTransaction, parsePersonalization, mapOptions, packNote,
+module.exports = { STATUS, PHOTO_DIR, savePhoto, attachPhoto, photoJobsForOrder, getJob, zipPath, renderJob, alertJob, addManualJob, addEtsyTransaction, parsePersonalization, mapOptions, packNote,
   etsyConfigured, etsyConnected, etsyAuthUrl, etsyCallback, syncEtsy, verifyWebhook, handleWebhook, startPolling,
   detectChat, send, weeklyReport, trendRadar, tgReady: () => !!tgToken(), tgChat, pngPreview };
