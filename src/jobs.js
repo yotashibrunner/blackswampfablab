@@ -111,7 +111,7 @@ function mapOptions(tpl, variations) {
       const score = (vw.has(norm(k)) ? 5 : 0) + [...new Set(norm(l).split(' ').filter(Boolean))].filter(x => vw.has(x)).length;
       if (score > bestScore) { bestScore = score; bestSz = k; }
     }
-    if (bestSz && (Object.keys(t.sizes).length > 1)) o.size = bestSz;
+    if (bestSz && Object.keys(t.sizes).length > 1 && !(c && /colou?r|frame|box/.test(name) && !/size/.test(name))) o.size = bestSz;
   }
   return o;
 }
@@ -122,7 +122,11 @@ async function addEtsyTransaction(receipt, tx) {
   if (!tpl) return null; // not a template product
   const exists = db.prepare("SELECT id FROM print_jobs WHERE source = 'etsy' AND line_id = ?").get(String(tx.transaction_id));
   if (exists) return null;
-  const pers = (tx.variations || []).filter(v => v.property_id === 54 || /personali[sz]ation/i.test(v.formatted_name || ''));
+  // personalization = Etsy's personalization field, or any custom text field whose value isn't a size/color/option choice
+  const isUrl = v => /^https?:\/\//i.test(String(v.formatted_value || '').trim());
+  const pers = (tx.variations || []).filter(v => v.property_id === 54 || /personali[sz]ation/i.test(v.formatted_name || '') ||
+    (!isUrl(v) && !Object.keys(mapOptions(tpl, [v])).length && !/^(size|colou?rs?|font|style)$/i.test(String(v.formatted_name || '').trim())));
+  const photoUrl = (tx.variations || []).filter(isUrl).map(v => String(v.formatted_value).trim())[0] || null;
   const raw = pers.map(v => v.formatted_value).join(' / ');
   const photoTpl = !!T.TEMPLATES[tpl].photo;
   let p = parsePersonalization(tpl, raw);
@@ -136,6 +140,14 @@ async function addEtsyTransaction(receipt, tx) {
     tx.quantity || 1, status, note, raw, receipt.name || '', tx.title || '', shipBy);
   if (!r.changes) return null;
   const id = r.lastInsertRowid;
+  // photo attached at checkout (Etsy file-upload field): try to fetch it; otherwise wait for /photo upload
+  if (status === 'photo' && photoUrl) {
+    try {
+      const r = await fetch(photoUrl);
+      if (r.ok && /image|octet/.test(r.headers.get('content-type') || '')) { await attachPhoto(id, Buffer.from(await r.arrayBuffer())); return id; }
+    } catch (e) { console.warn('photo fetch failed', e.message); }
+    db.prepare('UPDATE print_jobs SET note = ? WHERE id = ?').run('Buyer attached a photo at checkout: ' + photoUrl + ' (download it and upload on this job).', id);
+  }
   const z = status === 'ready' ? await renderJob(id) : null;
   await alertJob(id, z);
   return id;

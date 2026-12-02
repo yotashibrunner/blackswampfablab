@@ -47,6 +47,9 @@ const GIFTS = [
   ['cable_labels', '4630164308', 'Cable labels', 'Snap-on cord tags, your words'],
   ['wine_charms', '4630155895', 'Wine charms', 'A name on every glass'],
   ['teacher_apple', '4630167352', 'Teacher apple', 'Ornament, magnet or keychain'],
+  ['litho', '4630235555', 'Photo lithophane light', 'Your photo glows in a USB light box'],
+  ['light_box', '4630233679', 'LED name light', 'Glowing name, icon and font choice'],
+  ['qr_sign', '4630231199', 'QR code sign', 'Reviews, Wi-Fi, Venmo, menus'],
 ];
 const BIN_PHOTOS = [['gf-bin-1x1', '1×1'], ['gf-bin-1x2', '1×2'], ['gf-bin-2x2', '2×2'], ['gf-bin-1x3', '1×3'], ['gf-bin-2x3', '2×3']];
 
