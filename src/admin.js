@@ -59,6 +59,7 @@ router.get('/etsy/callback', async (req, res) => {
 });
 
 router.use((req, res, next) => (isAuthed(req) ? next() : res.redirect('/admin/login')));
+router.use('/books', require('./books'));
 
 const page = (title, body) => layout(title, body, { admin: true });
 const statusPill = (s, map) => `<span class="pill s-${esc(s)}">${esc(map[s] || s)}</span>`;
