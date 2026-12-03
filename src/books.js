@@ -81,7 +81,9 @@ function applyRules(t) {
 const insTx = db.prepare(`INSERT OR IGNORE INTO bk_txns (date, amount, descr, account, source, ext_id, ref, business, category, note, ship_state)
   VALUES (@date, @amount, @descr, @account, @source, @ext_id, @ref, @business, @category, @note, @ship_state)`);
 function addTx(t) {
-  const row = applyRules({ ref: null, business: null, category: null, note: null, ship_state: null, ...t });
+  const base = { ref: null, business: null, category: null, note: null, ship_state: null, ...t };
+  // bank-style rules (e.g. "STRIPE deposit = transfer") only make sense for bank/card files, not for Stripe/Etsy's own records
+  const row = base.source === 'csv' || base.source === 'manual' ? applyRules(base) : base;
   if (row.category && NON_BIZ_CATS.has(row.category) && !row.business) row.business = '-';
   return insTx.run(row).changes;
 }
@@ -158,6 +160,19 @@ function importCSV(text, account, defaultBiz) {
 }
 
 // ---------- Stripe ----------
+const bizFromOrder = n => (/^RR-/i.test(n || '') ? 'rav4retro' : /^BS-/i.test(n || '') ? 'fablab' : null);
+// one-time repair: early Stripe/Etsy rows got bank rules applied (sale filed as "transfer"/"not business")
+if (!getSetting('bk_fix_api_rules')) {
+  for (const t of db.prepare("SELECT * FROM bk_txns WHERE source IN ('stripe','etsy') AND business = '-' AND category NOT IN ('transfer','sales_tax')").all()) {
+    const m = (t.descr || '').match(/\b(RR|BS)-[A-Z0-9]+/i);
+    db.prepare('UPDATE bk_txns SET business = ? WHERE id = ?').run(m ? bizFromOrder(m[0]) : null, t.id);
+  }
+  for (const t of db.prepare("SELECT * FROM bk_txns WHERE source = 'stripe' AND business IS NULL").all()) {
+    const m = (t.descr || '').match(/\b(RR|BS)-[A-Z0-9]+/i); if (m) db.prepare('UPDATE bk_txns SET business = ? WHERE id = ?').run(bizFromOrder(m[0]), t.id);
+  }
+  db.prepare("UPDATE bk_txns SET category = 'fees', business = 'fablab' WHERE source = 'etsy' AND category = 'transfer' AND amount > 0").run();
+  setSetting('bk_fix_api_rules', '1');
+}
 const stripe = () => (process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null);
 async function syncStripe() {
   const st = stripe(); if (!st) return 'Stripe key not set';
@@ -166,7 +181,7 @@ async function syncStripe() {
   for await (const s of st.checkout.sessions.list({ created: { gte: since - 7 * 86400 }, limit: 100 })) {
     if (!s.payment_intent) continue;
     const ship = s.collected_information?.shipping_details || s.shipping_details;
-    sess.set(s.payment_intent, { biz: s.metadata?.site === 'blackswampfablab' ? 'fablab' : s.metadata?.site === 'rav4retro' ? 'rav4retro' : null,
+    sess.set(s.payment_intent, { biz: s.metadata?.site === 'blackswampfablab' ? 'fablab' : s.metadata?.site === 'rav4retro' ? 'rav4retro' : bizFromOrder(s.metadata?.order_number),
       state: (ship?.address?.state || s.customer_details?.address?.state || '').toUpperCase() || null, num: s.metadata?.order_number || '' });
   }
   let n = 0;
@@ -175,7 +190,7 @@ async function syncStripe() {
     const base = { date, account: 'Stripe', source: 'stripe', ext_id: 'stripe:' + bt.id };
     if (bt.type === 'charge' || bt.type === 'payment') {
       const info = sess.get(src.payment_intent) || {};
-      const biz = info.biz || (/rav4/i.test(src.description || src.calculated_statement_descriptor || '') ? 'rav4retro' : null);
+      const biz = info.biz || bizFromOrder(info.num) || (/rav4/i.test(src.description || src.calculated_statement_descriptor || '') ? 'rav4retro' : null);
       n += addTx({ ...base, amount: bt.amount, descr: `Stripe sale ${info.num || ''} ${src.billing_details?.name || ''}`.trim(), business: biz, category: 'sales', ref: src.id, ship_state: info.state });
       if (bt.fee) n += addTx({ ...base, ext_id: base.ext_id + ':fee', amount: -bt.fee, descr: `Stripe fee ${info.num || ''}`.trim(), business: biz, category: 'fees', ref: src.id });
     } else if (bt.type === 'refund' || bt.type === 'payment_refund') {
@@ -220,6 +235,7 @@ async function syncEtsy() {
         let category = null, business = null;
         if (/disburse|deposit|payout/.test(d) && amt < 0) { category = 'transfer'; business = '-'; }
         else if (/refund/.test(d)) category = 'refunds';
+        else if (/credit/.test(d)) category = 'fees';
         else if (/shipping_label|shipping label|postage/.test(d)) category = 'shipping';
         else if (/offsite|etsy ads|prolist|marketing/.test(d)) category = 'ads';
         else if (/fee|listing|transaction|processing|subscription|vat|regulatory/.test(d)) category = 'fees';
