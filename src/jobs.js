@@ -119,7 +119,7 @@ function mapOptions(tpl, variations) {
 // One Etsy transaction -> job (idempotent on transaction id)
 async function addEtsyTransaction(receipt, tx) {
   const tpl = T.bySku(tx.sku);
-  if (!tpl) return null; // not a template product
+  if (!tpl) { await alertOther(receipt, tx); return null; } // not a template product: plain order alert
   const exists = db.prepare("SELECT id FROM print_jobs WHERE source = 'etsy' AND line_id = ?").get(String(tx.transaction_id));
   if (exists) return null;
   // personalization = Etsy's personalization field, or any custom text field whose value isn't a size/color/option choice
@@ -151,6 +151,21 @@ async function addEtsyTransaction(receipt, tx) {
   const z = status === 'ready' ? await renderJob(id) : null;
   await alertJob(id, z);
   return id;
+}
+
+// non-template Etsy items (e.g. RAV4 Retro parts): one Telegram alert per line, recent orders only
+db.exec('CREATE TABLE IF NOT EXISTS etsy_other_alerts (line_id TEXT PRIMARY KEY, at TEXT)');
+async function alertOther(receipt, tx) {
+  try {
+    const created = Number(receipt.create_timestamp || receipt.created_timestamp || 0);
+    if (created && created < Date.now() / 1000 - 3 * 86400) return; // don't alert old orders on first sync
+    const r = db.prepare('INSERT OR IGNORE INTO etsy_other_alerts (line_id, at) VALUES (?, ?)').run(String(tx.transaction_id), new Date().toISOString());
+    if (!r.changes || !tgToken()) return;
+    const vars = (tx.variations || []).map(v => `${h(v.formatted_name)}: <b>${h(v.formatted_value)}</b>`).join('\n');
+    const shipBy = tx.expected_ship_date ? new Date(tx.expected_ship_date * 1000).toISOString().slice(0, 10) : '';
+    await send(`🛒 <b>Etsy order</b> · ${h(tx.title || '').slice(0, 80)}\nOrder #${h(receipt.receipt_id)}${receipt.name ? ' · ' + h(receipt.name) : ''}\n` +
+      `SKU ${h(tx.sku || '—')} · Qty ${tx.quantity || 1}${shipBy ? ' · Ship by ' + shipBy : ''}${vars ? '\n\n' + vars : ''}\n\nhttps://www.etsy.com/your/orders/sold?order_id=${h(receipt.receipt_id)}`);
+  } catch (e) { console.error('etsy other alert failed', e.message); }
 }
 
 // ---------- Telegram ----------
