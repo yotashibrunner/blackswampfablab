@@ -69,6 +69,11 @@ function home(products) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(name)}: 3D scanning and printing in Toledo, Ohio</title>
 <meta name="description" content="${esc(getSetting('intro'))}">
+<meta name="google-site-verification" content="hpLJDhOUlrcbwiLzObMP2ofXn50IpXzbI9oG2h7oQ_k">${base ? `<link rel="canonical" href="${base}/">` : ''}
+<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'LocalBusiness', name: name, url: base + '/', image: base + '/static/brand/og.png',
+  description: String(getSetting('intro') || ''), email: mail || undefined, areaServed: 'Toledo, Ohio',
+  address: { '@type': 'PostalAddress', addressLocality: 'Toledo', addressRegion: 'OH', addressCountry: 'US' },
+  sameAs: ['https://www.etsy.com/shop/BlackSwampFabLab'] }).replace(/</g, '\\u003c')}</script>
 <meta name="theme-color" content="#2E4A3B">
 <meta property="og:title" content="${esc(name)}"><meta property="og:description" content="${esc(getSetting('intro'))}">
 <meta property="og:image" content="${base}/static/brand/og.png"><meta name="twitter:card" content="summary_large_image">
