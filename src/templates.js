@@ -1347,7 +1347,7 @@ const TEMPLATES = {
   },
   pet_litho: null, // filled below from litho (pet memorial listing)
   cutter: {
-    name: "Cookie cutter + stamp from a drawing (buyer's photo)", sku: 'BSFL-CUTTER', sizeLabel: 'Size', photo: true,
+    name: "Cookie cutter + stamp from a drawing (buyer's photo)", sku: 'BSFL-CUTTER', hidden: true, // parked: not offered yet sizeLabel: 'Size', photo: true,
     fields: [],
     opts: [{ key: 'stamp', label: 'Detail stamp', choices: { auto: 'Add a stamp when the drawing has inside lines', no: 'Cutter only' } }],
     sizes: { s: 'About 3.5 in (90 mm) across', l: 'About 4.5 in (115 mm) across' },
@@ -1752,7 +1752,7 @@ async function makeBatch(entries, bed = 250, gap = 4) {
   return { data: Buffer.from(core.zipStore(files)), plates: plates.length, pieces: pieces.length, grams: total };
 }
 
-const catalog = () => Object.entries(TEMPLATES).map(([key, t]) => ({ key, name: t.name, sku: t.sku, fields: t.fields, sizes: t.sizes, sizeLabel: t.sizeLabel || 'Size', colors: t.colors, opts: (t.opts || []).map(o => ({ key: o.key, label: o.label, choices: o.choices })), style: !!t.style, upper: !!t.upper, photo: !!t.photo }));
+const catalog = () => Object.entries(TEMPLATES).filter(([, t]) => !t.hidden).map(([key, t]) => ({ key, name: t.name, sku: t.sku, fields: t.fields, sizes: t.sizes, sizeLabel: t.sizeLabel || 'Size', colors: t.colors, opts: (t.opts || []).map(o => ({ key: o.key, label: o.label, choices: o.choices })), style: !!t.style, upper: !!t.upper, photo: !!t.photo }));
 const bySku = sku => Object.keys(TEMPLATES).filter(k => sku && String(sku).toUpperCase().startsWith(TEMPLATES[k].sku)).sort((a, b) => TEMPLATES[b].sku.length - TEMPLATES[a].sku.length)[0];
 
 module.exports = { TEMPLATES, FONT_STYLES, catalog, bySku, build, makeZip, makeBatch, preview, normalize };

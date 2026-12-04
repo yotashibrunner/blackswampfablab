@@ -231,10 +231,10 @@ app.use('/admin', require('./admin'));
 const jobs = require('./jobs');
 const photoUp = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 1 } });
 const photoPage = (body, err = '') => views.message('Upload your photo', `${err ? `<div class="notice err">${views.esc(err)}</div>` : ''}${body}`);
-const photoForm = (b = {}) => `<p>Ordered a photo lithophane or a cookie cutter from a drawing? Upload your photo here. Use your Etsy <b>order number</b> (in your Etsy purchase receipt email) and the <b>last name</b> on the order.</p>
+const photoForm = (b = {}) => `<p>Ordered a photo lithophane? Upload your photo here. Use your Etsy <b>order number</b> (in your Etsy purchase receipt email) and the <b>last name</b> on the order.</p>
   <form class="form narrow" method="post" action="/photo"><label>Etsy order number<input name="order" inputmode="numeric" required value="${views.esc(b.order || '')}"></label>
   <label>Last name<input name="last" required value="${views.esc(b.last || '')}"></label><button class="btn">Find my order</button></form>
-  <p class="small muted">Tips: send the original photo (not a screenshot). Faces close up with good light work best. Busy backgrounds and dark photos come out muddy. For a drawing: dark marker on white paper, the whole page in the photo, taken from straight above.</p>`;
+  <p class="small muted">Tips: send the original photo (not a screenshot). Faces close up with good light work best. Busy backgrounds and dark photos come out muddy.</p>`;
 const photoItems = (b, jobsList, msg = '') => (msg ? `<div class="notice">${views.esc(msg)}</div>` : '') + jobsList.map((j, i) => {
   const t = require('./templates').TEMPLATES[j.template];
   const done = !!j.input.photo, locked = ['printed', 'shipped', 'cancelled'].includes(j.status);
@@ -243,7 +243,7 @@ const photoItems = (b, jobsList, msg = '') => (msg ? `<div class="notice">${view
   ${done ? `<img src="/photo/${j.id}/preview?order=${encodeURIComponent(b.order)}&last=${encodeURIComponent(b.last)}" style="max-width:100%;border-radius:6px" alt="preview">` : ''}
   ${locked ? '' : `<form class="form" method="post" enctype="multipart/form-data" action="/photo/${j.id}"><input type="hidden" name="order" value="${views.esc(b.order)}"><input type="hidden" name="last" value="${views.esc(b.last)}">
   <input type="file" name="photo" accept="image/*" required> <button class="btn">${done ? 'Replace photo' : 'Upload photo'}</button></form>`}</div>`;
-}).join('') + '<p class="small muted">Lithophanes: the preview shows roughly how it looks lit; we crop to the frame automatically, centered on faces. Cookie cutters: the preview is your cookie shape and stamp lines. Very thin parts are thickened or left off so the cutter works in dough; we message you on Etsy before printing.</p>';
+}).join('') + '<p class="small muted">The preview shows roughly how it looks lit. We crop to the frame automatically, centered on faces.</p>';
 
 app.get('/photo', (req, res) => res.send(photoPage(photoForm(req.query))));
 app.post('/photo', (req, res) => {
