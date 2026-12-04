@@ -1729,17 +1729,28 @@ async function makeBatch(entries, bed = 250, gap = 4) {
       pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised, b.parts.accent], extras: b.extras, grams: b.grams });
     }
   }
-  // each piece (+ its stand) as one footprint; shelf-pack into plates
-  const plates = [[]]; let x = gap, y = gap, row = 0, total = 0;
-  for (const p of pieces) {
-    const all = [...p.parts.filter(Boolean), ...p.extras.map(e => e.mesh)], bb = bounds(all);
-    const w = bb.x1 - bb.x0, hgt = bb.y1 - bb.y0;
-    if (w > bed - 2 * gap || hgt > bed - 2 * gap) throw new Error(`${p.label} is larger than the ${bed} mm bed.`);
-    if (x + w > bed - gap) { x = gap; y += row + gap; row = 0; }
-    if (y + hgt > bed - gap) { plates.push([]); x = gap; y = gap; row = 0; }
-    const dx = x - bb.x0, dy = y - bb.y0;
-    plates[plates.length - 1].push({ ...p, dx, dy });
-    x += w + gap; row = Math.max(row, hgt); total += p.grams;
+  // each piece (+ its stand) as one footprint; bottom-left pack with 90° rotation, biggest first
+  const rot = m => ({ verts: m.verts.map(([x, y, z]) => [-y, x, z]), tris: m.tris });
+  const turn = p => ({ ...p, parts: p.parts.map(m => m && rot(m)), extras: p.extras.map(e => ({ ...e, mesh: rot(e.mesh) })) });
+  const size = p => { const bb = bounds([...p.parts.filter(Boolean), ...p.extras.map(e => e.mesh)]); return { bb, w: bb.x1 - bb.x0, h: bb.y1 - bb.y0 }; };
+  pieces.sort((a, b) => { const A = size(a), B = size(b); return B.w * B.h - A.w * A.h; });
+  const plates = [[]], rects = [[]]; let total = 0;
+  const fits = (R, x, y, w, h) => x >= gap && y >= gap && x + w <= bed - gap && y + h <= bed - gap && R.every(r => x + w + gap <= r.x || r.x + r.w + gap <= x || y + h + gap <= r.y || r.y + r.h + gap <= y);
+  const spot = (R, w, h) => { const xs = [gap, ...R.map(r => r.x + r.w + gap)], ys = [gap, ...R.map(r => r.y + r.h + gap)]; let best = null;
+    for (const y of ys) for (const x of xs) if (fits(R, x, y, w, h) && (!best || y < best.y || (y === best.y && x < best.x))) best = { x, y };
+    return best; };
+  for (const p0 of pieces) {
+    const opts = [p0, turn(p0)].map(p => ({ p, ...size(p) }));
+    if (opts.every(o => o.w > bed - 2 * gap || o.h > bed - 2 * gap)) throw new Error(`${p0.label} is larger than the ${bed} mm bed.`);
+    let placed = null;
+    for (let pi = 0; pi < plates.length && !placed; pi++) {
+      for (const o of opts) { const s2 = spot(rects[pi], o.w, o.h); if (s2 && (!placed || s2.y < placed.y || (s2.y === placed.y && s2.x < placed.x))) placed = { ...s2, o, pi }; }
+    }
+    if (!placed) { plates.push([]); rects.push([]); const o = opts.find(o => o.w <= bed - 2 * gap && o.h <= bed - 2 * gap); placed = { x: gap, y: gap, o, pi: plates.length - 1 }; }
+    const { o, x, y, pi } = placed;
+    rects[pi].push({ x, y, w: o.w, h: o.h });
+    plates[pi].push({ ...o.p, dx: x - o.bb.x0, dy: y - o.bb.y0 });
+    total += p0.grams;
   }
   const files = plates.map((pl, i) => {
     const objects = [];
