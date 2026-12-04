@@ -123,6 +123,13 @@ function inlaySolid(w, base2d, raised2d, T, inlay = 0.6) {
 }
 
 const FONT_STYLES = { script: 'Script names', serif: 'Classic serif' };
+// paw print about `w` mm wide centered at (cx, cy)
+const paw = (k, w, cx, cy) => {
+  const u = w / 10;
+  return k.union([k.ellipse(3.3 * u, 2.7 * u, cx, cy - 1.6 * u),
+    k.ellipse(1.25 * u, 1.55 * u, cx - 3.6 * u, cy + 1.3 * u), k.ellipse(1.25 * u, 1.55 * u, cx - 1.3 * u, cy + 3.3 * u),
+    k.ellipse(1.25 * u, 1.55 * u, cx + 1.3 * u, cy + 3.3 * u), k.ellipse(1.25 * u, 1.55 * u, cx + 3.6 * u, cy + 1.3 * u)]);
+};
 
 // ---------- catalog ----------
 const TEMPLATES = {
@@ -1249,6 +1256,7 @@ const TEMPLATES = {
     opts: [
       { key: 'orient', label: 'Orientation', choices: { auto: 'Match the photo', land: 'Landscape (wide)', port: 'Portrait (tall)' } },
       { key: 'font', label: 'Font', choices: { script: 'Script', serif: 'Classic serif', block: 'Bold block' } },
+      { key: 'icon', label: 'Icons beside the name', choices: { none: 'None', paw: 'Paw prints', heart: 'Hearts' } },
     ],
     sizes: { s: '4 x 6 in photo light box (USB LED)', l: '5 x 7 in photo light box (USB LED)', panel: '4 x 6 in photo panel only (no light)' },
     colors: { 'Black box': ['#1d1d1d', '#f4f4f2', '#f4f4f2'], 'White box': ['#f4f4f2', '#1d1d1d', '#f4f4f2'], 'Wood tone box': ['#b88a5a', '#1d1d1d', '#f4f4f2'], 'Charcoal box': ['#3a3d40', '#c9a23f', '#f4f4f2'] },
@@ -1261,7 +1269,12 @@ const TEMPLATES = {
       const font = { block: FONTS.block, script: FONTS.script, serif: FONTS.serif }[v.font] || FONTS.script;
       const panelOnly = size === 'panel';
       const outer = k.rrect(BW, BH, 6, 0, cy);
-      const name = v.name && !panelOnly ? k.text(v.name, font, BW - 24, band * 0.62, 0, -PH / 2 - band / 2 - 0.6, font === FONTS.script ? 0.15 : 0.08) : null;
+      const icon = v.icon && v.icon !== 'none' && v.name && !panelOnly ? v.icon : null, iw = icon ? band * 0.6 : 0;
+      let name = v.name && !panelOnly ? k.text(v.name, font, BW - 24 - (icon ? 2 * (iw + 5) : 0), band * 0.62, 0, -PH / 2 - band / 2 - 0.6, font === FONTS.script ? 0.15 : 0.08) : null;
+      if (name && icon) { // paw prints or hearts on both sides of the name
+        const nb = name.bounds(), y = -PH / 2 - band / 2 - 0.6, mk = cx => icon === 'heart' ? k.heart(iw).translate([cx, y]) : paw(k, iw, cx, y);
+        name = name.add(mk(nb.min[0] - 4 - iw / 2)).add(mk(nb.max[0] + 4 + iw / 2));
+      }
       const g = { base: panelOnly ? k.rrect(PW, PH, 2) : outer, raised: name || k.circle(0.01), T: tMax, R: 0.8, W: BW, H: BH, partNames: ['box', 'name', 'lithophane'], accentName: 'WHITE PLA (lithophane panel)',
         note: `Lithophane panel = part 3: WHITE PLA only, 100% infill (sparse infill density 100%), 0.12 mm layers or finer, walls 5. Panel prints relief-up, no supports.\n` +
           (panelOnly ? 'Panel only: wrap in tissue, no electronics.' :
@@ -1328,6 +1341,71 @@ const TEMPLATES = {
         box = box.subtract(M.extrude(k.rrect(13.5, 7, 3), 12).rotate([0, 90, 0]).translate([BW / 2 - 4, -PH / 2 + 8, back + 7]));
         const nm = name ? ex(name, D, D + 0.8) : ex(k.circle(0.3, 0, -PH / 2 - band / 2), D, D + 0.01);
         return { base: box, raised: nm, accent: panel.translate([0, BH / 2 + cy + PH / 2 + 8, 0]) };
+      };
+      return g;
+    },
+  },
+  pet_litho: null, // filled below from litho (pet memorial listing)
+  cutter: {
+    name: "Cookie cutter + stamp from a drawing (buyer's photo)", sku: 'BSFL-CUTTER', sizeLabel: 'Size', photo: true,
+    fields: [],
+    opts: [{ key: 'stamp', label: 'Detail stamp', choices: { auto: 'Add a stamp when the drawing has inside lines', no: 'Cutter only' } }],
+    sizes: { s: 'About 3.5 in (90 mm) across', l: 'About 4.5 in (115 mm) across' },
+    colors: { 'White': ['#f4f4f2', '#f4f4f2'], 'Pink': ['#f2a7c3', '#f2a7c3'], 'Blue': ['#7fb3e8', '#7fb3e8'], 'Mint': ['#9fdcc0', '#9fdcc0'] },
+    build(k, v, size) {
+      const L = size === 'l' ? 115 : 90;
+      const g = { partNames: ['cutter'], W: L, H: L };
+      g.load = async () => {
+        let tr;
+        if (v.photo) { const { DATA_DIR } = require('./db'); tr = await require('./cutter').trace(require('path').join(DATA_DIR, 'photos', v.photo), L); }
+        else { // placeholder so previews/tests build without a photo: heart with a smile
+          const hp = k.heart(100).toPolygons()[0].map(([x, y]) => [x + 60, 60 - y]);
+          const smile = k.arc(60, 60, 22, 20, 160, 30).map(([x, y]) => [x, y]);
+          const sm = k.stroke(smile, 5).toPolygons().map(p => p.map(([x, y]) => [x, y]));
+          tr = { outline: hp, details: sm, W: 120, H: 120, notes: [] };
+        }
+        const xs = tr.outline.map(p => p[0]), ys = tr.outline.map(p => p[1]);
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        const s = L / Math.max(x1 - x0, y1 - y0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+        const toMM = pts => pts.map(([x, y]) => [(x - cx) * s, (cy - y) * s]); // y up, as seen on the cookie
+        // clean the shape: no slivers a dough cutter can't follow (min ~2.5 mm notch / point)
+        let shape = k.poly(toMM(tr.outline)).simplify(0.05).offset(-1.2, 'Round').offset(2.4, 'Round').offset(-1.2, 'Round');
+        const parts = shape.decompose ? shape.decompose() : [shape];
+        if (parts.length > 1) shape = parts.sort((a, b) => b.area() - a.area())[0];
+        let lines = tr.details.length && v.stamp !== 'no' ? new k.CS(tr.details.map(toMM), 'EvenOdd').simplify(0.05) : null;
+        { // thin bits (whiskers, tails) were trimmed: rescale so the cookie is the size ordered, centered
+          const b0 = shape.bounds(), s2 = L / Math.max(b0.max[0] - b0.min[0], b0.max[1] - b0.min[1]), mx = (b0.min[0] + b0.max[0]) / 2, my = (b0.min[1] + b0.max[1]) / 2;
+          const fit = cs => cs.translate([-mx, -my]).scale([s2, s2]);
+          shape = fit(shape); if (lines) lines = fit(lines);
+        }
+        const face = shape.offset(-1.0, 'Round'); // stamp plate: fits inside the cutter
+        if (lines) { lines = lines.intersect(face.offset(-1.2, 'Round')); if (lines.isEmpty()) lines = null; }
+        g.shape = shape; g.lines = lines; g.face = face;
+        const b = shape.bounds();
+        g.W = b.max[0] - b.min[0]; g.H = b.max[1] - b.min[1];
+        // proof preview: the baked cookie as the customer will see it (not mirrored)
+        const d = cs => cs.toPolygons().map(p => 'M' + p.map(([x, y]) => `${x.toFixed(2)},${(-y).toFixed(2)}`).join('L') + 'Z').join('');
+        const pad = 8, vx = b.min[0] - pad, vy = -b.max[1] - pad, vw = g.W + 2 * pad, vh = g.H + 2 * pad;
+        g.previewSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" width="${Math.round(vw * 6)}" height="${Math.round(vh * 6)}">` +
+          `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="#ffffff"/>` +
+          `<path d="${d(shape.offset(1.6, 'Round'))}" fill="${v._c1 || '#f4f4f2'}" stroke="#999" stroke-width=".3"/>` +
+          `<path d="${d(shape)}" fill="#e9c58f" stroke="#b98a4e" stroke-width=".5"/>` +
+          (lines ? `<path d="${d(lines)}" fill="#b98a4e" fill-rule="evenodd" opacity=".85"/>` : '') +
+          `<text x="${(vx + 2).toFixed(1)}" y="${(vy + vh - 2).toFixed(1)}" font-family="sans-serif" font-size="4" fill="#666">${(g.W / 25.4).toFixed(1)} x ${(g.H / 25.4).toFixed(1)} in${lines ? ' + stamp' : ''}</text></svg>`;
+        g.note = `Food-contact PLA or PETG, 0.2 mm layers, 3 walls, 30% infill. Both pieces print as laid out: cutter flange down (blade up), stamp plate down (lines up). Shapes are mirrored on the bed so they come out right when flipped to use.\n` +
+          `Size ${(g.W / 25.4).toFixed(1)} x ${(g.H / 25.4).toFixed(1)} in.${lines ? ' Stamp included.' : ' No inside lines found: cutter only.'}` +
+          (tr.notes.length ? '\nCHECK: ' + tr.notes.join(' ') : '') + '\nSend the buyer the preview (proof) before printing.';
+      };
+      g.solid = w => {
+        const { Manifold: M } = w, ex = (cs, z0, z1) => M.extrude(cs, z1 - z0).translate([0, 0, z0]);
+        const sh = g.shape.mirror([1, 0]), fc = g.face.mirror([1, 0]);
+        const cutter = ex(sh.offset(5, 'Round').subtract(sh), 0, 2.0)        // flange to press on
+          .add(ex(sh.offset(1.6, 'Round').subtract(sh), 0, 9))               // stiff wall
+          .add(ex(sh.offset(0.8, 'Round').subtract(sh), 9, 14));             // cutting edge
+        if (!g.lines) return { base: cutter, raised: null, accent: null };
+        const ln = g.lines.mirror([1, 0]), b = sh.bounds(), dx = (b.max[0] - b.min[0]) + 12;
+        const stamp = ex(fc, 0, 4).add(ex(ln, 4, 6.5)).translate([dx, 0, 0]);
+        return { base: cutter, raised: null, extras: [{ name: 'stamp', m: stamp }] };
       };
       return g;
     },
@@ -1513,6 +1591,10 @@ const TEMPLATES = {
 };
 
 // ---------- build ----------
+TEMPLATES.pet_litho = { ...TEMPLATES.litho, name: 'Pet memorial lithophane light box (pet photo, name + dates)', sku: 'BSFL-PETLITHO',
+  fields: [{ key: 'name', label: 'Pet name and dates', max: 26, def: '' }],
+  opts: TEMPLATES.litho.opts.map(o => o.key === 'icon' ? { ...o, choices: { paw: 'Paw prints', heart: 'Hearts', none: 'None' } } : o) };
+
 const cleanVal = (s, f, upper) => { let x = String(s ?? '').replace(/[^\p{L}\p{N} .,&'!#\-\/:+]/gu, '').replace(/\s+/g, ' ').trim().slice(0, f.max); return upper ? x.toUpperCase() : x; };
 
 function normalize(key, input) {
@@ -1671,6 +1753,6 @@ async function makeBatch(entries, bed = 250, gap = 4) {
 }
 
 const catalog = () => Object.entries(TEMPLATES).map(([key, t]) => ({ key, name: t.name, sku: t.sku, fields: t.fields, sizes: t.sizes, sizeLabel: t.sizeLabel || 'Size', colors: t.colors, opts: (t.opts || []).map(o => ({ key: o.key, label: o.label, choices: o.choices })), style: !!t.style, upper: !!t.upper, photo: !!t.photo }));
-const bySku = sku => Object.keys(TEMPLATES).find(k => sku && String(sku).toUpperCase().startsWith(TEMPLATES[k].sku));
+const bySku = sku => Object.keys(TEMPLATES).filter(k => sku && String(sku).toUpperCase().startsWith(TEMPLATES[k].sku)).sort((a, b) => TEMPLATES[b].sku.length - TEMPLATES[a].sku.length)[0];
 
 module.exports = { TEMPLATES, FONT_STYLES, catalog, bySku, build, makeZip, makeBatch, preview, normalize };

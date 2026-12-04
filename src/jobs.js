@@ -131,6 +131,7 @@ async function addEtsyTransaction(receipt, tx) {
   const photoTpl = !!T.TEMPLATES[tpl].photo;
   let p = parsePersonalization(tpl, raw);
   if (photoTpl && p.error === 'No personalization text.') p = { values: {} }; // the photo is the personalization
+  if (photoTpl && !T.TEMPLATES[tpl].fields.length) p = raw.trim() ? { values: {}, warn: 'Buyer note: ' + raw.trim() } : { values: {} }; // no text fields: whatever they typed is a note
   const input = { ...(p.values || {}), ...mapOptions(tpl, tx.variations || []) };
   const status = p.error ? 'review' : photoTpl ? 'photo' : 'ready';
   const note = p.error || p.warn || (photoTpl ? 'Waiting for the buyer to upload a photo.' : '');
@@ -422,11 +423,14 @@ async function attachPhoto(id, buf) {
   if (!j || !T.TEMPLATES[j.template]?.photo) throw new Error('Not a photo job.');
   if (['printed', 'shipped', 'cancelled'].includes(j.status)) throw new Error('This item has already been printed.');
   const name = await savePhoto(buf);
-  db.prepare("UPDATE print_jobs SET input = ?, status = CASE WHEN status IN ('photo','ready') THEN 'ready' ELSE status END, note = CASE WHEN status = 'photo' THEN '' ELSE note END WHERE id = ?")
+  db.prepare(`UPDATE print_jobs SET input = ?, status = CASE WHEN status IN ('photo','ready') OR (status = 'review' AND note LIKE 'Could not build:%') THEN 'ready' ELSE status END,
+    note = CASE WHEN note LIKE 'Buyer note:%' THEN note WHEN status = 'photo' OR note LIKE 'Could not build:%' THEN '' ELSE note END WHERE id = ?`)
     .run(JSON.stringify({ ...j.input, photo: name }), id);
   const z = await renderJob(id);
   await alertJob(id, z);
-  return getJob(id);
+  const after = getJob(id);
+  if (!z && /^Could not build: /.test(after.note || '') && T.TEMPLATES[after.template].fields.length === 0) throw new Error(after.note.replace(/^Could not build: /, '')); // tell the buyer (e.g. no drawing found)
+  return after;
 }
 // buyer lookup: Etsy order number + last name on the order
 function photoJobsForOrder(order, last) {
