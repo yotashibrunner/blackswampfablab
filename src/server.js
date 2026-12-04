@@ -274,6 +274,8 @@ app.get('/relay/rr/:file', async (req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
   const st = stash.get(f);
   if (st && st.t > Date.now() - 3600e3) return res.type(st.type).send(st.buf);
+  const local = require('path').join(__dirname, '..', 'public', 'img', 'listing', f); // listing images kept in the repo
+  if (require('fs').existsSync(local)) return res.sendFile(local);
   let last = 502;
   for (const host of ['https://www.rav4retro.net', 'https://rav4retro.net']) {
     try {
