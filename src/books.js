@@ -162,6 +162,10 @@ function importCSV(text, account, defaultBiz) {
 // ---------- Stripe ----------
 const bizFromOrder = n => (/^RR-/i.test(n || '') ? 'rav4retro' : /^BS-/i.test(n || '') ? 'fablab' : null);
 // one-time repair: early Stripe/Etsy rows got bank rules applied (sale filed as "transfer"/"not business")
+if (!getSetting('bk_fix_etsy_tax')) { // Etsy-collected sales tax was filed as a fee: it nets out of sales instead
+  db.prepare("UPDATE bk_txns SET category = 'sales' WHERE source = 'etsy' AND lower(descr) LIKE '%sales_tax%'").run();
+  setSetting('bk_fix_etsy_tax', '1');
+}
 if (!getSetting('bk_fix_api_rules')) {
   for (const t of db.prepare("SELECT * FROM bk_txns WHERE source IN ('stripe','etsy') AND business = '-' AND category NOT IN ('transfer','sales_tax')").all()) {
     const m = (t.descr || '').match(/\b(RR|BS)-[A-Z0-9]+/i);
@@ -234,12 +238,12 @@ async function syncEtsy() {
         const ref = e.reference_type === 'receipt' ? String(e.reference_id) : null;
         let category = null, business = null;
         if (/disburse|deposit|payout/.test(d) && amt < 0) { category = 'transfer'; business = '-'; }
+        else if (/sales[ _]?tax|tax collected/.test(d)) category = 'sales'; // tax Etsy collected inside the gross payment and pays itself: nets out of sales
         else if (/refund/.test(d)) category = 'refunds';
         else if (/credit/.test(d)) category = 'fees';
         else if (/shipping_label|shipping label|postage/.test(d)) category = 'shipping';
         else if (/offsite|etsy ads|prolist|marketing/.test(d)) category = 'ads';
         else if (/fee|listing|transaction|processing|subscription|vat|regulatory/.test(d)) category = 'fees';
-        else if (/sales tax|tax collected/.test(d)) { category = 'sales_tax'; business = '-'; }
         else if (/payment|sale/.test(d) && amt > 0) category = 'sales';
         if (!business && category) business = ref ? await etsyReceiptBiz(etsyGet, shop, ref) : 'fablab';
         n += addTx({ date: ymd((e.created_timestamp || e.create_date) * 1000), amount: amt, descr: `Etsy ${e.description || e.ledger_type}`.trim(),
