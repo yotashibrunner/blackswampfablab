@@ -70,7 +70,7 @@ ${ann && !admin ? `<div class="announce">${esc(ann)}</div>` : ''}
   <nav aria-label="Main">${admin ? `
     <a href="/admin/books">Books</a><a href="/admin/orders">Orders</a><a href="/admin/requests">Requests</a><a href="/admin/products">Products</a><a href="/admin/jobs">Print queue</a><a href="/admin/make">Make files</a><a href="/admin/photos">Photos</a><a href="/admin/settings">Settings</a><a href="/" target="_blank">View site</a>
   ` : `
-    <a class="hide-sm" href="/#scanning">3D scanning</a><a class="hide-sm" href="/#how">How it works</a><a href="/gridfinity">Gridfinity</a>
+    <a class="hide-sm" href="/#scanning">3D scanning</a><a class="hide-sm" href="/#how">How it works</a><a href="/carpets"><span class="hide-sm">RAV4 </span>Carpet</a><a class="hide-sm" href="/gridfinity">Gridfinity</a>
     <a href="/cart" class="cart-link">Cart <span id="cart-count">0</span></a>
     <a class="btn small-btn" href="/request">Get a quote</a>`}
   </nav>
@@ -81,7 +81,7 @@ ${admin ? '' : `<footer class="foot"><div class="wrap foot-grid">
     <p>3D scanning, reverse engineering and printing in Toledo, Ohio.</p>
     ${contact ? `<p><a href="mailto:${esc(contact)}">${esc(contact)}</a></p>` : ''}</div>
   <div><h2>Services</h2><a href="/request?type=scan">3D scanning</a><a href="/request?type=custom_print">3D printing</a><a href="/request?type=design">Reverse engineering</a><a href="/request?type=part_request">Part reproduction</a></div>
-  <div><h2>Gridfinity</h2><a href="/gridfinity#bins">Bins</a><a href="/gridfinity#drawer">Custom drawer</a></div>
+  <div><h2>Shop</h2><a href="/shop">Parts catalog</a><a href="/carpets">RAV4 carpet</a><a href="/gridfinity#bins">Gridfinity bins</a><a href="/gridfinity#drawer">Custom drawer</a></div>
 </div><div class="wrap legal"><span>© ${new Date().getFullYear()} ${esc(name)}</span><span>Brand and model names describe fitment only. Replacement parts are aftermarket and not made by the original manufacturer.</span></div></footer>`}
 </body></html>`;
 }
@@ -90,7 +90,7 @@ function productCard(p) {
   const cat = getCategories().find(c => c.key === p.category);
   let price;
   if (p.physical_enabled && p.pricing_mode === 'sqft') price = `${money(p.sqft_price)} per sq ft`;
-  else if (p.physical_enabled) price = money(p.physical_price);
+  else if (p.physical_enabled) price = p.physical_price > 0 ? money(p.physical_price) : 'Price coming soon';
   else price = money(p.digital_price);
   const extra = p.physical_enabled && p.pricing_mode !== 'sqft' && p.digital_enabled ? `File ${money(p.digital_price)}` : (!p.physical_enabled ? 'Printable file' : '');
   return `<a class="card" href="/p/${esc(p.slug)}">
@@ -197,7 +197,7 @@ function shop(products, { c, type, q }) {
   const tab = (href, label, on) => `<a class="${on ? 'on' : ''}" href="${href}">${esc(label)}</a>`;
   return layout(cur ? cur.label : 'Shop', `
   <div class="page-head"><h1>${esc(cur ? cur.label : type === 'stl' ? 'STL downloads' : 'Parts catalog')}</h1></div>
-  ${!c && !type && !q ? `<div class="gf-promo"><a href="/gridfinity#bins"><b>Gridfinity bins</b><span>Any size, four rim colors, sold individually</span></a><a href="/gridfinity#drawer"><b>Custom drawer</b><span>Enter your drawer size, see the grid and price</span></a></div>` : ''}
+  ${!c && !type && !q ? `<div class="gf-promo"><a href="/gridfinity#bins"><b>Gridfinity bins</b><span>Any size, four rim colors, sold individually</span></a><a href="/gridfinity#drawer"><b>Custom drawer</b><span>Enter your drawer size, see the grid and price</span></a><a href="/carpets"><b>RAV4 carpet</b><span>1996–2000, 3-door and 5-door, Gray or Confetti</span></a></div>` : ''}
   <div class="filters"><div class="chips">${tab('/shop', 'All', !c && !type)}${cats.map(x => tab(`/shop?c=${x.key}`, navLabel(x.label), c === x.key)).join('')}</div>
   <form action="/shop" class="search"><input name="q" value="${esc(q || '')}" placeholder="Search by part, year or OEM #"></form></div>
   <p class="count muted small">${products.length} item${products.length === 1 ? '' : 's'}</p>
@@ -224,8 +224,9 @@ function product(p) {
   const cat = cats.find(c => c.key === p.category);
   const both = p.physical_enabled && p.digital_enabled;
   const outOfStock = p.stock != null && p.stock <= 0;
+  const noPrice = p.physical_enabled && p.pricing_mode !== 'sqft' && !(p.physical_price > 0) && !p.digital_enabled;
   return layout(p.title, `
-  <p class="crumbs"><a href="/shop">Catalog</a>${cat ? ` / <a href="/shop?c=${esc(cat.key)}">${esc(navLabel(cat.label))}</a>` : ''}</p>
+  <p class="crumbs"><a href="/shop">Catalog</a>${cat ? ` / <a href="${cat.key === 'carpets' ? '/carpets' : `/shop?c=${esc(cat.key)}`}">${esc(navLabel(cat.label))}</a>` : ''}</p>
   <div class="pdp">
     <div class="gallery">${p.images.length ? `<img id="main-img" src="${esc(p.images[0])}" alt="${esc(p.title)}">
       ${p.images.length > 1 ? `<div class="thumbs">${p.images.map(i => `<img src="${esc(i)}" alt="" onclick="document.getElementById('main-img').src=this.src">`).join('')}</div>` : ''}` : '<div class="noimg big">Photo coming</div>'}</div>
@@ -250,10 +251,10 @@ function product(p) {
         ${p.pricing_mode !== 'sqft' ? `<label class="qty-l">Qty<input type="number" id="qty" value="1" min="1" max="${p.stock != null ? Math.max(p.stock, 1) : 50}"></label>` : ''}
         </div>
         <label>Notes <span class="muted">(optional)</span><input id="notes" maxlength="200" placeholder="Special instructions"></label>
-        <p class="small muted">${outOfStock ? '<b>Out of stock.</b> The file is still available.' : p.stock != null ? `${p.stock} in stock` : 'Printed to order'}${p.lead_time ? ` · ships in ${esc(p.lead_time)}` : ''}</p>
+        <p class="small muted">${outOfStock ? '<b>Out of stock.</b> The file is still available.' : p.stock != null ? `${p.stock} in stock` : (p.category === 'carpets' ? 'Made to order' : 'Printed to order')}${p.lead_time ? ` · ships in ${esc(p.lead_time)}` : ''}</p>
       </div>
       <div class="dig-opts" ${p.physical_enabled ? 'hidden' : ''}><p class="small muted">Instant download after checkout${p.stl_name ? ` · <code>${esc(p.stl_name)}</code>` : ''}. Personal use only.</p></div>
-      <button class="btn full" id="add">Add to cart</button>
+      ${noPrice ? `<p class="notice">Price coming soon. ${getSetting('contact_phone') ? `Call or text <a href="tel:${esc(getSetting('contact_phone').replace(/[^0-9+]/g, ''))}">${esc(getSetting('contact_phone'))}</a> to order now.` : 'Message us to order now.'}</p>` : '<button class="btn full" id="add">Add to cart</button>'}
       <p id="added" class="ok" hidden>Added. <a href="/cart">Go to cart</a></p>
       <div class="desc">${nl2br(p.description)}</div>
       ${p.fitment ? `<p class="small muted">Not sure it fits? <a href="/request?type=part_request&title=${encodeURIComponent('Fitment question: ' + p.title)}">Ask before you buy</a>.</p>` : ''}

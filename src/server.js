@@ -78,7 +78,7 @@ const siteBase = () => (process.env.BASE_URL || '').replace(/\/$/, '');
 const xesc = s => String(s ?? '').replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
 app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nDisallow: /cart\nDisallow: /order/\nDisallow: /photo\nDisallow: /relay/\nSitemap: ${siteBase()}/sitemap.xml\n`));
 app.get('/sitemap.xml', (req, res) => {
-  const b = siteBase(), urls = ['/', '/shop', '/gridfinity', '/request', ...activeProducts().map(p => `/p/${p.slug}`)];
+  const b = siteBase(), urls = ['/', '/shop', '/carpets', '/gridfinity', '/request', ...activeProducts().map(p => `/p/${p.slug}`)];
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${xesc(b + u)}</loc></url>`).join('')}</urlset>`);
 });
 // Google Merchant Center product feed (free Shopping listings)
@@ -96,6 +96,9 @@ app.get('/feed.xml', (req, res) => {
   });
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>${xesc(store)}</title><link>${xesc(b)}</link><description>${xesc(store)}</description>${items.join('')}</channel></rss>`);
 });
+
+require('./carpets').seed();
+app.get(['/carpets', '/carpet'], (req, res) => res.send(require('./carpets').page(String(req.query.body || ''))));
 
 app.get('/gridfinity', (req, res) => res.send(views.gridfinityPage(require('./gridfinity').config())));
 app.get(['/bins', '/gridfinity/bins'], (req, res) => res.redirect('/gridfinity#bins'));

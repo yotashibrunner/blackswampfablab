@@ -16,6 +16,7 @@
       const area = (w * d) / 144;
       return { cents: Math.max(n('min'), Math.round(n('sqft') * area)), sub: `${area.toFixed(2)} sq ft` };
     }
+    if (!n('phys')) return { cents: null, label: 'Price coming soon' };
     const q = Math.max(1, Number(($('qty') || {}).value) || 1);
     return { cents: n('phys') * q, sub: q > 1 ? `${q} × ${fmt(n('phys'))}` : '' };
   }
@@ -26,12 +27,12 @@
     box.querySelector('.dig-opts').hidden = v !== 'digital';
     const p = price();
     $('price').innerHTML = p.cents == null ? p.label : fmt(p.cents) + (p.sub ? ` <small>${p.sub}</small>` : '');
-    $('add').disabled = v === 'physical' && P.out;
+    if ($('add')) $('add').disabled = v === 'physical' && P.out;
   }
 
   box.addEventListener('input', render);
   box.addEventListener('change', render);
-  $('add').addEventListener('click', () => {
+  if ($('add')) $('add').addEventListener('click', () => {
     const v = variant();
     const item = { productId: P.id, variant: v, qty: 1 };
     if (v === 'physical') {
