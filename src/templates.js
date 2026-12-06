@@ -1411,7 +1411,7 @@ const TEMPLATES = {
     },
   },
   airtag: {
-    name: 'AirTag holder with name (pet collar or keychain)', sku: 'BSFL-AIRTAG', sizeLabel: 'Style',
+    name: 'AirTag holder with name (pet collar or keychain)', sku: 'BSFL-AIRTAG', hidden: true, // parked Dec 6: not offered sizeLabel: 'Style',
     fields: [{ key: 'name', label: 'Name', max: 10, def: 'Biscuit', req: true }],
     opts: [{ key: 'icon', label: 'Icon', choices: { none: 'None', paw: 'Paw', heart: 'Heart', star: 'Star' } }],
     sizes: { collar: 'Pet collar (fits collars up to 1 in / 25 mm)', key: 'Keychain', bag: 'Bag / luggage loop' },
@@ -1456,7 +1456,7 @@ const TEMPLATES = {
   },
 
   pickle_clip: {
-    name: 'Pickleball holder clip with name (2 or 3 balls)', sku: 'BSFL-PICKLE', sizeLabel: 'Holds',
+    name: 'Pickleball holder clip with name (2 or 3 balls)', sku: 'BSFL-PICKLE', hidden: true, // parked Dec 6: not offered sizeLabel: 'Holds',
     fields: [{ key: 'name', label: 'Name', max: 12, def: 'DINK QUEEN', req: true }],
     sizes: { two: '2 pickleballs', three: '3 pickleballs' },
     colors: { 'Black / Lime': ['#1d1d1d', '#b5d334'], 'Navy / Lime': ['#1f2a44', '#b5d334'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Navy / Lavender': ['#1f2a44', '#b9a7e0'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'White / Black': ['#f6f6f4', '#1d1d1d'] },
@@ -1492,7 +1492,7 @@ const TEMPLATES = {
   },
 
   cord_winder: {
-    name: 'Paracord / cable winder with name (set of 3)', sku: 'BSFL-WINDER', list: true,
+    name: 'Paracord / cable winder with name (set of 3)', sku: 'BSFL-WINDER', hidden: true, // parked Dec 6: not offered list: true,
     fields: [
       { key: 'w1', label: 'Winder 1', max: 10, def: 'TENT', req: true },
       { key: 'w2', label: 'Winder 2', max: 10, def: 'TARP' },
@@ -1518,7 +1518,7 @@ const TEMPLATES = {
     },
   },
   camper_sign: {
-    name: 'Retro camper name sign / ornament / keychain', sku: 'BSFL-CAMPER', sizeLabel: 'Size',
+    name: 'Retro camper name sign / ornament / keychain', sku: 'BSFL-CAMPER', hidden: true, // parked Dec 6: not offered sizeLabel: 'Size',
     fields: [
       { key: 'name', label: 'Name', max: 16, def: 'The Smiths', req: true },
       { key: 'line', label: 'Small line', max: 22, def: 'Happy Campers' },
@@ -1564,7 +1564,7 @@ const TEMPLATES = {
   },
 
   stake_pusher: {
-    name: 'Tent stake pusher / puller with name', sku: 'BSFL-STAKE', sizeLabel: 'Size',
+    name: 'Tent stake pusher / puller with name', sku: 'BSFL-STAKE', hidden: true, // parked Dec 6: not offered sizeLabel: 'Size',
     fields: [{ key: 'name', label: 'Name / camp name', max: 12, def: 'CAMP BROWN', req: true }],
     sizes: { std: 'Palm size 80 x 50 mm' },
     colors: { 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Black / Orange': ['#1d1d1d', '#e8731f'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Lime / Black': ['#b5d334', '#1d1d1d'], 'Navy / Lavender': ['#1f2a44', '#b9a7e0'] },
