@@ -39,7 +39,7 @@ router.post('/login', (req, res) => {
   if (!ok) { a.push(now); loginAttempts.set(ip, a); return res.redirect('/admin/login?e=1'); }
   const exp = String(Date.now() + 14 * 864e5);
   res.setHeader('Set-Cookie', `rr_admin=${exp}.${sign('admin:' + exp)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${14 * 86400}${req.secure ? '; Secure' : ''}`);
-  res.redirect('/admin');
+  res.redirect('/admin/today');
 });
 
 router.post('/logout', (req, res) => {
@@ -60,6 +60,7 @@ router.get('/etsy/callback', async (req, res) => {
 
 router.use((req, res, next) => (isAuthed(req) ? next() : res.redirect('/admin/login')));
 router.use('/books', require('./books'));
+router.use('/today', require('./today'));
 
 const page = (title, body) => layout(title, body, { admin: true });
 const statusPill = (s, map) => `<span class="pill s-${esc(s)}">${esc(map[s] || s)}</span>`;
