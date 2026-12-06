@@ -48,7 +48,9 @@ async function gather() {
     const age = daysSince(o.paid_at);
     ship.push({ where: 'RAV4 Retro', label: `${o.number} · ${o.name || ''} · ${money(o.total)}${o.items?.length ? ' · ' + o.items.join(', ') : ''}`, age, late: age >= 5, status: o.status, ext: `${RR_BASE()}/admin/orders/${o.id}` });
   }
-  for (const q of (rr.requests || []).filter(q => ['new', 'reviewing'].includes(q.status))) answer.push({ where: 'RAV4 Retro request', label: `${q.number} · ${q.title || ''} · ${q.name || ''}`, age: daysSince(q.created_at), ext: `${RR_BASE()}/admin/requests/${q.id}` });
+  // RAV4 Retro "request a part" is an idea box, not a to-do: shown as ideas, never counted as work
+  const ideas = (rr.requests || []).filter(q => ['new', 'reviewing'].includes(q.status)).sort((a, b) => b.id - a.id)
+    .map(q => ({ where: 'RAV4 Retro idea', label: `${q.title || 'Part request'} (${q.name || 'someone'})`, age: daysSince(q.created_at), ext: `${RR_BASE()}/admin/requests/${q.id}` }));
   // Fab Lab requests (incl. /fix photos)
   for (const q of db.prepare("SELECT * FROM requests WHERE status IN ('new','reviewing') ORDER BY id").all()) {
     answer.push({ where: /\/fix page/.test(q.details || '') ? 'Broken-part photo' : 'Fab Lab request', label: `${q.number} · ${q.title || ''} · ${q.name || ''}${q.phone ? ' · ' + q.phone : ''}`, age: daysSince(q.created_at), late: daysSince(q.created_at) >= 1, href: `/admin/requests/${q.id}` });
@@ -65,7 +67,7 @@ async function gather() {
   print.sort((a, b) => (a.due ?? 99) - (b.due ?? 99));
   const first = ship.find(s => s.late) || print.find(p => p.late) || answer.find(a => a.late) || ship[0] || print[0] || answer[0] || null;
   const parking = JSON.parse(getSetting('today_parking') || '[]');
-  return { ship, print, answer, books, parking, first, notes };
+  return { ship, print, answer, books, parking, first, notes, ideas };
 }
 
 const when = it => it.due != null ? (it.due < 0 ? `${-it.due}d overdue` : it.due === 0 ? 'due today' : `due in ${it.due}d`) : it.age != null ? (it.age === 0 ? 'today' : `${it.age}d old`) : '';
@@ -99,6 +101,7 @@ router.get('/', async (req, res) => {
     <li>${b.uncat ? `<a href="/admin/books/sort">${b.uncat} transactions to sort</a>` : 'Books: all sorted'}</li>
     ${b.noReceipt ? `<li><a href="/admin/books/txns?noreceipt=1">${b.noReceipt} purchases over $75 need a receipt</a></li>` : ''}
     <li>Next estimated tax payment: ${new Date(b.nextTax + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} (${b.taxDays} days)${b.perQ ? `, about ${money(b.perQ)}` : ''}. <a href="/admin/books/taxes">Taxes →</a></li></ul>` : '<p class="muted">Books unavailable.</p>'}</section>
+  <section class="td-sec"><h2>Part ideas from RAV4 owners <span class="n">${g.ideas.length}</span></h2><p class="muted small">What people asked for on rav4retro.net. Not a to-do: pick from here when you choose the next part to build.</p>${g.ideas.length ? `<ul>${g.ideas.map(line).join('')}</ul>` : ''}</section>
   <section class="td-sec td-park"><h2>Parking lot <span class="n">${g.parking.length}</span></h2>
     <p class="muted small">Ideas you're not doing yet. Write them here, not in your head.</p>
     ${g.parking.length ? `<ul>${g.parking.map((p, i) => `<li><span>${esc(p)}</span><form method="post" action="/admin/today/park/del" style="margin:0"><input type="hidden" name="i" value="${i}"><button class="btn sm ghost">Done</button></form></li>`).join('')}</ul>` : ''}
@@ -130,6 +133,8 @@ async function sendBrief() {
   if (g.answer.length) parts.push(`\n<b>Answer</b>\n${top(g.answer)}`);
   if (g.books && (g.books.uncat || g.books.taxDays <= 14)) parts.push(`\n<b>Money</b>${g.books.uncat ? `\n• ${g.books.uncat} transactions to sort` : ''}${g.books.taxDays <= 14 ? `\n• Estimated tax due in ${g.books.taxDays} days` : ''}`);
   if (!g.ship.length && !g.print.length && !g.answer.length) parts.push('\nNothing waiting on you. Go make something.');
+  const freshIdeas = g.ideas.filter(i => i.age <= 1);
+  if (freshIdeas.length) parts.push(`\n💡 New part idea${freshIdeas.length > 1 ? 's' : ''}: ${freshIdeas.map(i => esc(i.label)).join('; ').slice(0, 200)}`);
   if (g.notes.length) parts.push(`\n<i>${esc(g.notes.join(' '))}</i>`);
   parts.push(`\n${base}/admin/today`);
   return require('./jobs').tgSend(parts.join('\n'));
