@@ -66,8 +66,8 @@ async function gather() {
   ship.sort((a, b) => (b.late - a.late) || ((b.age || 0) - (a.age || 0)) || ((a.due ?? 99) - (b.due ?? 99)));
   print.sort((a, b) => (a.due ?? 99) - (b.due ?? 99));
   const first = ship.find(s => s.late) || print.find(p => p.late) || answer.find(a => a.late) || ship[0] || print[0] || answer[0] || null;
-  const parking = JSON.parse(getSetting('today_parking') || '[]');
-  return { ship, print, answer, books, parking, first, notes, ideas };
+  const parking = JSON.parse(getSetting('today_parking') || '[]'), focus = JSON.parse(getSetting('today_focus') || '[]');
+  return { ship, print, answer, books, parking, focus, first, notes, ideas };
 }
 
 const when = it => it.due != null ? (it.due < 0 ? `${-it.due}d overdue` : it.due === 0 ? 'due today' : `due in ${it.due}d`) : it.age != null ? (it.age === 0 ? 'today' : `${it.age}d old`) : '';
@@ -94,6 +94,11 @@ router.get('/', async (req, res) => {
   </style>
   <h1 class="page">Today</h1>
   ${g.first ? `<div class="td-first"><b>Do this first</b>${esc(g.first.where)}: ${g.first.href ? `<a href="${g.first.href}">${esc(g.first.label)}</a>` : g.first.ext ? `<a href="${esc(g.first.ext)}" target="_blank" rel="noopener">${esc(g.first.label)} ↗</a>` : esc(g.first.label)} <span>(${esc(when(g.first))})</span></div>` : `<div class="td-first"><b>All clear</b>Nothing is waiting on you. Go make something.</div>`}
+  <section class="td-sec td-park"><h2>Current focus <span class="n">${g.focus.length}</span></h2>
+    <p class="muted small">Finish these before anything new.</p>
+    ${g.focus.length ? `<ol style="padding-left:20px;margin:0">${g.focus.map((p, i) => `<li style="display:list-item"><span style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>${esc(p)}</span><form method="post" action="/admin/today/focus/del" style="margin:0"><input type="hidden" name="i" value="${i}"><button class="btn sm ghost">Done</button></form></span></li>`).join('')}</ol>` : '<p class="muted">Nothing set.</p>'}
+    <form method="post" action="/admin/today/focus"><input name="text" maxlength="200" placeholder="Add a focus item…" required><button class="btn sm">Add</button></form>
+  </section>
   ${section('Ship', g.ship, 'Nothing to ship.')}
   ${section('Print', g.print, 'Print queue is empty.')}
   ${section('Answer', g.answer, 'No requests or part photos waiting.')}
@@ -121,12 +126,22 @@ router.post('/park/del', express.urlencoded({ extended: false }), (req, res) => 
   const p = JSON.parse(getSetting('today_parking') || '[]'); p.splice(parseInt(req.body.i, 10), 1);
   setSetting('today_parking', JSON.stringify(p)); res.redirect('/admin/today');
 });
+router.post('/focus', express.urlencoded({ extended: false }), (req, res) => {
+  const p = JSON.parse(getSetting('today_focus') || '[]'), t = String(req.body.text || '').trim().slice(0, 200);
+  if (t) { p.push(t); setSetting('today_focus', JSON.stringify(p.slice(-20))); }
+  res.redirect('/admin/today');
+});
+router.post('/focus/del', express.urlencoded({ extended: false }), (req, res) => {
+  const p = JSON.parse(getSetting('today_focus') || '[]'); p.splice(parseInt(req.body.i, 10), 1);
+  setSetting('today_focus', JSON.stringify(p)); res.redirect('/admin/today');
+});
 router.post('/brief', async (req, res) => { await sendBrief().catch(e => console.error('brief', e.message)); res.redirect('/admin/today'); });
 
 async function sendBrief() {
   const g = await gather(), base = (process.env.BASE_URL || '').replace(/\/$/, '');
   const top = (arr, n = 4) => arr.slice(0, n).map(it => `• ${esc(it.where)}: ${esc(it.label).slice(0, 70)} (${esc(when(it))})`).join('\n');
   const parts = [`☀️ <b>Today</b>: ship ${g.ship.length} · print ${g.print.length} · answer ${g.answer.length}`];
+  if (g.focus.length) parts.push(`\n<b>Focus:</b> ${g.focus.slice(0, 4).map(esc).join(' → ')}`);
   if (g.first) parts.push(`\n<b>Do first:</b> ${esc(g.first.where)}: ${esc(g.first.label).slice(0, 80)} (${esc(when(g.first))})`);
   if (g.ship.length) parts.push(`\n<b>Ship</b>\n${top(g.ship)}`);
   if (g.print.length) parts.push(`\n<b>Print</b>\n${top(g.print)}`);
