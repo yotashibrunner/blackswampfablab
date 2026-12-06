@@ -1195,7 +1195,7 @@ const TEMPLATES = {
     name: 'QR code sign (review, website, payment or Wi-Fi)', sku: 'BSFL-QR', sizeLabel: 'Size',
     split: /\s*(?:\||\n|;)\s*|\s+\/\s+/,
     fields: [
-      { key: 'code', label: 'Link (or Wi-Fi network, password)', max: 140, def: 'https://blackswampfablab.com', req: true },
+      { key: 'code', label: 'Link (or Wi-Fi network, password)', max: 140, def: 'https://blackswampfablab.com', req: true, raw: true },
       { key: 'title', label: 'Top text', max: 24, def: 'SCAN ME' },
       { key: 'sub', label: 'Bottom text (business name)', max: 30, def: '' },
     ],
@@ -1595,7 +1595,8 @@ TEMPLATES.pet_litho = { ...TEMPLATES.litho, name: 'Pet memorial lithophane light
   fields: [{ key: 'name', label: 'Pet name and dates', max: 26, def: '' }],
   opts: TEMPLATES.litho.opts.map(o => o.key === 'icon' ? { ...o, choices: { paw: 'Paw prints', heart: 'Hearts', none: 'None' } } : o) };
 
-const cleanVal = (s, f, upper) => { let x = String(s ?? '').replace(/[^\p{L}\p{N} .,&'!#\-\/:+]/gu, '').replace(/\s+/g, ' ').trim().slice(0, f.max); return upper ? x.toUpperCase() : x; };
+const cleanVal = (s, f, upper) => { if (f.raw) return String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, f.max); // links, Wi-Fi: keep every printable character
+  let x = String(s ?? '').replace(/[^\p{L}\p{N} .,&'!?#\-\/:+]/gu, '').replace(/\s+/g, ' ').trim().slice(0, f.max); return upper ? x.toUpperCase() : x; };
 
 function normalize(key, input) {
   const t = TEMPLATES[key];
