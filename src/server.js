@@ -6,6 +6,7 @@ const { db, UPLOAD_DIR, FILE_DIR, REQUEST_DIR, parseProduct, token, shortCode } 
 const views = require('./views');
 const commerce = require('./commerce');
 const email = require('./email');
+const email_ = email; // alias for handlers that use a local 'email' variable
 
 const app = express();
 app.set('trust proxy', 1);
@@ -78,7 +79,7 @@ const siteBase = () => (process.env.BASE_URL || '').replace(/\/$/, '');
 const xesc = s => String(s ?? '').replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
 app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nDisallow: /cart\nDisallow: /order/\nDisallow: /photo\nDisallow: /relay/\nSitemap: ${siteBase()}/sitemap.xml\n`));
 app.get('/sitemap.xml', (req, res) => {
-  const b = siteBase(), urls = ['/', '/shop', '/gridfinity', '/request', ...activeProducts().map(p => `/p/${p.slug}`)];
+  const b = siteBase(), urls = ['/', '/shop', '/gridfinity', '/request', '/fix', ...activeProducts().map(p => `/p/${p.slug}`)];
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${xesc(b + u)}</loc></url>`).join('')}</urlset>`);
 });
 // Google Merchant Center product feed (free Shopping listings)
@@ -163,6 +164,35 @@ const limited = ip => {
   arr.push(now); hits.set(ip, arr);
   return arr.length > 8;
 };
+
+app.get('/fix', (req, res) => res.send(views.fixForm(req.query)));
+app.post('/fix', (req, res, next) => reqUpload.array('photos', 6)(req, res, err => {
+  if (err) return res.status(400).send(views.fixForm(req.body || {}, err.code === 'LIMIT_FILE_SIZE' ? 'A photo is over 100 MB.' : err.message));
+  next();
+}), async (req, res) => {
+  const b = req.body, s = (v, n) => String(v || '').trim().slice(0, n);
+  const cleanup = () => (req.files || []).forEach(f => fs.unlink(f.path, () => {}));
+  if (b.website) { cleanup(); return res.redirect('/'); }
+  if (limited(req.ip)) { cleanup(); return res.status(429).send(views.fixForm(b, 'Too many requests. Try again later.')); }
+  const email = s(b.email, 200), phone = s(b.phone, 40);
+  if (!s(b.name, 100) || (!phone && !/^\S+@\S+\.\S+$/.test(email)) || !(req.files || []).length) {
+    cleanup(); return res.status(400).send(views.fixForm(b, 'Add at least one photo, your name, and a phone number or email.'));
+  }
+  const files = req.files.map(f => ({ name: f.originalname.slice(0, 150), stored: f.filename, size: f.size, mime: f.mimetype }));
+  const title = s(b.part, 120) || 'Broken part (photo)';
+  const details = [s(b.business, 120) && `Business: ${s(b.business, 120)}`, s(b.details, 2000), '(Sent from the /fix page)'].filter(Boolean).join('\n');
+  const info = db.prepare(`INSERT INTO requests (number, access_key, type, name, email, phone, title, details, quantity, delivery, files)
+    VALUES (?,?,?,?,?,?,?,?,1,'pickup',?)`).run(shortCode('REQ'), token(18), 'part_request', s(b.name, 100), email, phone, title, details, JSON.stringify(files));
+  const r = db.prepare('SELECT * FROM requests WHERE id = ?').get(info.lastInsertRowid);
+  if (email) email_.requestReceived(r).catch(e => console.error('email error', e.message));
+  else email_.send(process.env.ADMIN_EMAIL, `New part photo ${r.number}: ${title}`, `<p>${views.esc(r.name)} (${views.esc(phone)})</p><p>${views.esc(details)}</p>`).catch(() => {});
+  try {
+    const first = req.files.find(f => /^image\//.test(f.mimetype));
+    const caption = `🔧 <b>Broken part ${r.number}</b>\n${views.esc(title)}\n${views.esc(r.name)}${b.business ? ' · ' + views.esc(s(b.business, 120)) : ''}\n${views.esc(phone || email)}\n${views.esc(s(b.details, 400))}\n${siteBase()}/admin/requests/${r.id}`;
+    require('./jobs').tgSend(caption, first ? [{ kind: 'photo', name: first.originalname, data: fs.readFileSync(first.path) }] : []).catch(e => console.error('tg', e.message));
+  } catch (e) { console.error('tg', e.message); }
+  res.send(views.fixForm({}, '', { name: r.name, phone, number: r.number }));
+});
 
 app.get('/request', (req, res) => res.send(views.requestForm({ type: req.query.type, title: req.query.title })));
 

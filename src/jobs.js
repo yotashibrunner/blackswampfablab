@@ -447,6 +447,6 @@ async function addManualJob(template, input, qty, ref) {
   return r.lastInsertRowid;
 }
 
-module.exports = { etsyGet, STATUS, PHOTO_DIR, savePhoto, attachPhoto, photoJobsForOrder, getJob, zipPath, renderJob, alertJob, addManualJob, addEtsyTransaction, parsePersonalization, mapOptions, packNote,
+module.exports = { tgSend: send, etsyGet, STATUS, PHOTO_DIR, savePhoto, attachPhoto, photoJobsForOrder, getJob, zipPath, renderJob, alertJob, addManualJob, addEtsyTransaction, parsePersonalization, mapOptions, packNote,
   etsyConfigured, etsyConnected, etsyAuthUrl, etsyCallback, syncEtsy, verifyWebhook, handleWebhook, startPolling,
   detectChat, send, weeklyReport, trendRadar, tgReady: () => !!tgToken(), tgChat, pngPreview };

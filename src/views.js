@@ -320,6 +320,35 @@ function requestForm(prefill = {}, error = '') {
   </form>`);
 }
 
+// Phone-first "broken part" page for walk-in flyers and cards (QR -> /fix)
+function fixForm(prefill = {}, error = '', done = null) {
+  const desc = 'Broken, cracked or discontinued plastic part? Send a photo. We 3D scan it and print a new one, often stronger than the original. Toledo / Perrysburg, Ohio.';
+  if (done) return layout('Got it: Black Swamp Fab Lab', `
+  <h1 class="page">Got it, thanks${done.name ? ', ' + esc(done.name.split(' ')[0]) : ''}.</h1>
+  <p class="lede">We'll look at your photos and get back to you${done.phone ? ' by text' : ' by email'} within 1 business day, usually the same day. Request number <b>${esc(done.number)}</b>.</p>
+  <p>Next step is usually dropping the part off (or mailing it) so we can scan it. You approve a fixed price before anything is made.</p>
+  <p><a class="btn" href="/fix">Send another part</a></p>`, { desc });
+  return layout('Broken part? Send a photo: Black Swamp Fab Lab', `
+  <h1 class="page">Broken part? Send us a photo.</h1>
+  <p class="lede">Cracked, worn out or no longer made: we 3D scan the part and print a new one, often in a tougher material than the original. Clips, knobs, brackets, covers, gears, guards, jigs.</p>
+  <ol class="steps small"><li>Snap a photo of the part (and where it goes).</li><li>We reply with a ballpark price, usually same day.</li><li>Drop it off or mail it. You approve a fixed price before anything is made.</li></ol>
+  ${error ? `<div class="notice err">${esc(error)}</div>` : ''}
+  <form class="form" method="post" action="/fix" enctype="multipart/form-data">
+    <label>Photos of the part<input type="file" name="photos" multiple accept="image/*" required></label>
+    <label>What is it?<input name="part" maxlength="120" value="${esc(prefill.part)}" placeholder="e.g. dryer door latch, mixer guard, dash clip"></label>
+    <label>Anything else? (optional)<textarea name="details" rows="3" maxlength="2000" placeholder="Machine or vehicle, how many you need, what broke…">${esc(prefill.details)}</textarea></label>
+    <label>Your name<input name="name" required maxlength="100" value="${esc(prefill.name)}"></label>
+    <label>Business (optional)<input name="business" maxlength="120" value="${esc(prefill.business)}"></label>
+    <div class="row3">
+      <label>Phone (we can text)<input name="phone" type="tel" maxlength="40" value="${esc(prefill.phone)}"></label>
+      <label>or email<input name="email" type="email" maxlength="200" value="${esc(prefill.email)}"></label>
+      <span></span>
+    </div>
+    <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off">
+    <button class="btn">Send photos</button>
+  </form>`, { desc, url: '/fix' });
+}
+
 function requestStatus(r, flash) {
   const files = JSON.parse(r.files || '[]');
   const total = (r.quote_price || 0) + (r.quote_shipping || 0);
@@ -433,4 +462,4 @@ function gridfinityPage(cfg) {
   <script src="/static/gridfinity.js"></script>`);
 }
 
-module.exports = { gridfinityPage, esc, money, nl2br, layout, home, shop, product, cart, orderPage, requestForm, requestStatus, message, REQUEST_TYPES, REQUEST_STATUS, ORDER_STATUS };
+module.exports = { fixForm, gridfinityPage, esc, money, nl2br, layout, home, shop, product, cart, orderPage, requestForm, requestStatus, message, REQUEST_TYPES, REQUEST_STATUS, ORDER_STATUS };
