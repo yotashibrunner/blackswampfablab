@@ -610,6 +610,7 @@ router.get('/jobs/:id', (req, res) => {
   if (!j) return res.redirect('/admin/jobs');
   const t = T.TEMPLATES[j.template];
   res.send(page(`Job #${j.id}`, `<p><a href="/admin/jobs">← Print queue</a></p><h1 class="page">Job #${j.id} ${jobPill(j.status)}</h1>
+  ${req.query.msg ? `<div class="notice">${esc(req.query.msg)}</div>` : ''}
   <div class="two"><div>
    <table class="tbl"><tr><th>Design</th><td>${esc(t?.name || j.template)}</td></tr>
    ${t ? t.fields.map(f => `<tr><th>${esc(f.label)}</th><td><b>${esc(j.input[f.key] || '—')}</b></td></tr>`).join('') : ''}
@@ -623,9 +624,60 @@ router.get('/jobs/:id', (req, res) => {
    ${j.note ? `<div class="notice err">${esc(j.note)}</div>` : ''}
    <p>${fs.existsSync(jobs.zipPath(j.id)) && j.status !== 'review' ? `<a class="btn" href="/admin/jobs/${j.id}/files.zip">Download files</a> ` : ''}<a class="btn ghost" href="/admin/make?job=${j.id}">Edit text</a></p>
    ${t?.photo ? `<form method="post" enctype="multipart/form-data" action="/admin/jobs/${j.id}/photo" class="form"><label>${j.input.photo ? 'Replace photo' : 'Upload the buyer\'s photo'} <input type="file" name="photo" accept="image/*" required></label><button class="btn sm">Upload</button></form>` : ''}
+   ${etsyLabelBox(j)}
    <form method="post" action="/admin/jobs/${j.id}/status">${['ready', 'printed', 'shipped', 'cancelled'].filter(s => s !== j.status).map(s => `<button class="btn sm ghost" name="status" value="${s}">Mark ${esc(jobs.STATUS[s].toLowerCase())}</button>`).join(' ')}</form>
   </div><div id="pv" style="background:#fafafa;border-radius:8px;padding:16px"></div></div>
   <script>fetch('/admin/make/preview?'+new URLSearchParams(Object.assign({t:${JSON.stringify(j.template)}},${JSON.stringify(j.input)}))).then(r=>r.json()).then(x=>{document.getElementById('pv').innerHTML=x.svg||x.error})</script>`));
+});
+
+function etsyLabelBox(j) {
+  if (j.source !== 'etsy') return '';
+  if (j.label_url) return `<p><a class="btn" target="_blank" href="${esc(j.label_url)}">Print shipping label</a> <span class="small">${esc(j.carrier || '')} ${esc(j.tracking || '')}</span></p>`;
+  if (j.status === 'shipped' || j.status === 'cancelled') return '';
+  if (!shipping.enabled()) return '<p class="small muted">Add SHIPPO_API_KEY in Railway to buy labels here.</p>';
+  const p = shipping.defaultParcel();
+  return `<form class="form label-box" method="get" action="/admin/jobs/${j.id}/rates">
+    <h3>Shipping label${shipping.isTest() ? ' <span class="pill">test mode</span>' : ''}</h3>
+    <div class="row4"><label>L (in)<input name="l" type="number" step="0.1" min="1" value="${esc(p.l)}"></label><label>W<input name="w" type="number" step="0.1" min="1" value="${esc(p.w)}"></label>
+    <label>H<input name="h" type="number" step="0.1" min="0.5" value="${esc(p.h)}"></label><label>Weight (lb)<input name="lb" type="number" step="0.05" min="0.05" value="${esc(p.lb)}"></label></div>
+    <button class="btn line">Get rates</button></form>`;
+}
+
+router.get('/jobs/:id/rates', async (req, res) => {
+  const j = jobs.getJob(parseInt(req.params.id, 10));
+  if (!j || j.source !== 'etsy') return res.redirect('/admin/jobs');
+  const p = { l: +req.query.l || 10, w: +req.query.w || 8, h: +req.query.h || 4, lb: +req.query.lb || 1 };
+  try {
+    const to = await jobs.etsyShipTo(j.ref);
+    const list = await shipping.ratesTo(to, p, 'etsy-' + j.ref);
+    res.send(page(`Label for Etsy #${j.ref}`, `<p><a href="/admin/jobs/${j.id}">← Job #${j.id}</a></p>
+      <h1 class="page">Pick a rate</h1><p class="muted">To ${esc(to.name)}, ${esc(to.city)} ${esc(to.state)} · ${p.l}×${p.w}×${p.h} in, ${p.lb} lb${shipping.isTest() ? ' · test mode, no real postage' : ''}</p>
+      <form class="form" method="post" action="/admin/jobs/${j.id}/label"><table class="tbl">
+      ${list.map((r, i) => `<tr><td><label class="check"><input type="radio" name="rate" value="${esc(r.id)}" ${i === 0 ? 'checked' : ''}> ${esc(r.provider)} ${esc(r.service)}</label></td><td>${r.days ? r.days + ' days' : ''}</td><td class="r">${money(r.amount)}</td></tr>`).join('')}
+      </table><label class="check"><input type="checkbox" name="notify" checked> Mark shipped and send tracking to Etsy (Etsy emails the buyer)</label>
+      <button class="btn">Buy label</button></form>`));
+  } catch (e) {
+    res.send(page('Label error', `<p><a href="/admin/jobs/${j.id}">← Job #${j.id}</a></p><div class="notice err">${esc(e.message)}${/403|scope|insufficient/i.test(e.message) ? '<br>Reconnect Etsy once (Print queue page) so the site can read addresses and post tracking.' : ''}</div>`));
+  }
+});
+
+router.post('/jobs/:id/label', async (req, res) => {
+  const j = jobs.getJob(parseInt(req.params.id, 10));
+  if (!j || j.source !== 'etsy') return res.redirect('/admin/jobs');
+  if (j.label_url) return res.redirect('/admin/jobs/' + j.id);
+  let msg = '';
+  try {
+    const l = await shipping.buyRate(String(req.body.rate || ''), 'etsy-' + j.ref);
+    db.prepare('UPDATE print_jobs SET label_url = ?, tracking = ?, carrier = ? WHERE source = \'etsy\' AND ref = ?').run(l.label, l.tracking, l.carrier, j.ref);
+    if (req.body.notify) {
+      db.prepare("UPDATE print_jobs SET status = 'shipped' WHERE source = 'etsy' AND ref = ? AND status != 'cancelled'").run(j.ref);
+      try { await jobs.etsyTracking(j.ref, l.tracking, l.carrier); msg = 'Label bought. Tracking sent to Etsy.'; }
+      catch (e) { msg = `Label bought, but Etsy didn't take the tracking (${e.message}). Paste ${l.tracking} into the Etsy order.`; }
+    } else msg = 'Label bought.';
+    res.redirect(`/admin/jobs/${j.id}?msg=` + encodeURIComponent(msg));
+  } catch (e) {
+    res.send(page('Label error', `<p><a href="/admin/jobs/${j.id}">← Job #${j.id}</a></p><div class="notice err">${esc(e.message)}</div>`));
+  }
 });
 
 router.get('/jobs/:id/files.zip', async (req, res) => {

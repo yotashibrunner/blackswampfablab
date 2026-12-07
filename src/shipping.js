@@ -82,4 +82,21 @@ async function buy(order, rateId) {
   return { label: t.label_url, tracking: t.tracking_number, carrier };
 }
 
-module.exports = { enabled, isTest, rates, buy, defaultParcel, missingFrom };
+// Same thing for any address (Etsy orders): returns rates / the bought label without touching the orders table
+async function ratesTo(to, p, ref) {
+  if (missingFrom().length) throw new Error('Fill in the return address in Admin > Settings first.');
+  const s = await call('/shipments/', { address_from: fromAddress(), address_to: to, async: false,
+    parcels: [{ length: String(p.l), width: String(p.w), height: String(p.h), distance_unit: 'in', weight: String(p.lb), mass_unit: 'lb' }], metadata: String(ref || '') });
+  const list = (s.rates || []).map(r => ({ id: r.object_id, provider: r.provider, service: r.servicelevel?.name || '', days: r.estimated_days,
+    amount: Math.round(parseFloat(r.amount) * 100) })).sort((a, b) => a.amount - b.amount);
+  if (!list.length) throw new Error('No rates came back. ' + ((s.messages || []).map(m => m.text).join(' ') || 'Check the address and box size.'));
+  return list;
+}
+async function buyRate(rateId, ref) {
+  const t = await call('/transactions/', { rate: rateId, label_file_type: 'PDF_4x6', async: false, metadata: String(ref || '') });
+  if (t.status !== 'SUCCESS') throw new Error('Label failed: ' + ((t.messages || []).map(m => m.text).join(' ') || t.status));
+  const rate = await call('/rates/' + rateId).catch(() => null);
+  return { label: t.label_url, tracking: t.tracking_number, carrier: rate?.provider || 'USPS' };
+}
+
+module.exports = { enabled, isTest, rates, buy, ratesTo, buyRate, defaultParcel, missingFrom };

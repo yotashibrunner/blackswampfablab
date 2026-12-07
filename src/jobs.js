@@ -257,7 +257,7 @@ const b64url = b => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_')
 function etsyAuthUrl() {
   const verifier = b64url(crypto.randomBytes(48)), state = b64url(crypto.randomBytes(16));
   setSetting('etsy_pkce', JSON.stringify({ verifier, state, at: Date.now() }));
-  const q = new URLSearchParams({ response_type: 'code', client_id: etsyKey(), redirect_uri: redirectUri(), scope: 'transactions_r shops_r',
+  const q = new URLSearchParams({ response_type: 'code', client_id: etsyKey(), redirect_uri: redirectUri(), scope: 'transactions_r transactions_w shops_r',
     state, code_challenge: b64url(crypto.createHash('sha256').update(verifier).digest()), code_challenge_method: 'S256' });
   return 'https://www.etsy.com/oauth/connect?' + q;
 }
@@ -299,6 +299,29 @@ async function etsyGet(p) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`Etsy ${r.status}: ${j.error || JSON.stringify(j).slice(0, 200)}`);
   return j;
+}
+
+async function etsyPost(p, form) {
+  const r = await fetch('https://api.etsy.com/v3/application' + p, { method: 'POST',
+    headers: { 'x-api-key': apiKeyHeader(), Authorization: 'Bearer ' + (await accessToken()), 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(form) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`Etsy ${r.status}: ${j.error || JSON.stringify(j).slice(0, 200)}`);
+  return j;
+}
+
+// Shipping address on an Etsy order, in Shippo's shape
+async function etsyShipTo(receiptId) {
+  const rc = await etsyGet(`/shops/${getSetting('etsy_shop_id')}/receipts/${encodeURIComponent(receiptId)}`);
+  if (!rc.first_line) throw new Error('Etsy did not return a shipping address for this order.');
+  return { name: rc.name || '', street1: rc.first_line, street2: rc.second_line || '', city: rc.city || '', state: rc.state || '',
+    zip: rc.zip || '', country: rc.country_iso || 'US', email: '' };
+}
+
+// Send tracking to Etsy: marks the order shipped and emails the buyer
+async function etsyTracking(receiptId, tracking, carrier) {
+  return etsyPost(`/shops/${getSetting('etsy_shop_id')}/receipts/${encodeURIComponent(receiptId)}/tracking`,
+    { tracking_code: tracking, carrier_name: String(carrier || 'usps').toLowerCase(), send_bcc: 'true' });
 }
 
 async function processReceipt(rc) {
@@ -447,6 +470,8 @@ async function addManualJob(template, input, qty, ref) {
   return r.lastInsertRowid;
 }
 
-module.exports = { tgSend: send, etsyGet, STATUS, PHOTO_DIR, savePhoto, attachPhoto, photoJobsForOrder, getJob, zipPath, renderJob, alertJob, addManualJob, addEtsyTransaction, parsePersonalization, mapOptions, packNote,
+module.exports = { tgSend: send, etsyGet, etsyShipTo, etsyTracking, STATUS, PHOTO_DIR, savePhoto, attachPhoto, photoJobsForOrder, getJob, zipPath, renderJob, alertJob, addManualJob, addEtsyTransaction, parsePersonalization, mapOptions, packNote,
   etsyConfigured, etsyConnected, etsyAuthUrl, etsyCallback, syncEtsy, verifyWebhook, handleWebhook, startPolling,
   detectChat, send, weeklyReport, trendRadar, tgReady: () => !!tgToken(), tgChat, pngPreview };
+
+for (const col of ['label_url TEXT', 'tracking TEXT', 'carrier TEXT']) { try { db.exec(`ALTER TABLE print_jobs ADD COLUMN ${col}`); } catch { /* there */ } }
