@@ -1,6 +1,6 @@
 # Daily 10 — personalized print products
 
-The goal is 10 new Etsy listings a day: simple, one-piece, 2-color products the buyer personalizes, built by the generator (src/templates.js). No assembly and no photo-based items.
+The goal is 10 new Etsy listings a day (sized for 2 printers; go to 20/day once Eric says printer #3 is running): simple, one-piece, 2-color products the buyer personalizes, built by the generator (src/templates.js). No assembly and no photo-based items.
 
 ## Nightly run
 1. Check last night's folder (`Desktop\DAILY 10\<date>\photos\`). For each SKU that has photos, fill in an Etsy draft: copy the closest existing listing, then set the title, description, tags, price, personalization, SKU and photos. Leave it as a **draft**; Eric bulk-publishes.
