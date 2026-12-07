@@ -588,7 +588,7 @@ router.get('/jobs', (req, res) => {
     <td class="r"><a class="btn sm" href="/admin/jobs/batch.zip?ids=${g.ids.join(',')}">Download plates</a></td></tr>`).join('')}</table>` : ''}
   <h2>Jobs</h2>${rows.length ? `<table class="tbl"><tr><th>Job</th><th>Design / text</th><th>Status</th><th class="r">Qty</th><th></th></tr>${rows.map(j => `<tr>
     <td><a href="/admin/jobs/${j.id}">#${j.id}</a><br><span class="small muted">${j.source === 'etsy' ? 'Etsy ' + esc(j.ref) : esc(j.ref || 'manual')}${j.ship_by ? '<br>ship by ' + esc(j.ship_by) : ''}</span></td>
-    <td>${esc(T.TEMPLATES[j.template]?.name || j.template)}<br><span class="small">${esc(jobSummary(j))}</span>${j.note ? `<br><span class="small" style="color:#9a3412">${esc(j.note)}</span>` : ''}</td>
+    <td>${esc(T.TEMPLATES[j.template]?.name || j.template)}<br><span class="small">${esc(jobSummary(j))}</span>${T.packList(j.template, j.input.size, j.qty) ? `<br><span class="small">📦 ${esc(T.packList(j.template, j.input.size, j.qty))}</span>` : ''}${j.note ? `<br><span class="small" style="color:#9a3412">${esc(j.note)}</span>` : ''}</td>
     <td>${jobPill(j.status)}</td><td class="r">${j.qty}</td>
     <td class="r">${j.status === 'ready' || j.status === 'printed' ? `<a href="/admin/jobs/${j.id}/files.zip">Files</a>` : `<a href="/admin/make?job=${j.id}">Fix</a>`}</td></tr>`).join('')}</table>` : '<p class="muted">Nothing here.</p>'}`));
 });
@@ -620,6 +620,7 @@ router.get('/jobs/:id', (req, res) => {
    <tr><th>Source</th><td>${j.source === 'etsy' ? `Etsy order #${esc(j.ref)}${j.buyer ? ' · ' + esc(j.buyer) : ''}` : esc(j.ref || 'manual')}</td></tr>
    ${j.ship_by ? `<tr><th>Ship by</th><td>${esc(j.ship_by)}</td></tr>` : ''}
    ${j.raw ? `<tr><th>Buyer wrote</th><td><i>${esc(j.raw)}</i></td></tr>` : ''}
+   ${T.packList(j.template, j.input.size, j.qty) ? `<tr><th>Pack with it</th><td><b>📦 ${esc(T.packList(j.template, j.input.size, j.qty))}</b></td></tr>` : ''}
    ${j.grams ? `<tr><th>Filament</th><td>${(j.grams * j.qty).toFixed(0)} g</td></tr>` : ''}</table>
    ${j.note ? `<div class="notice err">${esc(j.note)}</div>` : ''}
    <p>${fs.existsSync(jobs.zipPath(j.id)) && j.status !== 'review' ? `<a class="btn" href="/admin/jobs/${j.id}/files.zip">Download files</a> ` : ''}<a class="btn ghost" href="/admin/make?job=${j.id}">Edit text</a></p>

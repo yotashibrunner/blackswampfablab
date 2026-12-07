@@ -1946,7 +1946,7 @@ async function build(key, input) {
   if (extra) ex = [{ name: g.extraName || 'stand', m: extra }, ...ex];
   const extras = ex.map(e => { vol += e.m.volume(); return { name: e.name, mesh: meshOf(e.m) }; });
   // infill-ish estimate for flat pieces; solid shells (cases) are mostly walls
-  return { ...n, g, parts, extras, standMesh: extras[0]?.mesh || null, extraName: extras.map(e => e.name).join(' + ') || 'stand', grams: vol / 1000 * 1.24 * 0.8, svg: g.previewSvg || svgOf(g, n.t.colors[n.colors]) };
+  return { ...n, key, g, parts, extras, standMesh: extras[0]?.mesh || null, extraName: extras.map(e => e.name).join(' + ') || 'stand', grams: vol / 1000 * 1.24 * 0.8, svg: g.previewSvg || svgOf(g, n.t.colors[n.colors]) };
 }
 
 function meshOf(m) {
@@ -2016,11 +2016,35 @@ async function makeZip(key, input, meta = {}) {
   return { name: `${tag}.zip`, data: Buffer.from(core.zipStore(files)), build: b, files };
 }
 
+// What goes in the package besides the print (hardware we include). '' = nothing extra.
+function packList(key, size, qty) {
+  const n = Math.max(1, qty || 1), x = c => c * n, pl = (c, w) => `${x(c)} ${w}${x(c) > 1 ? 's' : ''}`;
+  const ring = c => pl(c, 'split key ring'), cord = pl(1, 'gold hanging cord'), strips = c => `${x(c)} removable adhesive strips (Command)`;
+  const m = {
+    name_keychain: ring(1), neon_keychain: ring(1), pet_tag: ring(1), favor_heart: ring(1), couples_keychain: ring(2),
+    xmas_ornament: cord, gamer_hook: `${x(2)} #8 wood screws`,
+    plate: size === 'keychain' ? ring(1) : cord, gi_ornament: size === 'keychain' ? ring(1) : cord,
+    jersey: size === 'keychain' ? ring(1) : cord,
+    bag_charm: pl(1, 'printed backer cap'),
+    teacher_apple: size === 'magnet' ? `${x(1)} 20 x 2 mm magnet (glue in back)` : size === 'keychain' ? ring(1) : cord,
+    pencil: size === 'magnet' ? `${x(2)} 10 x 2 mm magnets (glue in back)` : size === 'key' ? ring(1) : cord,
+    door_sign: strips(2), desk_plate: size === 'door' ? strips(2) : '',
+    est_sign: size === 'wall' ? strips(2) : '',
+    garage_sign: size === 'mini' ? '' : `${x(4)} #10 x 1/2 in screws`,
+    pet_bin: pl(1, 'double-sided foam tape strip'),
+    luggage_tag: pl(1, 'luggage tag strap'), golf_tag: pl(1, 'bag tag strap'),
+    coach_clipboard: size === 'mini' ? cord : '', love_lock: size === 'orn' ? cord : '',
+    qr_sign: size === 'wall' ? strips(2) : '',
+  };
+  return m[key] || '';
+}
+
 function workOrder(b, ref, qty, tag) {
+  const pack = packList(b.key || '', b.size, qty);
   return `WORK ORDER - ${b.t.name}\n${ref ? 'Order ' + ref + '  |  ' : ''}${new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York' })}\n\n` +
     [...b.t.fields.map(f => `${(f.label + ':').padEnd(28)}${b.values[f.key] || '(none)'}`), ...(b.t.opts || []).map(o => `${(o.label + ':').padEnd(28)}${o.choices[b.values[o.key]]}`)].join('\n') +
     `\n\n${((b.t.sizeLabel || 'Size') + ':').padEnd(9)}${b.t.sizes[b.size]}\n${b.t.style ? 'Font:   ' + FONT_STYLES[b.style] + '\n' : ''}Colors: ${b.colors} (base / raised)\nQty:    ${qty}\nFilament est: ${b.grams.toFixed(1)} g each, ${(b.grams * qty).toFixed(0)} g total\n\n` +
-    `Bambu Studio: open ${tag}.3mf. Each piece loads as one object with parts; set part 1 (base${b.standMesh ? ', and the ' + b.extraName : ''}) to the base color and part 2 (raised) to the accent color${b.parts.accent ? ', part 3 (accent) to ' + (b.g.accentName || 'the third color') : ''}.\n${b.g.note ? '\n' + b.g.note + '\n' : ''}`;
+    (pack ? `PACK WITH IT: ${pack}\n\n` : '') + `Bambu Studio: open ${tag}.3mf. Each piece loads as one object with parts; set part 1 (base${b.standMesh ? ', and the ' + b.extraName : ''}) to the base color and part 2 (raised) to the accent color${b.parts.accent ? ', part 3 (accent) to ' + (b.g.accentName || 'the third color') : ''}.\n${b.g.note ? '\n' + b.g.note + '\n' : ''}`;
 }
 
 async function preview(key, input) {
@@ -2081,4 +2105,4 @@ async function makeBatch(entries, bed = 250, gap = 4) {
 const catalog = () => Object.entries(TEMPLATES).filter(([, t]) => !t.hidden).map(([key, t]) => ({ key, name: t.name, sku: t.sku, fields: t.fields, sizes: t.sizes, sizeLabel: t.sizeLabel || 'Size', colors: t.colors, opts: (t.opts || []).map(o => ({ key: o.key, label: o.label, choices: o.choices })), style: !!t.style, upper: !!t.upper, photo: !!t.photo }));
 const bySku = sku => Object.keys(TEMPLATES).filter(k => sku && String(sku).toUpperCase().startsWith(TEMPLATES[k].sku)).sort((a, b) => TEMPLATES[b].sku.length - TEMPLATES[a].sku.length)[0];
 
-module.exports = { TEMPLATES, FONT_STYLES, catalog, bySku, build, makeZip, makeBatch, preview, normalize };
+module.exports = { packList, TEMPLATES, FONT_STYLES, catalog, bySku, build, makeZip, makeBatch, preview, normalize };

@@ -209,18 +209,7 @@ async function send(text, files = []) {
 const h = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
 // what goes in the box besides the print (listings promise these)
-function packNote(tpl, size, qty) {
-  const n = Math.max(1, qty || 1), x = c => c * n;
-  const ring = c => `${x(c)} split ring${x(c) > 1 ? 's' : ''}`, cord = `${x(1)} gold hanging cord${n > 1 ? 's' : ''}`;
-  const m = {
-    name_keychain: ring(1), neon_keychain: ring(1), pet_tag: ring(1), favor_heart: ring(1), couples_keychain: ring(2),
-    xmas_ornament: cord, gamer_hook: `${x(2)} #8 wood screws`,
-    plate: size === 'keychain' ? ring(1) : cord, gi_ornament: size === 'keychain' ? ring(1) : cord,
-    bag_charm: `${x(1)} printed backer cap${n > 1 ? 's' : ''}`,
-    teacher_apple: size === 'magnet' ? `${x(1)} 20 x 2 mm magnet (glue in back)` : size === 'keychain' ? ring(1) : cord,
-  };
-  return m[tpl] || '';
-}
+function packNote(tpl, size, qty) { return T.packList(tpl, size, qty); }
 
 async function alertJob(id, z) {
   const j = getJob(id);
