@@ -2031,7 +2031,7 @@ function packList(key, size, qty) {
     door_sign: strips(2), desk_plate: size === 'door' ? strips(2) : '',
     est_sign: size === 'wall' ? strips(2) : '',
     garage_sign: size === 'mini' ? '' : `${x(4)} #10 x 1/2 in screws`,
-    pet_bin: pl(1, 'double-sided foam tape strip'),
+    pet_bin: `${x(2)} 1 in foam mounting squares`,
     luggage_tag: pl(1, 'luggage tag strap'), golf_tag: pl(1, 'bag tag strap'),
     coach_clipboard: size === 'mini' ? cord : '', love_lock: size === 'orn' ? cord : '',
     qr_sign: size === 'wall' ? strips(2) : '',
