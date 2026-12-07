@@ -23,6 +23,7 @@ The goal is 10 new Etsy listings a day (sized for 2 printers; go to 20/day once 
 - Before building, search Etsy for the idea. If it's saturated and we have no clear edge, skip it or find the twist that makes ours different.
 - Tag each idea in the backlog as [unique] or [twist].
 - Evergreen first. Seasonal items only 6 or more weeks ahead of the date.
+- Every new template gets a packList entry in src/templates.js (hardware we ship with it: key ring, cord, adhesive strips, magnets, screws, strap), or nothing if it needs nothing. Every listing description has an "Includes:" line saying exactly what comes in the package and what is not included.
 - No trademarks: no team names, logos, characters or brand names.
 - Parked, do not build: lithophanes, light boxes, QR signs, cookie cutters, camping gimmicks, anything with assembly.
 
