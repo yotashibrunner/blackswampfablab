@@ -18,6 +18,7 @@ The goal is 10 new Etsy listings a day (sized for 2 printers; go to 20/day once 
 
 ## Rules
 - Simple, flat and dummy-proof: 1 to 4 text fields, 1 or 2 sizes, a handful of color pairs.
+- At least 3 of every 10 should be unique: an original shape or design that nobody else on Etsy sells, not just text on a rectangle.
 - Evergreen first. Seasonal items only 6 or more weeks ahead of the date.
 - No trademarks: no team names, logos, characters or brand names.
 - Parked, do not build: lithophanes, light boxes, QR signs, cookie cutters, camping gimmicks, anything with assembly.
