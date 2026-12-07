@@ -561,7 +561,7 @@ const jobSummary = j => { const t = T.TEMPLATES[j.template]; return t ? [...t.fi
 
 router.get('/jobs', (req, res) => {
   const s = req.query.s || 'open';
-  const where = s === 'open' ? "status IN ('ready','review')" : s === 'all' ? '1=1' : 'status = ?';
+  const where = s === 'open' ? "status IN ('ready','review','photo','printed')" : s === 'all' ? '1=1' : 'status = ?';
   const rows = db.prepare(`SELECT * FROM print_jobs WHERE ${where} ORDER BY (status='review') DESC, COALESCE(ship_by,'9999'), id DESC LIMIT 300`).all(...(s === 'open' || s === 'all' ? [] : [s]))
     .map(j => ({ ...j, input: JSON.parse(j.input || '{}') }));
   // batch groups: ready jobs with the same design, size and colors
