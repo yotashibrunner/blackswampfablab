@@ -18,7 +18,10 @@ The goal is 10 new Etsy listings a day (sized for 2 printers; go to 20/day once 
 
 ## Rules
 - Simple, flat and dummy-proof: 1 to 4 text fields, 1 or 2 sizes, a handful of color pairs.
-- At least 3 of every 10 should be unique: an original shape or design that nobody else on Etsy sells, not just text on a rectangle.
+- UNIQUENESS IS THE PRIORITY. At least 6 of every 10 must be original: a shape, mechanism or design nobody else on Etsy sells, not text on a rectangle.
+- Every item, generic ones included, needs a stated edge over the competition. Write it in LISTINGS.md as an 'Edge:' line. Examples: inlaid 2-color face (no peeling paint), real plate styling, a niche nobody serves, a clever function (hook, clip, stand, magnet slot), sets, or faster shipping.
+- Before building, search Etsy for the idea. If it's saturated and we have no clear edge, skip it or find the twist that makes ours different.
+- Tag each idea in the backlog as [unique] or [twist].
 - Evergreen first. Seasonal items only 6 or more weeks ahead of the date.
 - No trademarks: no team names, logos, characters or brand names.
 - Parked, do not build: lithophanes, light boxes, QR signs, cookie cutters, camping gimmicks, anything with assembly.
