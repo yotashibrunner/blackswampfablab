@@ -4,7 +4,12 @@ The goal is 10 new Etsy listings a day: simple, one-piece, 2-color products the 
 
 ## Nightly run
 1. Check last night's folder (`Desktop\DAILY 10\<date>\photos\`). For each SKU that has photos, fill in an Etsy draft: copy the closest existing listing, then set the title, description, tags, price, personalization, SKU and photos. Leave it as a **draft**; Eric bulk-publishes.
-2. Pick the next 10 from the backlog below. Reuse an existing template with a niche listing where that works, otherwise add a template.
+2. Refill the backlog with your own ideas. Keep at least 30 items in it, and come up with new ones every night:
+   - Research what's selling now: web search for Etsy bestsellers and trending personalized gifts, and look at upcoming holidays and events 6–10 weeks out (graduations, sports seasons, weddings, teacher appreciation, Mother's/Father's Day, back to school).
+   - Check our own Etsy stats (listing views, favorites and sales in the shop manager). Anything with sales or high favorites gets 2–3 spin-off niche listings, e.g. a new sport, profession or occasion on the same template.
+   - Look at what Eric's crowd buys: car guys, trades, outdoors, Toledo/Ohio local pride, sports teams' colors (no team names or logos; trademarks are off limits).
+   - Every idea must pass the rules below. Add each with a one-line why (trend, holiday, spin-off of a seller).
+   Then pick the 10 best from the backlog: highest demand first, not just top-of-list. Reuse an existing template with a niche listing where that works, otherwise add a template.
 3. Render previews and check them. Fix any text that overflows, any bad separators or slivers.
 4. Build the test plates with makeBatch at bed 320 (H2S), grouped by color pair.
 5. Write LISTINGS.md (title, price, 13 tags of 20 characters or less, lowercase personalization prompt).
@@ -14,6 +19,7 @@ The goal is 10 new Etsy listings a day: simple, one-piece, 2-color products the 
 ## Rules
 - Simple, flat and dummy-proof: 1 to 4 text fields, 1 or 2 sizes, a handful of color pairs.
 - Evergreen first. Seasonal items only 6 or more weeks ahead of the date.
+- No trademarks: no team names, logos, characters or brand names.
 - Parked, do not build: lithophanes, light boxes, QR signs, cookie cutters, camping gimmicks, anything with assembly.
 
 ## Backlog (top = next)
