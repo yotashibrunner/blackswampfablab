@@ -1803,7 +1803,7 @@ const TEMPLATES = {
       { key: 'line', label: 'Second line (FOOD, TREATS)', max: 14, def: 'FOOD' },
     ],
     sizes: { bin: 'Bin label 150 x 64 mm (6 in)', jar: 'Jar / bowl label 100 x 43 mm (4 in)' },
-    colors: { 'Red / White': ['#c8102e', '#f6f6f4'], 'Black / White': ['#1d1d1d', '#f6f6f4'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Pink / White': ['#f29bb7', '#f6f6f4'] },
+    colors: { 'White / Red': ['#f6f6f4', '#c8102e'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Black / White': ['#1d1d1d', '#f6f6f4'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Pink / White': ['#f29bb7', '#f6f6f4'] },
     upper: true,
     build(k, v, size) {
       const s = size === 'jar' ? 100 / 150 : 1, S = x => x * s, T = 2.4, R = 0.8;
