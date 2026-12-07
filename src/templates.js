@@ -1191,6 +1191,125 @@ const TEMPLATES = {
       return { base, raised, T, R, W, H: b.max[1] - b.min[1] };
     },
   },
+  jersey: {
+    name: 'Sports jersey ornament / keychain (name + number)', sku: 'BSFL-JERSEY',
+    fields: [
+      { key: 'name', label: 'Name', max: 12, def: 'SMITH', req: true },
+      { key: 'number', label: 'Number', max: 3, def: '23', req: true },
+    ],
+    sizes: { ornament: 'Ornament 70 x 82 mm', keychain: 'Keychain 45 x 53 mm' },
+    colors: { 'Red / White': ['#c8102e', '#f6f6f4'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Royal / White': ['#2554c7', '#f6f6f4'], 'Black / Gold': ['#1d1d1d', '#e0b43a'], 'Green / White': ['#1e6b3a', '#f6f6f4'], 'Purple / Gold': ['#5b2a86', '#e0b43a'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'White / Red': ['#f6f6f4', '#c8102e'], 'White / Navy': ['#f6f6f4', '#1f2a44'], 'Pink / White': ['#f08cb4', '#f6f6f4'] },
+    upper: true,
+    build(k, v, size) {
+      const s = size === 'keychain' ? 0.64 : 1, T = 2.6, R = 0.8;
+      const P = [[-9, 38], [-20, 38], [-35, 26], [-28, 13], [-22, 17], [-22, -40], [22, -40], [22, 17], [28, 13], [35, 26], [20, 38], [9, 38], [5, 35], [0, 34], [-5, 35]];
+      const shape = k.poly(P.map(([x, y]) => [x * s, y * s])).offset(-1, 'Round').offset(1, 'Round');
+      const ly = 34 * s + 6.2;
+      const base = shape.add(k.rrect(7, 8, 1, 0, ly - 4)).add(k.circle(4.6, 0, ly)).subtract(k.circle(2.1, 0, ly));
+      const border = shape.offset(-1.4, 'Round').subtract(shape.offset(-2.5, 'Round')).subtract(k.circle(5.4, 0, ly));
+      const inner = shape.offset(-3.2, 'Round');
+      const t = (str, bx, g) => { const c = k.text(str, FONTS.block, bx[0] * s, bx[1] * s, 0, bx[2] * s, g); return c && c.intersect(inner); };
+      const raised = k.union([border, t(v.name, [38, 8, 15], 0.05), t(v.number, [34, 36, -14], 0.05)]);
+      const bb = base.bounds();
+      return { base, raised, T, R, W: bb.max[0] - bb.min[0], H: bb.max[1] - bb.min[1] };
+    },
+  },
+
+  luggage_tag: {
+    name: 'Luggage / bag tag (name + contact)', sku: 'BSFL-LUGGAGE',
+    fields: [
+      { key: 'name', label: 'Name', max: 18, def: 'Sarah Miller', req: true },
+      { key: 'line2', label: 'Phone / email (optional)', max: 26, def: '419-555-0142' },
+    ],
+    sizes: { std: 'Tag 100 x 60 mm with strap slot' },
+    colors: { 'Black / White': ['#1d1d1d', '#f6f6f4'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Teal / White': ['#1f8a8a', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'Yellow / Black': ['#f5c400', '#1d1d1d'] },
+    style: true,
+    build(k, v, size, style) {
+      const W = 100, H = 60, T = 3.0, R = 1.0, nf = style === 'serif' ? FONTS.serif : FONTS.script;
+      const sx = -W / 2 + 9, slot = k.rrect(6, 24, 3, sx, 0);
+      const base = k.rrect(W, H, 7).subtract(slot);
+      const cx = 6, tw = 72;
+      const raised = k.union([k.ring(W, H, 7, 2.6, 1.2).subtract(k.rrect(14, 34, 4, sx, 0)), k.rrect(10, 30, 4, sx, 0).subtract(k.rrect(8, 26, 3.5, sx, 0)),
+        k.text(v.name, nf, tw, v.line2 ? 17 : 22, cx, v.line2 ? 7 : 0, nf === FONTS.script ? 0.22 : 0.12),
+        k.text(v.line2, FONTS.block, tw * 0.8, 6.5, cx, -15, 0.05)]);
+      return { base, raised, T, R, W, H, note: 'Loop a strap or zip tie through the slot.' };
+    },
+  },
+
+  est_sign: {
+    name: 'Family name EST. sign (wedding, housewarming)', sku: 'BSFL-EST',
+    fields: [
+      { key: 'name', label: 'Family name', max: 18, def: 'The Millers', req: true },
+      { key: 'year', label: 'Year', max: 4, def: '2019', req: true },
+      { key: 'sub', label: 'Small line (optional)', max: 26, def: '' },
+    ],
+    sizes: { stand: 'Shelf sign 200 x 90 mm + stand', wall: 'Wall sign 240 x 110 mm' },
+    colors: { 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Gold': ['#f6f3ec', '#c9a23f'], 'White / Sage': ['#f6f3ec', '#7d9473'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Gray / White': ['#8a8d91', '#f6f6f4'], 'Blush / Rose gold': ['#f3d9d3', '#b76e79'] },
+    style: true,
+    build(k, v, size, style) {
+      const wall = size === 'wall', W = wall ? 240 : 200, H = wall ? 110 : 90, f = H / 90, T = 3.2, R = 1.0;
+      const nf = style === 'serif' ? FONTS.serif : FONTS.script;
+      const base = k.rrect(W, H, 6);
+      const est = k.text(`EST. ${v.year}`, FONTS.serif, W * 0.3, 8 * f, 0, (v.sub ? -18 : -24) * f, 0.1);
+      const eb = est.bounds(), ey = (eb.min[1] + eb.max[1]) / 2, ln = W * 0.16;
+      const parts = [k.ring(W, H, 6, 4, 1.4),
+        k.text(v.name, nf, W * 0.84, 36 * f, 0, (v.sub ? 12 : 8) * f, nf === FONTS.script ? 0.3 : 0.15), est,
+        k.rrect(ln, 1.2, 0.6, eb.min[0] - 6 - ln / 2, ey), k.rrect(ln, 1.2, 0.6, eb.max[0] + 6 + ln / 2, ey),
+        k.text(v.sub && v.sub.toUpperCase(), FONTS.block, W * 0.5, 5.5 * f, 0, -32 * f, 0.05)];
+      return { base, raised: k.union(parts.filter(Boolean)), T, R, W, H, stand: wall ? 0 : 120,
+        note: wall ? 'Flat back: hang with adhesive strips or sawtooth hanger.' : '' };
+    },
+  },
+
+  garage_sign: {
+    name: 'Garage / shop sign, license plate style', sku: 'BSFL-GARAGE',
+    fields: [
+      { key: 'top', label: 'Top line', max: 18, def: 'EST 1998' },
+      { key: 'main', label: 'Big text', max: 10, def: "MIKE'S", req: true },
+      { key: 'bottom', label: 'Bottom line', max: 18, def: 'GARAGE' },
+    ],
+    sizes: { std: 'Sign 230 x 115 mm (9 x 4.5 in)', large: 'Full plate size 300 x 150 mm (12 x 6 in)' },
+    colors: { 'White / Red': ['#f2f2f2', '#c8102e'], 'White / Navy': ['#f2f2f2', '#1f3a93'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Green / White': ['#1e6b3a', '#f6f6f4'] },
+    upper: true,
+    build(k, v, size) {
+      const L = size === 'large', W = L ? 300 : 230, H = W / 2, T = 3.2, R = 1.2, BW = W / 90 * 1.6;
+      const hx = W * 0.40, hy = H * 0.40, hr = 3.4;
+      const holes = k.union([[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([a, b]) => k.rrect(hr * 4, hr * 2, hr, a * hx, b * hy)));
+      const base = k.rrect(W, H, W * 0.05).subtract(holes);
+      const fieldW = W - 2 * (W * 0.013 + BW) - W * 0.05;
+      const raised = k.union([k.ring(W, H, W * 0.05, W * 0.013, BW),
+        k.text(v.main, FONTS.block, fieldW * 0.86, H * 0.42, 0, -H * 0.01, 0.05),
+        k.text(v.top, FONTS.block, fieldW * 0.5, H * 0.11, 0, H * 0.31, 0.05),
+        k.text(v.bottom, FONTS.block, fieldW * 0.5, H * 0.11, 0, -H * 0.325, 0.05)]);
+      return { base, raised, T, R, W, H, note: 'Four screw slots like a real plate (#10 screws).' };
+    },
+  },
+
+  baby_stats: {
+    name: 'Baby birth stats sign (name, date, weight, length)', sku: 'BSFL-BABY',
+    fields: [
+      { key: 'name', label: 'Baby name', max: 14, def: 'Olivia Rose', req: true },
+      { key: 'date', label: 'Birth date', max: 18, def: 'March 4, 2027' },
+      { key: 'stats', label: 'Weight / length', max: 24, def: '7 lb 4 oz / 20 in' },
+      { key: 'time', label: 'Time / place (optional)', max: 24, def: '8:42 AM' },
+    ],
+    sizes: { std: 'Sign 150 x 100 mm + stand', small: 'Sign 120 x 80 mm + stand' },
+    colors: { 'White / Sage': ['#f6f3ec', '#7d9473'], 'White / Pink': ['#f6f6f4', '#f29bb7'], 'White / Blue': ['#f6f6f4', '#6f9fd8'], 'White / Gold': ['#f6f3ec', '#c9a23f'], 'Blush / Rose gold': ['#f3d9d3', '#b76e79'], 'Lavender / White': ['#b9a7e0', '#f6f6f4'], 'White / Black': ['#f6f6f4', '#1d1d1d'] },
+    style: true,
+    build(k, v, size, style) {
+      const sm = size === 'small', W = sm ? 120 : 150, H = sm ? 80 : 100, f = H / 100, T = 3.0, R = 1.0;
+      const nf = style === 'serif' ? FONTS.serif : FONTS.script;
+      const base = k.rrect(W, H, 8);
+      const raised = k.union([k.ring(W, H, 8, 4, 1.2), k.ring(W, H, 8, 6.5, 0.5),
+        k.text(v.name, nf, W * 0.8, 26 * f, 0, 20 * f, nf === FONTS.script ? 0.25 : 0.12),
+        k.rrect(W * 0.35, 0.9, 0.45, 0, 2 * f),
+        k.text(v.date && v.date.toUpperCase(), FONTS.block, W * 0.62, 7 * f, 0, -9 * f, 0.05),
+        k.text(v.stats && v.stats.toUpperCase(), FONTS.block, W * 0.62, 7 * f, 0, -22 * f, 0.05),
+        k.text(v.time && v.time.toUpperCase(), FONTS.block, W * 0.5, 5.5 * f, 0, -34 * f, 0.05)].filter(Boolean));
+      return { base, raised, T, R, W, H, stand: Math.round(W * 0.6) };
+    },
+  },
+
   qr_sign: {
     name: 'QR code sign (review, website, payment or Wi-Fi)', sku: 'BSFL-QR', sizeLabel: 'Size',
     split: /\s*(?:\||\n|;)\s*|\s+\/\s+/,
