@@ -1268,20 +1268,20 @@ const TEMPLATES = {
       { key: 'main', label: 'Big text', max: 10, def: "MIKE'S", req: true },
       { key: 'bottom', label: 'Bottom line', max: 18, def: 'GARAGE' },
     ],
-    sizes: { std: 'Sign 230 x 115 mm (9 x 4.5 in)', large: 'Full plate size 300 x 150 mm (12 x 6 in)' },
+    sizes: { std: 'Sign 230 x 115 mm (9 x 4.5 in)', large: 'Full plate size 300 x 150 mm (12 x 6 in)', mini: 'Desk sign 120 x 60 mm + stand' },
     colors: { 'White / Red': ['#f2f2f2', '#c8102e'], 'White / Navy': ['#f2f2f2', '#1f3a93'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Green / White': ['#1e6b3a', '#f6f6f4'] },
     upper: true,
     build(k, v, size) {
-      const L = size === 'large', W = L ? 300 : 230, H = W / 2, T = 3.2, R = 1.2, BW = W / 90 * 1.6;
+      const L = size === 'large', mini = size === 'mini', W = L ? 300 : mini ? 120 : 230, H = W / 2, T = mini ? 2.6 : 3.2, R = mini ? 0.8 : 1.2, BW = W / 90 * 1.6;
       const hx = W * 0.40, hy = H * 0.40, hr = 3.4;
       const holes = k.union([[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([a, b]) => k.rrect(hr * 4, hr * 2, hr, a * hx, b * hy)));
-      const base = k.rrect(W, H, W * 0.05).subtract(holes);
+      const base = mini ? k.rrect(W, H, W * 0.05) : k.rrect(W, H, W * 0.05).subtract(holes);
       const fieldW = W - 2 * (W * 0.013 + BW) - W * 0.05;
       const raised = k.union([k.ring(W, H, W * 0.05, W * 0.013, BW),
         k.text(v.main, FONTS.block, fieldW * 0.86, H * 0.42, 0, -H * 0.01, 0.05),
         k.text(v.top, FONTS.block, fieldW * 0.5, H * 0.11, 0, H * 0.31, 0.05),
         k.text(v.bottom, FONTS.block, fieldW * 0.5, H * 0.11, 0, -H * 0.325, 0.05)]);
-      return { base, raised, T, R, W, H, note: 'Four screw slots like a real plate (#10 screws).' };
+      return mini ? { base, raised, T, R, W, H, stand: 80 } : { base, raised, T, R, W, H, note: 'Four screw slots like a real plate (#10 screws).' };
     },
   },
 
