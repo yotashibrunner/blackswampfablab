@@ -820,10 +820,15 @@ const TEMPLATES = {
       const L = size === 'large' ? 85 : 65, Hm = size === 'large' ? 22 : 17, T = 2.4, R = 1.0;
       const f = style === 'serif' ? FONTS.serif : FONTS.script, g = style === 'serif' ? 0.12 : 0.25;
       let txt = k.text(v.name, f, L - 12, Hm, 0, 0, g);
-      if (v.sub) { const tb = txt.bounds(), sh = Hm * 0.3; txt = txt.add(k.text(v.sub.toUpperCase(), FONTS.block, L - 14, sh, 0, tb.min[1] - sh / 2 - 2.4, 0.08)); }
-      const b = txt.bounds(), lx = b.min[0] - 4.6, ly = (b.min[1] + b.max[1]) / 2;
-      const outline = txt.offset(2.6, 'Round').offset(-0.8, 'Round').offset(0.8, 'Round');
-      const base = outline.add(k.circle(5.2, lx, ly)).add(k.rrect(8, 6, 1, lx + 4, ly)).subtract(k.circle(2.3, lx, ly));
+      const nb = txt.bounds();
+      if (v.sub) { const sh = Hm * 0.3; txt = txt.add(k.text(v.sub.toUpperCase(), FONTS.block, L - 14, sh, 0, nb.min[1] - sh / 2 - 2.4, 0.08)); }
+      // ring sits beside the name line; a wide bar runs well into the outline so the tab can't hang by a thread
+      const b = txt.bounds(), lx = Math.min(nb.min[0], b.min[0] + 3) - 4.6, ly = (nb.min[1] + nb.max[1]) / 2;
+      let outline = txt.offset(2.6, 'Round');
+      if (v.sub) outline = outline.offset(2.5, 'Round').offset(-2.5, 'Round'); // close the gap between the lines
+      outline = outline.offset(-0.8, 'Round').offset(0.8, 'Round');
+      const reach = nb.min[0] + 8 - lx;
+      const base = outline.add(k.circle(5.2, lx, ly)).add(k.rrect(reach, 7, 1.5, lx + reach / 2, ly)).subtract(k.circle(2.3, lx, ly));
       const bb = base.bounds();
       return { base, raised: txt, T, R, W: bb.max[0] - bb.min[0], H: bb.max[1] - bb.min[1] };
     },
