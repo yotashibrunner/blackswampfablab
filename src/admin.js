@@ -651,7 +651,7 @@ router.get('/jobs/:id/rates', async (req, res) => {
     const to = await jobs.etsyShipTo(j.ref);
     const list = await shipping.ratesTo(to, p, 'etsy-' + j.ref);
     res.send(page(`Label for Etsy #${j.ref}`, `<p><a href="/admin/jobs/${j.id}">← Job #${j.id}</a></p>
-      <h1 class="page">Pick a rate</h1><p class="muted">To ${esc(to.name)}, ${esc(to.city)} ${esc(to.state)} · ${p.l}×${p.w}×${p.h} in, ${p.lb} lb${shipping.isTest() ? ' · test mode, no real postage' : ''}</p>
+      <h1 class="page">Pick a rate</h1><p class="muted">To ${esc(to.name)}, ${esc(to.city)} ${esc(to.state)} ${to.country !== 'US' ? `${esc(to.country)} · customs form included (3D printed plastic decoration, $${(to._goods?.value || 0).toFixed(2)})` : ''} · ${p.l}×${p.w}×${p.h} in, ${p.lb} lb${shipping.isTest() ? ' · test mode, no real postage' : ''}</p>
       <form class="form" method="post" action="/admin/jobs/${j.id}/label"><table class="tbl">
       ${list.map((r, i) => `<tr><td><label class="check"><input type="radio" name="rate" value="${esc(r.id)}" ${i === 0 ? 'checked' : ''}> ${esc(r.provider)} ${esc(r.service)}</label></td><td>${r.days ? r.days + ' days' : ''}</td><td class="r">${money(r.amount)}</td></tr>`).join('')}
       </table><label class="check"><input type="checkbox" name="notify" checked> Mark shipped and send tracking to Etsy (Etsy emails the buyer)</label>

@@ -83,9 +83,23 @@ async function buy(order, rateId) {
 }
 
 // Same thing for any address (Etsy orders): returns rates / the bought label without touching the orders table
+// International: a CN22-style declaration (3D printed plastic decorations, HS 3926.40)
+async function customsFor(to, p) {
+  const g = to._goods || { value: 10, qty: 1 };
+  const from = fromAddress();
+  const d = await call('/customs/declarations/', {
+    contents_type: 'MERCHANDISE', non_delivery_option: 'RETURN', certify: true, certify_signer: from.name || 'Black Swamp Fab Lab', incoterm: 'DDU',
+    items: [{ description: 'Personalized 3D printed plastic decoration', quantity: g.qty, net_weight: String(Math.max(0.05, +p.lb * 0.8).toFixed(2)), mass_unit: 'lb',
+      value_amount: String(Math.max(1, g.value).toFixed(2)), value_currency: 'USD', origin_country: 'US', tariff_number: '392640' }],
+  });
+  return d.object_id;
+}
+
 async function ratesTo(to, p, ref) {
   if (missingFrom().length) throw new Error('Fill in the return address in Admin > Settings first.');
-  const s = await call('/shipments/', { address_from: fromAddress(), address_to: to, async: false,
+  const customs = to.country && to.country !== 'US' ? await customsFor(to, p) : undefined;
+  const addr = { ...to }; delete addr._goods;
+  const s = await call('/shipments/', { address_from: fromAddress(), address_to: addr, async: false, customs_declaration: customs,
     parcels: [{ length: String(p.l), width: String(p.w), height: String(p.h), distance_unit: 'in', weight: String(p.lb), mass_unit: 'lb' }], metadata: String(ref || '') });
   const list = (s.rates || []).map(r => ({ id: r.object_id, provider: r.provider, service: r.servicelevel?.name || '', days: r.estimated_days,
     amount: Math.round(parseFloat(r.amount) * 100) })).sort((a, b) => a.amount - b.amount);

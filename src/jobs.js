@@ -314,8 +314,11 @@ async function etsyPost(p, form) {
 async function etsyShipTo(receiptId) {
   const rc = await etsyGet(`/shops/${getSetting('etsy_shop_id')}/receipts/${encodeURIComponent(receiptId)}`);
   if (!rc.first_line) throw new Error('Etsy did not return a shipping address for this order.');
+  const amt = m => m ? m.amount / (m.divisor || 100) : 0;
+  const qty = (rc.transactions || []).reduce((n, t) => n + (t.quantity || 1), 0) || 1;
   return { name: rc.name || '', street1: rc.first_line, street2: rc.second_line || '', city: rc.city || '', state: rc.state || '',
-    zip: rc.zip || '', country: rc.country_iso || 'US', email: '' };
+    zip: rc.zip || '', country: rc.country_iso || 'US', email: rc.buyer_email || '',
+    _goods: { value: amt(rc.subtotal) || amt(rc.total_price) || 10, qty } };
 }
 
 // Send tracking to Etsy: marks the order shipped and emails the buyer
