@@ -27,11 +27,8 @@ The goal is 10 new Etsy listings a day (sized for 2 printers; go to 20/day once 
 - Parked, do not build: lithophanes, light boxes, QR signs, cookie cutters, camping gimmicks, anything with assembly.
 
 ## Backlog (top = next)
-- [ ] Coach gift plaque (name, team, season) + stand
-- [ ] Teacher pencil ornament / magnet (name)
-- [ ] Nurse / medical badge reel topper variants (listing on badge_buddy)
+- [ ] Nurse / medical badge buddy variants (listing on badge_buddy): RT done 12-07; next NICU, CNA, pharmacy tech, rad tech
 - [ ] Dog leash / pet name wall sign (name + paw)
-- [ ] Pet bowl name plaque (adhesive)
 - [ ] Graduation cake topper ("Congrats" + year), listing on cake_topper
 - [ ] Gender reveal / baby shower cake topper, listing on cake_topper
 - [ ] Bachelorette "Last Rodeo"-style topper, listing on cake_topper
@@ -46,19 +43,13 @@ The goal is 10 new Etsy listings a day (sized for 2 printers; go to 20/day once 
 - [ ] Hockey / baseball / soccer specific jersey listings (jersey)
 - [ ] Senior night 2027 ornament / plaque
 - [ ] Cheer / dance bag tag (luggage_tag listing)
-- [ ] Golf bag tag (name + club)
-- [ ] Office door name sign (name + title, adhesive)
 - [ ] Classroom welcome sign (teacher name + grade)
-- [ ] Mailbox / house number plaque (numbers + street)
 - [ ] Wi-Fi password sign — NO (QR parked); a plain-text Wi-Fi sign is fine
 - [ ] Kitchen sign "Est." variant for grandparents ("Grandma's Kitchen")
-- [ ] Grandparent keychain ("Papa", "Nana" + kids' names)
 - [ ] Memorial ornament (name + years, no photo)
 - [ ] Baby's first Christmas ornament — seasonal, queue for Oct 2027
 - [ ] Easter basket name tag — queue for Feb 2027
-- [ ] Valentine couples sign — queue for Jan 2027
 - [ ] Mother's / Father's Day keychains — queue for Mar/Apr 2027
-- [ ] Bookplate / "From the library of" plaque
 - [ ] Gamer tag desk sign (neon style)
 - [ ] Streamer / podcast desk sign
 - [ ] Business name desk sign (logo-free, text only)
@@ -67,6 +58,15 @@ The goal is 10 new Etsy listings a day (sized for 2 printers; go to 20/day once 
 - [ ] Spice jar labels (set) — tie-in with Black Swamp Garlic
 - [ ] Pantry / bin labels (set)
 - [ ] Kids' growth-chart marker? (skip if assembly)
+- [ ] [unique] Referee / umpire gift: whistle-shaped keychain with name (spin-off of the coach clipboard; ref gifts are underserved)
+- [ ] [twist] Coach clipboard mini ornaments as a team set (team parents buy for every coach at season end)
+- [ ] [unique] Golf ball marker with name, flat coin style (golf tag spin-off, sells to league organizers)
+- [ ] [twist] Love lock ornaments as wedding favors in bulk (love_lock orn size, wedding season 2027)
+- [ ] [unique] Cat food bin label, fish-shaped (pet_bin spin-off for cat owners)
+- [ ] [twist] Family "Est." sign in license-plate style for car families (garage_sign, car guy crowd)
+- [ ] [unique] Teacher crayon-shaped magnet (pencil spin-off, elementary teachers)
+- [ ] [twist] Classroom library open-book sign: "Mrs. Carter's Library" (book_sign, teacher appreciation May 2027)
 
 ## Done
+- 2026-12-07 (for 12-08): coach clipboard plaque [unique], open book library sign [unique], love lock sign/ornament [unique], pet food bin bone label [unique], golf ball bag tag [unique], teacher pencil magnet [unique], office door sign (desk_plate door size), Papa keychain with grandkids (name_keychain sub line), RRT badge buddy, house number plate sign. Drafts: none; the Desktop folder was not connected to this run, so last night's photos could not be read and the files were not written to Desktop.
 - 2026-12-07: table numbers, place cards, reserved sign, Mr & Mrs topper, birthday topper, EST family sign, baby birth stats, garage sign, jersey ornament, luggage tag
