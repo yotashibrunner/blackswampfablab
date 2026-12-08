@@ -1277,7 +1277,7 @@ const TEMPLATES = {
       { key: 'bottom', label: 'Bottom line', max: 18, def: 'GARAGE' },
     ],
     sizes: { std: 'Sign 230 x 115 mm (9 x 4.5 in)', large: 'Full plate size 300 x 150 mm (12 x 6 in)', mini: 'Desk sign 120 x 60 mm + stand' },
-    colors: { 'White / Red': ['#f2f2f2', '#c8102e'], 'White / Navy': ['#f2f2f2', '#1f3a93'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Green / White': ['#1e6b3a', '#f6f6f4'] },
+    colors: { 'White / Red': ['#f2f2f2', '#c8102e'], 'White / Navy': ['#f2f2f2', '#1f3a93'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Green / White': ['#1e6b3a', '#f6f6f4'] },
     upper: true,
     build(k, v, size) {
       const L = size === 'large', mini = size === 'mini', W = L ? 300 : mini ? 120 : 230, H = W / 2, T = mini ? 2.6 : 3.2, R = mini ? 0.8 : 1.2, BW = W / 90 * 1.6;
@@ -1904,6 +1904,177 @@ const TEMPLATES = {
       return { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1], stand: Math.round(S(120)) };
     },
   },
+
+  whistle: {
+    name: 'Coach / referee whistle keychain or ornament (name)', sku: 'BSFL-WHISTLE',
+    fields: [
+      { key: 'name', label: 'Name', max: 12, def: 'COACH MIKE', req: true },
+      { key: 'line', label: 'Short word in the barrel (REF, UMP, #23)', max: 5, def: 'REF' },
+    ],
+    sizes: { key: 'Keychain 85 mm (3.3 in)', orn: 'Ornament / bag tag 120 mm (4.7 in)' },
+    colors: { 'Red / White': ['#c8102e', '#f6f6f4'], 'Black / White': ['#1d1d1d', '#f6f6f4'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Royal / White': ['#2554c7', '#f6f6f4'], 'Green / White': ['#1e6b3a', '#f6f6f4'], 'Purple / Gold': ['#5b2a86', '#e0b43a'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'Black / Gold': ['#1d1d1d', '#c9a23f'] },
+    upper: true,
+    build(k, v, size) {
+      const s = (size === 'orn' ? 120 : 85) / 104, S = x => x * s, T = size === 'orn' ? 3.0 : 2.8, R = 0.8;
+      const barrel = k.circle(S(21), S(-24), S(-6));
+      const mouth = k.rrect(S(76), S(19), S(3), S(13), S(5.5)); // top flush with the barrel top
+      const lug = k.circle(S(7), S(-46), S(-6));
+      const hole = k.circle(size === 'orn' ? 2.6 : 2.4, S(-47.5), S(-6));
+      const base = k.union([barrel, mouth, lug]).offset(S(1.5), 'Round').offset(S(-1.5), 'Round').subtract(hole);
+      const edge = base.offset(S(-1.6), 'Round').subtract(base.offset(S(-2.8), 'Round')).subtract(k.circle(S(6.5), S(-47.5), S(-6)));
+      const hasLine = !!v.line;
+      const raised = k.union([edge,
+        k.text(v.name, FONTS.block, S(54), S(10), S(18), S(4.5), 0.05),
+        hasLine ? k.text(v.line, FONTS.block, S(24), S(10), S(-23), S(-11), 0.05) : k.circle(S(5), S(-23), S(-11))].filter(Boolean)).intersect(base.offset(-0.3));
+      const b = base.bounds();
+      return { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: size === 'orn' ? 'Prints face up. Hang by the hole with cord, or add a lanyard clip.' : 'Prints face up. Add a split ring through the hole.' };
+    },
+  },
+
+  ball_marker: {
+    name: 'Golf ball marker coin, inlaid name (flush face)', sku: 'BSFL-MARKER',
+    fields: [
+      { key: 'name', label: 'Name or initials', max: 10, def: 'J. MILLER', req: true },
+      { key: 'line', label: 'Small line (year, league)', max: 10, def: '2027' },
+    ],
+    sizes: { std: 'Ball marker 32 mm (1.25 in) coin' },
+    colors: { 'White / Navy': ['#f6f6f4', '#1f3a93'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'White / Red': ['#f6f6f4', '#c8102e'], 'White / Green': ['#f6f6f4', '#1e6b3a'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'Lime / Black': ['#b5d334', '#1d1d1d'] },
+    upper: true,
+    build(k, v) {
+      const Rc = 16, T = 2.0;
+      const base = k.circle(Rc);
+      const flag = k.union([k.rrect(0.9, 7.5, 0.45, -1.2, 9.3), k.poly([[-0.8, 13], [4.6, 11.3], [-0.8, 9.6]])]);
+      const hasLine = !!v.line;
+      const raised = k.union([base.offset(-1.0, 'Round').subtract(base.offset(-2.1, 'Round')), flag,
+        k.text(v.name, FONTS.block, 23, hasLine ? 6.2 : 8, 0, hasLine ? 0.6 : -1, 0.08),
+        hasLine ? k.text(v.line, FONTS.block, 14, 3.6, 0, -7.6, 0.08) : null].filter(Boolean)).intersect(base.offset(-0.3));
+      return { base, raised, T, R: 0, W: 2 * Rc, H: 2 * Rc, solid: w => inlaySolid(w, base, raised, T),
+        note: 'Prints FACE DOWN on a smooth or textured plate: the name is inlaid flush (part 2 is the first 0.6 mm). Flat both sides, so it sits flat on the green.' };
+    },
+  },
+
+  cat_bin: {
+    name: 'Cat food / treat bin label, fish shape (adhesive)', sku: 'BSFL-CATBIN',
+    fields: [
+      { key: 'name', label: 'Cat name', max: 12, def: 'WHISKERS', req: true },
+      { key: 'line', label: 'Second line (FOOD, TREATS)', max: 14, def: 'FOOD' },
+    ],
+    sizes: { bin: 'Bin label 150 x 64 mm (6 in)', jar: 'Jar / bowl label 100 x 43 mm (4 in)' },
+    colors: { 'White / Navy': ['#f6f6f4', '#1f3a93'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Black / White': ['#1d1d1d', '#f6f6f4'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Teal / White': ['#0f8b8d', '#f6f6f4'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'White / Red': ['#f6f6f4', '#c8102e'] },
+    upper: true,
+    build(k, v, size) {
+      const s = size === 'jar' ? 100 / 150 : 1, S = x => x * s, T = 2.4, R = 0.8;
+      const body = k.ellipse(S(54), S(29), S(-16), 0);
+      const tail = k.poly([[S(30), 0], [S(73), S(29)], [S(64), 0], [S(73), S(-29)]]);
+      const shape = body.add(tail).offset(S(2.5), 'Round').offset(S(-2.5), 'Round').offset(S(-1), 'Round').offset(S(1), 'Round');
+      const border = shape.offset(S(-2.2), 'Round').subtract(shape.offset(S(-3.4), 'Round'));
+      const eye = k.circle(S(4.2), S(-55), S(7)).subtract(k.circle(S(2.6), S(-55), S(7))).add(k.circle(S(1.3), S(-54.4), S(7.4)));
+      const gill = k.stroke(k.arc(S(-74), 0, S(30), -38, 38, 18), S(1.3));
+      const hasLine = !!v.line;
+      const raised = k.union([border, eye, gill,
+        k.stroke([[S(40), S(10)], [S(52), 0], [S(40), S(-10)]], S(1.3)),
+        k.text(v.name, FONTS.block, S(70), hasLine ? S(15) : S(19), S(-6), hasLine ? S(5) : 0, 0.05),
+        hasLine ? k.text(v.line, FONTS.block, S(50), S(6.5), S(-6), S(-11), 0.05) : null].filter(Boolean)).intersect(shape.offset(-0.3));
+      const b = shape.bounds();
+      return { base: shape, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: 'Prints face up. Flat back: stick to the bin or canister with the foam squares. Hand wash.' };
+    },
+  },
+
+  crayon: {
+    name: 'Teacher crayon magnet / ornament / keychain (name)', sku: 'BSFL-CRAYON',
+    fields: [
+      { key: 'name', label: 'Teacher name', max: 16, def: 'Mrs. Carter', req: true },
+      { key: 'line', label: 'Small line (optional)', max: 20, def: 'Kindergarten' },
+    ],
+    sizes: { magnet: 'Magnet 150 mm (6 in), recesses for two 10 x 2 mm magnets', ornament: 'Ornament 120 mm with hanging hole', key: 'Keychain 80 mm' },
+    colors: { 'Red / White': ['#c8102e', '#f6f6f4'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Green / White': ['#2f7d3a', '#f6f6f4'], 'Purple / White': ['#5b2a86', '#f6f6f4'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'Pink / Black': ['#f29bb7', '#1d1d1d'], 'Black / Gold': ['#1d1d1d', '#c9a23f'] },
+    build(k, v, size) {
+      const L = { magnet: 150, ornament: 120, key: 80 }[size] || 150, s = L / 150, S = x => x * s, T = size === 'key' ? 3.0 : 3.6, R = 1.0;
+      const f = FONTS.script, hh = S(17);
+      const body = k.rrect(S(112), 2 * hh, S(4), S(-12), 0);
+      const tip = k.poly([[S(43), S(11)], [S(68), S(4.5)], [S(70), S(2.5)], [S(70), S(-2.5)], [S(68), S(-4.5)], [S(43), S(-11)]]);
+      const collar = k.rrect(S(8), S(24), S(2), S(45), 0);
+      let base = k.union([body, tip, collar]).offset(S(-0.6), 'Round').offset(S(0.6), 'Round');
+      if (size !== 'magnet') base = base.subtract(k.circle(size === 'key' ? 2.4 : 2.6, S(-61), 0));
+      const wave = y => k.stroke(Array.from({ length: 25 }, (_, i) => [S(-58) + i * S(4), y + (i % 2 ? S(1.4) : -S(1.4))]), S(1.3));
+      const bands = k.union([wave(S(12.5)), wave(S(-12.5)), k.rrect(S(1.5), 2 * hh - S(6), S(0.6), S(36), 0), k.rrect(S(1.5), 2 * hh - S(6), S(0.6), S(-58), 0)]);
+      const hasLine = !!(v.line && size !== 'key');
+      const raised = k.union([bands,
+        k.text(v.name, f, S(84), hasLine ? S(11) : S(17), S(-11), hasLine ? S(4) : 0, size === 'key' ? 0.15 : 0.2),
+        hasLine ? k.text(v.line.toUpperCase(), FONTS.block, S(50), S(4.2), S(-11), S(-7.8), 0.05) : null].filter(Boolean)).intersect(base.offset(-0.2));
+      const b = base.bounds();
+      const g = { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: size === 'magnet' ? 'Prints face up. Glue two 10 x 2 mm round magnets into the recesses on the back.' : size === 'key' ? 'Prints face up. Add a split ring through the hole.' : 'Prints face up. Hang with ribbon through the hole.' };
+      if (size === 'magnet') g.solid = w => {
+        const { Manifold: M } = w;
+        let bb = M.extrude(base, T);
+        for (const x of [S(-40), S(16)]) bb = bb.subtract(M.cylinder(2.2, 5.15, 5.15, 48).translate([x, 0, -0.01]));
+        return { base: bb, raised: M.extrude(raised, R).translate([0, 0, T]) };
+      };
+      return g;
+    },
+  },
+
+  wrench: {
+    name: 'Wrench keychain / garage wall sign (name)', sku: 'BSFL-WRENCH',
+    fields: [
+      { key: 'name', label: 'Name on the handle', max: 12, def: "DAD'S", req: true },
+      { key: 'line', label: 'Small line (sign size only)', max: 18, def: 'GARAGE' },
+    ],
+    sizes: { key: 'Keychain 100 mm (4 in)', sign: 'Wall sign 280 mm (11 in), hangs on a nail through the box end' },
+    colors: { 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Silver / Black': ['#b8bcc2', '#1d1d1d'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Green / White': ['#1e6b3a', '#f6f6f4'] },
+    upper: true,
+    build(k, v, size) {
+      const sign = size === 'sign', s = (sign ? 280 : 100) / 200, S = x => x * s, T = sign ? 4.0 : 3.0, R = sign ? 1.2 : 0.8;
+      const handle = k.rrect(S(130), S(28), S(8));
+      const boxC = [S(-76), 0], openC = [S(76), 0];
+      const box = k.circle(S(24), ...boxC), open = k.circle(S(25), ...openC);
+      const hex = r => k.poly(Array.from({ length: 6 }, (_, i) => { const a = (i * 60 + 30) * Math.PI / 180; return [boxC[0] + r * Math.cos(a), r * Math.sin(a)]; }));
+      const jaw = k.rrect(S(40), S(18), S(1.5)).rotate(15).translate([S(92), S(4)]);
+      const base = k.union([handle, box, open]).offset(S(4), 'Round').offset(S(-4), 'Round').subtract(hex(S(11.5))).subtract(jaw.add(k.circle(S(9), S(76), S(0)).add(jaw)));
+      const edge = base.offset(-Math.max(S(1.8), 0.9), 'Round').subtract(base.offset(-Math.max(S(3.2), 1.9), 'Round'));
+      const hasLine = !!(sign && v.line);
+      const raised = k.union([edge,
+        k.text(v.name, FONTS.block, S(104), hasLine ? S(11) : S(17), S(-2), hasLine ? S(4.6) : 0, 0.05),
+        hasLine ? k.text(v.line, FONTS.block, S(70), S(5), S(-2), S(-6.2), 0.05) : null].filter(Boolean)).intersect(base.offset(-0.3));
+      const b = base.bounds();
+      return { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: sign ? 'Prints face up. Hang the box end over a nail or screw head.' : 'Prints face up. Add a split ring through the box end.' };
+    },
+  },
+
+  locker: {
+    name: 'Sports locker magnet / ornament (name + number)', sku: 'BSFL-LOCKER',
+    fields: [
+      { key: 'number', label: 'Number', max: 3, def: '12', req: true },
+      { key: 'name', label: 'Name', max: 12, def: 'MADDIE', req: true },
+      { key: 'line', label: 'Sport / team (optional)', max: 14, def: 'VOLLEYBALL' },
+    ],
+    sizes: { magnet: 'Magnet 70 x 115 mm, recesses for two 10 x 2 mm magnets', orn: 'Ornament 55 x 90 mm with hanging hole' },
+    colors: { 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Royal / White': ['#2554c7', '#f6f6f4'], 'Green / White': ['#1e6b3a', '#f6f6f4'], 'Purple / Gold': ['#5b2a86', '#e0b43a'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Gray / Black': ['#8a8d91', '#1d1d1d'], 'Pink / White': ['#f29bb7', '#f6f6f4'] },
+    upper: true,
+    build(k, v, size) {
+      const o = size === 'orn', s = o ? 90 / 115 : 1, S = x => x * s, W = S(70), H = S(115), T = o ? 2.6 : 3.6, R = o ? 0.8 : 1.0;
+      let base = k.rrect(W, H, S(3));
+      if (o) base = base.subtract(k.circle(2.6, 0, H / 2 - S(5)));
+      const vents = k.union([0, 1, 2, 3].map(i => k.rrect(S(36), S(2.2), S(1.1), 0, S(46) - i * S(5))));
+      const handle = k.rrect(S(3.2), S(16), S(1.6), S(29), S(-8));
+      const raised = k.union([k.ring(W, H, S(3), S(1.6), S(1.4)), vents, handle,
+        k.text(v.number, FONTS.block, S(44), S(34), S(-2), S(5), 0.05),
+        k.text(v.name, FONTS.block, S(48), S(11), S(-2), S(-25), 0.05),
+        k.text(v.line, FONTS.block, S(46), S(5.5), S(-2), S(-41), 0.05)].filter(Boolean)).intersect(base.offset(-0.3));
+      const g = { base, raised, T, R, W, H, note: o ? 'Prints face up. Hang with cord through the top hole.' : 'Prints face up. Glue two 10 x 2 mm magnets into the back recesses.' };
+      if (!o) g.solid = w => {
+        const { Manifold: M } = w;
+        let bb = M.extrude(base, T);
+        for (const y of [S(30), S(-30)]) bb = bb.subtract(M.cylinder(2.2, 5.15, 5.15, 48).translate([0, y, -0.01]));
+        return { base: bb, raised: M.extrude(raised, R).translate([0, 0, T]) };
+      };
+      return g;
+    },
+  },
 };
 
 // ---------- build ----------
@@ -2037,6 +2208,9 @@ function packList(key, size, qty) {
     luggage_tag: pl(1, 'luggage tag strap'), golf_tag: pl(1, 'bag tag strap'),
     coach_clipboard: size === 'mini' ? cord : '', love_lock: size === 'orn' ? cord : '',
     qr_sign: size === 'wall' ? strips(2) : '',
+    whistle: size === 'orn' ? cord : ring(1), cat_bin: `${x(2)} 1 in foam mounting squares`,
+    crayon: size === 'magnet' ? `${x(2)} 10 x 2 mm magnets (glue in back)` : size === 'key' ? ring(1) : cord,
+    wrench: size === 'key' ? ring(1) : '', locker: size === 'orn' ? cord : `${x(2)} 10 x 2 mm magnets (glue in back)`,
   };
   return m[key] || '';
 }
