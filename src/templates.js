@@ -2280,6 +2280,9 @@ async function makeBatch(entries, bed = 250, gap = 4) {
 }
 
 const catalog = () => Object.entries(TEMPLATES).filter(([, t]) => !t.hidden).map(([key, t]) => ({ key, name: t.name, sku: t.sku, fields: t.fields, sizes: t.sizes, sizeLabel: t.sizeLabel || 'Size', colors: t.colors, opts: (t.opts || []).map(o => ({ key: o.key, label: o.label, choices: o.choices })), style: !!t.style, upper: !!t.upper, photo: !!t.photo }));
-const bySku = sku => Object.keys(TEMPLATES).filter(k => sku && String(sku).toUpperCase().startsWith(TEMPLATES[k].sku)).sort((a, b) => TEMPLATES[b].sku.length - TEMPLATES[a].sku.length)[0];
+// listing-specific SKUs that reuse another template
+const SKU_ALIAS = { 'BSFL-NICU': 'badge_buddy', 'BSFL-CARCLUB': 'plate', 'BSFL-FAMPLATE': 'garage_sign' };
+const bySku = sku => (sku && SKU_ALIAS[String(sku).toUpperCase().split('_')[0]]) || bySku0(sku);
+const bySku0 = sku => Object.keys(TEMPLATES).filter(k => sku && String(sku).toUpperCase().startsWith(TEMPLATES[k].sku)).sort((a, b) => TEMPLATES[b].sku.length - TEMPLATES[a].sku.length)[0];
 
 module.exports = { packList, TEMPLATES, FONT_STYLES, catalog, bySku, build, makeZip, makeBatch, preview, normalize };
