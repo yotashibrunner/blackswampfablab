@@ -1991,7 +1991,7 @@ const TEMPLATES = {
       { key: 'line', label: 'Small line (optional)', max: 20, def: 'Kindergarten' },
     ],
     sizes: { magnet: 'Magnet 150 mm (6 in), recesses for two 10 x 2 mm magnets', ornament: 'Ornament 120 mm with hanging hole', key: 'Keychain 80 mm' },
-    colors: { 'Red / White': ['#c8102e', '#f6f6f4'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Green / White': ['#2f7d3a', '#f6f6f4'], 'Purple / White': ['#5b2a86', '#f6f6f4'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'Pink / Black': ['#f29bb7', '#1d1d1d'], 'Black / Gold': ['#1d1d1d', '#c9a23f'] },
+    colors: { 'Red / White': ['#c8102e', '#f6f6f4'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Green / White': ['#2f7d3a', '#f6f6f4'], 'Purple / White': ['#5b2a86', '#f6f6f4'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'Pink / Black': ['#f29bb7', '#1d1d1d'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Black / White': ['#1d1d1d', '#f4f4f2'] },
     build(k, v, size) {
       const L = { magnet: 150, ornament: 120, key: 80 }[size] || 150, s = L / 150, S = x => x * s, T = size === 'key' ? 3.0 : 3.6, R = 1.0;
       const f = FONTS.script, hh = S(17);
