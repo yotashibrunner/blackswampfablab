@@ -92,6 +92,7 @@ function parsePersonalization(tpl, text) {
 }
 
 // Etsy variation values -> size / colors / style
+const STOP = new Set(['in', 'mm', 'x', 'and', 'for', 'with', 'a', 'the', 'of', 'to', 'or']);
 function mapOptions(tpl, variations) {
   const t = T.TEMPLATES[tpl], o = {};
   const best = (val, entries) => entries.filter(([k, l]) => { const a = norm(k), b = norm(Array.isArray(l) ? k : l); return (a && val.includes(a)) || (b && val.includes(b)); })
@@ -108,7 +109,8 @@ function mapOptions(tpl, variations) {
     const vw = new Set(val.split(' ').filter(Boolean));
     let bestSz = null, bestScore = 0;
     for (const [k, l] of Object.entries(t.sizes)) {
-      const score = (vw.has(norm(k)) ? 5 : 0) + [...new Set(norm(l).split(' ').filter(Boolean))].filter(x => vw.has(x)).length;
+      const lw = norm(l).split(' ').filter(x => x && !STOP.has(x));
+      const score = (vw.has(norm(k)) ? 5 : 0) + (lw[0] && vw.has(lw[0]) ? 3 : 0) + [...new Set(lw)].filter(x => vw.has(x)).length;
       if (score > bestScore) { bestScore = score; bestSz = k; }
     }
     if (bestSz && Object.keys(t.sizes).length > 1 && !(c && /colou?r|frame|box/.test(name) && !/size/.test(name))) o.size = bestSz;
