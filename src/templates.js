@@ -1294,6 +1294,7 @@ const TEMPLATES = {
   },
 
   baby_stats: {
+    joinAt: 2,
     name: 'Baby birth stats sign (name, date, weight, length)', sku: 'BSFL-BABY',
     fields: [
       { key: 'name', label: 'Baby name', max: 14, def: 'Olivia Rose', req: true },
