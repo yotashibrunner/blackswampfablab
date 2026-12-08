@@ -906,7 +906,9 @@ const TEMPLATES = {
       const sx = W * 0.22, barY = ob.min[1] + 2.5, stakeL = 72 * sc;
       const stake = x => k.poly([[x - 2.6, barY], [x + 2.6, barY], [x + 1.4, barY - stakeL], [x, barY - stakeL - 6], [x - 1.4, barY - stakeL]]);
       outline = k.union([outline, k.rrect(2 * sx + 10, 5, 2, 0, barY), stake(-sx), stake(sx), t2 ? k.rrect(8, ob.max[1] - ob.min[1] - 6, 2, 0, (ob.max[1] + ob.min[1]) / 2) : null]);
-      outline = outline.offset(-1, 'Round').offset(1, 'Round');
+      // close the gaps between words and between the two lines so nothing floats ("Happy" was an island)
+      const cl = 5.5 * sc + 1;
+      outline = outline.offset(cl, 'Round').offset(-cl, 'Round').offset(-1, 'Round').offset(1, 'Round');
       const bb = outline.bounds();
       return { base: outline, raised: k.union(parts), T, R, W: bb.max[0] - bb.min[0], H: bb.max[1] - bb.min[1] };
     },
