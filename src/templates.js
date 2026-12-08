@@ -1228,7 +1228,7 @@ const TEMPLATES = {
       { key: 'line2', label: 'Phone / email (optional)', max: 26, def: '419-555-0142' },
     ],
     sizes: { std: 'Tag 100 x 60 mm with strap slot' },
-    colors: { 'Black / White': ['#1d1d1d', '#f6f6f4'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Teal / White': ['#1f8a8a', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'Yellow / Black': ['#f5c400', '#1d1d1d'] },
+    colors: { 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Black / White': ['#1d1d1d', '#f6f6f4'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Teal / White': ['#1f8a8a', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'Yellow / Black': ['#f5c400', '#1d1d1d'] },
     style: true,
     build(k, v, size, style) {
       const W = 100, H = 60, T = 3.0, R = 1.0, nf = style === 'serif' ? FONTS.serif : FONTS.script;
@@ -1910,7 +1910,7 @@ TEMPLATES.pet_litho = { ...TEMPLATES.litho, name: 'Pet memorial lithophane light
   opts: TEMPLATES.litho.opts.map(o => o.key === 'icon' ? { ...o, choices: { paw: 'Paw prints', heart: 'Hearts', none: 'None' } } : o) };
 
 const cleanVal = (s, f, upper) => { if (f.raw) return String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, f.max); // links, Wi-Fi: keep every printable character
-  let x = String(s ?? '').replace(/[^\p{L}\p{N} .,&'!?#\-\/:+]/gu, '').replace(/\s+/g, ' ').trim().slice(0, f.max); return upper ? x.toUpperCase() : x; };
+  let x = String(s ?? '').replace(/[^\p{L}\p{N} .,&'!?#@_\-\/:+]/gu, '').replace(/\s+/g, ' ').trim().slice(0, f.max); return upper ? x.toUpperCase() : x; };
 
 function normalize(key, input) {
   const t = TEMPLATES[key];
