@@ -814,7 +814,7 @@ const TEMPLATES = {
     name: 'Name keychain (outlined name, 2-color)', sku: 'BSFL-KEY',
     fields: [{ key: 'name', label: 'Name', max: 12, def: 'Sophia', req: true }, { key: 'sub', label: 'Small line under name (optional, e.g. grandkids)', max: 24, def: '' }],
     sizes: { std: 'Standard about 65 mm wide', large: 'Large about 85 mm wide' },
-    colors: { 'Black / Red': ['#1d1d1d', '#c8102e'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Black': ['#f6f6f4', '#1d1d1d'] },
+    colors: { 'White / Red': ['#f6f6f4', '#c8102e'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Black': ['#f6f6f4', '#1d1d1d'] },
     style: true,
     build(k, v, size, style) {
       const L = size === 'large' ? 85 : 65, Hm = size === 'large' ? 22 : 17, T = 2.4, R = 1.0;
@@ -894,7 +894,7 @@ const TEMPLATES = {
       { key: 'big', label: 'Big line', max: 10, def: '2027' },
     ],
     sizes: { std: 'Standard 150 mm (6") wide', small: 'Small 115 mm (4.5") wide' },
-    colors: { 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Gold': ['#f6f3ec', '#c9a23f'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Navy / Gold': ['#1f2a44', '#c9a23f'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Blue / White': ['#2554c7', '#f6f6f4'] },
+    colors: { 'White / Red': ['#f6f6f4', '#c8102e'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Gold': ['#f6f3ec', '#c9a23f'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Navy / Gold': ['#1f2a44', '#c9a23f'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Blue / White': ['#2554c7', '#f6f6f4'] },
     build(k, v, size) {
       const W = size === 'small' ? 115 : 150, T = 2.4, R = 1.0, sc = W / 150;
       const t1 = k.text(v.top, FONTS.script, W, (v.big ? 26 : 36) * sc, 0, v.big ? 30 * sc : 8 * sc, 0.35);
@@ -1765,7 +1765,7 @@ const TEMPLATES = {
       { key: 'line', label: 'Small line (optional)', max: 20, def: 'Room 12' },
     ],
     sizes: { magnet: 'Magnet 150 mm (6 in), recesses for two 10 x 2 mm magnets', ornament: 'Ornament 120 mm with hanging hole', key: 'Keychain 80 mm' },
-    colors: { 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'Pink / Black': ['#f29bb7', '#1d1d1d'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Green / White': ['#2f7d3a', '#f6f6f4'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Black': ['#f6f6f4', '#1d1d1d'] },
+    colors: { 'White / Red': ['#f6f6f4', '#c8102e'], 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'Pink / Black': ['#f29bb7', '#1d1d1d'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Green / White': ['#2f7d3a', '#f6f6f4'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Black': ['#f6f6f4', '#1d1d1d'] },
     style: true,
     build(k, v, size, style) {
       const L = { magnet: 150, ornament: 120, key: 80 }[size] || 150, s = L / 150, S = x => x * s, T = size === 'key' ? 3.0 : 3.6, R = 1.0;
