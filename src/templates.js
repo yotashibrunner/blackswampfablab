@@ -2237,13 +2237,17 @@ async function preview(key, input) {
 const shiftMesh = (m, dx, dy) => ({ verts: m.verts.map(([x, y, z]) => [x + dx, y + dy, z]), tris: m.tris });
 const bounds = meshes => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const m of meshes) for (const [x, y] of m.verts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; };
 
-async function makeBatch(entries, bed = 250, gap = 4) {
+async function makeBatch(entries, bed = 250, gap = 4, split = false) {
   const pieces = [];
   for (const e of entries) {
     const b = await build(e.key, e.input);
     const n = Math.max(1, Math.min(500, parseInt(e.qty, 10) || 1));
     for (let i = 0; i < n; i++) {
-      pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised, b.parts.accent], extras: b.extras, grams: b.grams });
+      // split: stands/extras pack as their own pieces (tighter plates)
+      if (split && b.extras.length) {
+        pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised, b.parts.accent], extras: [], grams: b.grams });
+        for (const x of b.extras) pieces.push({ label: (e.label || e.key) + ' ' + (x.name || 'stand'), parts: [null, null, null], extras: [x], grams: 0 });
+      } else pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised, b.parts.accent], extras: b.extras, grams: b.grams });
     }
   }
   // each piece (+ its stand) as one footprint; bottom-left pack with 90° rotation, biggest first
@@ -2272,7 +2276,7 @@ async function makeBatch(entries, bed = 250, gap = 4) {
   const files = plates.map((pl, i) => {
     const objects = [];
     pl.forEach((p, j) => {
-      objects.push({ name: `${p.label} ${j + 1}`, parts: p.parts.map((m, k) => m && ({ name: ['base', 'raised', 'accent'][k], mesh: shiftMesh(m, p.dx, p.dy) })).filter(Boolean) });
+      if (p.parts.some(Boolean)) objects.push({ name: `${p.label} ${j + 1}`, parts: p.parts.map((m, k) => m && ({ name: ['base', 'raised', 'accent'][k], mesh: shiftMesh(m, p.dx, p.dy) })).filter(Boolean) });
       for (const e of p.extras) objects.push({ name: `${e.name} ${j + 1}`, parts: [{ name: e.name, mesh: shiftMesh(e.mesh, p.dx, p.dy) }] });
     });
     return { name: `plate_${i + 1}_of_${plates.length}.3mf`, data: threeMF(objects) };
