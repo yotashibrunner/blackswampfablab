@@ -141,7 +141,7 @@ const TEMPLATES = {
       { key: 'bottom', label: 'Bottom line', max: 16, def: '2026' },
     ],
     sizes: { ornament: 'Ornament 90 x 45 mm (3.5")', keychain: 'Keychain 60 x 30 mm (2.4")' },
-    colors: { 'White / Red': ['#f2f2f2', '#c8102e'], 'White / Navy': ['#f2f2f2', '#1f3a93'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Yellow / Black': ['#f5c400', '#1d1d1d'] },
+    colors: { 'White / Red': ['#f2f2f2', '#c8102e'], 'White / Navy': ['#f2f2f2', '#1f3a93'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'Black / Gold': ['#1d1d1d', '#c9a23f'] },
     upper: true,
     build(k, v, size) {
       const S = size === 'keychain' ? { W: 60, H: 30, T: 2.4, R: 0.8, BW: 1.4, CR: 3.5, TAB: 9 } : { W: 90, H: 45, T: 2.4, R: 1.0, BW: 2.0, CR: 5.0, TAB: 11 };
@@ -305,7 +305,7 @@ const TEMPLATES = {
     ],
     sizes: { horizontal: 'Horizontal (3.375 x 2.125 in)', vertical: 'Vertical (2.125 x 3.375 in)' },
     colors: { 'White / Navy': ['#f4f4f2', '#1f3a93'], 'White / Teal': ['#f4f4f2', '#0f8b8d'], 'Navy / White': ['#1f2a44', '#f4f4f2'], 'Teal / White': ['#0f8b8d', '#f4f4f2'], 'Red / White': ['#c8102e', '#f4f4f2'], 'Pink / White': ['#f08cb4', '#f4f4f2'],
-      'Purple / White': ['#5b2a86', '#f4f4f2'], 'Black / White': ['#1d1d1d', '#f4f4f2'], 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'Green / White': ['#1e6b3a', '#f4f4f2'], 'Orange / White': ['#e8731f', '#f4f4f2'], 'Royal / White': ['#2554c7', '#f4f4f2'] },
+      'Purple / White': ['#5b2a86', '#f4f4f2'], 'Black / White': ['#1d1d1d', '#f4f4f2'], 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'Green / White': ['#1e6b3a', '#f4f4f2'], 'Orange / White': ['#e8731f', '#f4f4f2'], 'Royal / White': ['#2554c7', '#f4f4f2'], 'Black / Gold': ['#1d1d1d', '#c9a23f'] },
     build(k, v, layout) {
       const vert = layout === 'vertical', W = vert ? 54 : 85.6, H = vert ? 85.6 : 54, T = 1.6, R = 0.6;
       const slotY = H / 2 - 6;
@@ -1277,7 +1277,7 @@ const TEMPLATES = {
       { key: 'bottom', label: 'Bottom line', max: 18, def: 'GARAGE' },
     ],
     sizes: { std: 'Sign 230 x 115 mm (9 x 4.5 in)', large: 'Full plate size 300 x 150 mm (12 x 6 in)', mini: 'Desk sign 120 x 60 mm + stand' },
-    colors: { 'White / Red': ['#f2f2f2', '#c8102e'], 'White / Navy': ['#f2f2f2', '#1f3a93'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Green / White': ['#1e6b3a', '#f6f6f4'] },
+    colors: { 'White / Red': ['#f2f2f2', '#c8102e'], 'White / Navy': ['#f2f2f2', '#1f3a93'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Green / White': ['#1e6b3a', '#f6f6f4'], 'White / White': ['#f4f4f2', '#ffffff'] },
     upper: true,
     build(k, v, size) {
       const L = size === 'large', mini = size === 'mini', W = L ? 300 : mini ? 120 : 230, H = W / 2, T = mini ? 2.6 : 3.2, R = mini ? 0.8 : 1.2, BW = W / 90 * 1.6;
@@ -1961,7 +1961,7 @@ const TEMPLATES = {
       { key: 'line', label: 'Second line (FOOD, TREATS)', max: 14, def: 'FOOD' },
     ],
     sizes: { bin: 'Bin label 150 x 64 mm (6 in)', jar: 'Jar / bowl label 100 x 43 mm (4 in)' },
-    colors: { 'White / Navy': ['#f6f6f4', '#1f3a93'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Black / White': ['#1d1d1d', '#f6f6f4'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Teal / White': ['#0f8b8d', '#f6f6f4'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'White / Red': ['#f6f6f4', '#c8102e'] },
+    colors: { 'White / Navy': ['#f6f6f4', '#1f3a93'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Black / White': ['#1d1d1d', '#f6f6f4'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Teal / White': ['#0f8b8d', '#f6f6f4'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'White / Red': ['#f6f6f4', '#c8102e'], 'Black / Gold': ['#1d1d1d', '#c9a23f'] },
     upper: true,
     build(k, v, size) {
       const s = size === 'jar' ? 100 / 150 : 1, S = x => x * s, T = 2.4, R = 0.8;
