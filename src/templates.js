@@ -1933,6 +1933,7 @@ const TEMPLATES = {
   },
 
   ball_marker: {
+    setOf: 2, // sold as a set of 2 coins per Etsy quantity
     name: 'Golf ball marker coin, inlaid name (flush face)', sku: 'BSFL-MARKER',
     fields: [
       { key: 'name', label: 'Name or initials', max: 10, def: 'J. MILLER', req: true },
@@ -2024,7 +2025,7 @@ const TEMPLATES = {
       { key: 'line', label: 'Small line (sign size only)', max: 18, def: 'GARAGE' },
     ],
     sizes: { key: 'Keychain 100 mm (4 in)', sign: 'Wall sign 280 mm (11 in), hangs on a nail through the box end' },
-    colors: { 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Silver / Black': ['#b8bcc2', '#1d1d1d'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Green / White': ['#1e6b3a', '#f6f6f4'] },
+    colors: { 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Silver / Black': ['#b8bcc2', '#1d1d1d'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Green / White': ['#1e6b3a', '#f6f6f4'], 'White / White': ['#f4f4f2', '#ffffff'] },
     upper: true,
     build(k, v, size) {
       const sign = size === 'sign', s = (sign ? 280 : 100) / 200, S = x => x * s, T = sign ? 4.0 : 3.0, R = sign ? 1.2 : 0.8;
@@ -2053,7 +2054,7 @@ const TEMPLATES = {
       { key: 'line', label: 'Sport / team (optional)', max: 14, def: 'VOLLEYBALL' },
     ],
     sizes: { magnet: 'Magnet 70 x 115 mm, recesses for two 10 x 2 mm magnets', orn: 'Ornament 55 x 90 mm with hanging hole' },
-    colors: { 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Royal / White': ['#2554c7', '#f6f6f4'], 'Green / White': ['#1e6b3a', '#f6f6f4'], 'Purple / Gold': ['#5b2a86', '#e0b43a'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Gray / Black': ['#8a8d91', '#1d1d1d'], 'Pink / White': ['#f29bb7', '#f6f6f4'] },
+    colors: { 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Royal / White': ['#2554c7', '#f6f6f4'], 'Green / White': ['#1e6b3a', '#f6f6f4'], 'Purple / Gold': ['#5b2a86', '#e0b43a'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Gray / Black': ['#8a8d91', '#1d1d1d'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'White / White': ['#f4f4f2', '#ffffff'] },
     upper: true,
     build(k, v, size) {
       const o = size === 'orn', s = o ? 90 / 115 : 1, S = x => x * s, W = S(70), H = S(115), T = o ? 2.6 : 3.6, R = o ? 0.8 : 1.0;

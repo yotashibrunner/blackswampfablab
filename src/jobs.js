@@ -147,7 +147,7 @@ async function addEtsyTransaction(receipt, tx) {
   const shipBy = tx.expected_ship_date ? new Date(tx.expected_ship_date * 1000).toISOString().slice(0, 10) : null;
   const r = db.prepare(`INSERT OR IGNORE INTO print_jobs (source, ref, line_id, template, input, qty, status, note, raw, buyer, title, ship_by)
     VALUES ('etsy', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(String(receipt.receipt_id), String(tx.transaction_id), tpl, JSON.stringify(input),
-    tx.quantity || 1, status, note, raw, receipt.name || '', tx.title || '', shipBy);
+    (tx.quantity || 1) * (T.TEMPLATES[tpl].setOf || 1), status, note, raw, receipt.name || '', tx.title || '', shipBy);
   if (!r.changes) return null;
   const id = r.lastInsertRowid;
   // photo attached at checkout (Etsy file-upload field): try to fetch it; otherwise wait for /photo upload
