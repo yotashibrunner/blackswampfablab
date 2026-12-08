@@ -67,15 +67,22 @@ function parsePersonalization(tpl, text) {
   const t = T.TEMPLATES[tpl], fields = t.fields;
   const clean = String(text || '').replace(/not requested on this item\.?/i, '').trim();
   if (!clean) return { error: 'No personalization text.' };
-  let parts = clean.split(t.split || /\s*(?:\/|\||\n|;)\s*/).map(s => s.trim()).filter(Boolean);
+  const raw = clean.split(t.split || /\s*(?:\/|\||\n|;)\s*/).map(s => s.trim().replace(/^[-–—_.]+$/, ''));
+  let parts = raw.filter(Boolean);
   const required = fields.filter(f => f.req);
   const out = {};
+  // a blank or "-" slot keeps its place: "/ 1428 / maple st" or "- / 1428 / maple st" = no top line
+  if (raw.length === fields.length && parts.length < raw.length && !t.list) {
+    const pos = {}; fields.forEach((f, i) => { if (raw[i]) pos[f.key] = raw[i]; });
+    if (required.every(f => pos[f.key])) { parts = []; Object.assign(out, pos); }
+  }
   // a part that exactly names an option choice (e.g. "script", "heart") sets that option
   if (parts.length > 1) parts = parts.filter(p => { for (const o of t.opts || []) { const hit = Object.entries(o.choices).find(([k, l]) => norm(k) === norm(p) || norm(l) === norm(p)); if (hit) { out[o.key] = hit[0]; return false; } } return true; });
   // font word on templates with a font choice ("olivia / 2026 / serif")
   if (t.style && parts.length > 1) parts = parts.filter(p => { const n = norm(p); if (/^(serif|classic|classic serif|script|cursive)$/.test(n)) { out.style = /script|cursive/.test(n) ? 'script' : 'serif'; return false; } return true; });
   let warn = '';
-  if (parts.length === 1 && required.length === 1) out[required[0].key] = parts[0];
+  if (!parts.length && Object.keys(out).length) {}
+  else if (parts.length === 1 && required.length === 1) out[required[0].key] = parts[0];
   else if (parts.length === fields.length) fields.forEach((f, i) => (out[f.key] = parts[i]));
   else if (parts.length < fields.length && parts.length >= required.length) {
     // fill required fields first, in order; leftovers go to the remaining fields in order
