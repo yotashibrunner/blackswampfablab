@@ -156,6 +156,7 @@ const TEMPLATES = {
   },
 
   table_number: {
+    fillFirst: 'Table',
     name: 'Wedding table number + stand', sku: 'BSFL-TABLE',
     fields: [
       { key: 'label', label: 'Top word', max: 12, def: 'Table' },

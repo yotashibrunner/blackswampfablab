@@ -70,6 +70,8 @@ function parsePersonalization(tpl, text) {
   const raw = clean.split(t.split || /\s*(?:\/|\||\n|;)\s*/).map(s => s.trim().replace(/^[-–—_.]+$/, ''));
   let parts = raw.filter(Boolean);
   // "7 lb 4 oz / 20 in": a slash inside one field (joinAt) gives one part too many
+  // "12 / names / date": first field left off, use its default (table_number: Table)
+  if (t.fillFirst && parts.length === fields.length - 1) parts.unshift(t.fillFirst);
   if (t.joinAt != null && parts.length === fields.length + 1) parts.splice(t.joinAt, 2, parts[t.joinAt] + ' / ' + parts[t.joinAt + 1]);
   const required = fields.filter(f => f.req);
   const out = {};
