@@ -2368,8 +2368,10 @@ function threeMF(objects) {
     id++; res.push(`<object id="${id}" type="model" name="${o.name}"><components>${ids.map(i => `<component objectid="${i}"/>`).join('')}</components></object>`);
     items.push(`<item objectid="${id}"/>`);
     // Bambu Studio / Orca: pre-assign filament per part (base -> 1, raised/letters -> 2, third color -> 3)
-    cfg.push(`<object id="${id}"><metadata key="name" value="${esc(o.name)}"/><metadata key="extruder" value="1"/>` +
-      ids.map((pid, i) => `<part id="${pid}" subtype="normal_part"><metadata key="name" value="${esc(o.parts[i].name)}"/><metadata key="extruder" value="${Math.min(i + 1, 3)}"/></part>`).join('') + '</object>');
+    // o.slots (optional): filament slot per part, for mixed-color plates
+    const slot = i => (o.slots && o.slots[i]) || Math.min(i + 1, 3);
+    cfg.push(`<object id="${id}"><metadata key="name" value="${esc(o.name)}"/><metadata key="extruder" value="${slot(0)}"/>` +
+      ids.map((pid, i) => `<part id="${pid}" subtype="normal_part"><metadata key="name" value="${esc(o.parts[i].name)}"/><metadata key="extruder" value="${slot(i)}"/></part>`).join('') + '</object>');
   }
   const model = `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources>${res.join('')}</resources><build>${items.join('')}</build></model>`;
   return core.zipStore([
@@ -2450,17 +2452,23 @@ async function preview(key, input) {
 const shiftMesh = (m, dx, dy) => ({ verts: m.verts.map(([x, y, z]) => [x + dx, y + dy, z]), tris: m.tris });
 const bounds = meshes => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const m of meshes) for (const [x, y] of m.verts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; };
 
-async function makeBatch(entries, bed = 250, gap = 4, split = false) {
-  const pieces = [];
+// opts.colorSlots: mix color pairs on one plate. Each distinct filament color gets an
+// AMS slot (base / raised / stand parts mapped per piece); returns filaments: [{ slot, color }].
+async function makeBatch(entries, bed = 250, gap = 4, split = false, opts = {}) {
+  const pieces = [], hexSlot = new Map();
+  const slotOf = c => { if (!hexSlot.has(c)) hexSlot.set(c, hexSlot.size + 1); return hexSlot.get(c); };
   for (const e of entries) {
     const b = await build(e.key, e.input);
     const n = Math.max(1, Math.min(500, parseInt(e.qty, 10) || 1));
+    // slot by filament name ("White / Red" -> White, Red) so near-identical hexes share a spool
+    const [n1, n2, n3] = b.colors.split('/').map(x => x.trim());
+    const slots = opts.colorSlots ? [slotOf(n1), slotOf(n2 || n1), slotOf(n3 || n2 || n1)] : null;
     for (let i = 0; i < n; i++) {
       // split: stands/extras pack as their own pieces (tighter plates)
       if (split && b.extras.length) {
-        pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised, b.parts.accent], extras: [], grams: b.grams });
-        for (const x of b.extras) pieces.push({ label: (e.label || e.key) + ' ' + (x.name || 'stand'), parts: [null, null, null], extras: [x], grams: 0 });
-      } else pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised, b.parts.accent], extras: b.extras, grams: b.grams });
+        pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised, b.parts.accent], extras: [], grams: b.grams, slots });
+        for (const x of b.extras) pieces.push({ label: (e.label || e.key) + ' ' + (x.name || 'stand'), parts: [null, null, null], extras: [x], grams: 0, slots });
+      } else pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised, b.parts.accent], extras: b.extras, grams: b.grams, slots });
     }
   }
   // each piece (+ its stand) as one footprint; bottom-left pack with 90° rotation, biggest first
@@ -2489,12 +2497,13 @@ async function makeBatch(entries, bed = 250, gap = 4, split = false) {
   const files = plates.map((pl, i) => {
     const objects = [];
     pl.forEach((p, j) => {
-      if (p.parts.some(Boolean)) objects.push({ name: `${p.label} ${j + 1}`, parts: p.parts.map((m, k) => m && ({ name: ['base', 'raised', 'accent'][k], mesh: shiftMesh(m, p.dx, p.dy) })).filter(Boolean) });
-      for (const e of p.extras) objects.push({ name: `${e.name} ${j + 1}`, parts: [{ name: e.name, mesh: shiftMesh(e.mesh, p.dx, p.dy) }] });
+      const ks = p.parts.map((m, k) => m && k).filter(k => k !== null && k !== undefined && k !== false);
+      if (p.parts.some(Boolean)) objects.push({ name: `${p.label} ${j + 1}`, slots: p.slots && ks.map(k => p.slots[k]), parts: p.parts.map((m, k) => m && ({ name: ['base', 'raised', 'accent'][k], mesh: shiftMesh(m, p.dx, p.dy) })).filter(Boolean) });
+      for (const e of p.extras) objects.push({ name: `${e.name} ${j + 1}`, slots: p.slots && [p.slots[0]], parts: [{ name: e.name, mesh: shiftMesh(e.mesh, p.dx, p.dy) }] });
     });
     return { name: `plate_${i + 1}_of_${plates.length}.3mf`, data: threeMF(objects) };
   });
-  return { data: Buffer.from(core.zipStore(files)), plates: plates.length, pieces: pieces.length, grams: total };
+  return { data: Buffer.from(core.zipStore(files)), plates: plates.length, pieces: pieces.length, grams: total, filaments: [...hexSlot].map(([color, slot]) => ({ slot, color })) };
 }
 
 const catalog = () => Object.entries(TEMPLATES).filter(([, t]) => !t.hidden).map(([key, t]) => ({ key, name: t.name, sku: t.sku, fields: t.fields, sizes: t.sizes, sizeLabel: t.sizeLabel || 'Size', colors: t.colors, opts: (t.opts || []).map(o => ({ key: o.key, label: o.label, choices: o.choices })), style: !!t.style, upper: !!t.upper, photo: !!t.photo }));

@@ -11,13 +11,14 @@ The goal is 10 new Etsy listings a day (sized for 2 printers; go to 20/day once 
    - Every idea must pass the rules below. Add each with a one-line why (trend, holiday, spin-off of a seller).
    Then pick the 10 best from the backlog: highest demand first, not just top-of-list. Reuse an existing template with a niche listing where that works, otherwise add a template.
 3. Render previews and check them. Fix any text that overflows, any bad separators or slivers.
-4. Build the test plates with makeBatch at bed 320 (H2S), grouped by color pair.
+4. Build ONE test plate for the whole batch on the H2S: `makeBatch(entries, 320, 4, true, { colorSlots: true })`. It must come back as `plates: 1`. Pick colorways so the whole batch uses 4 filaments or fewer (one AMS, e.g. White, Black, Red + one more). The test print can use a different colorway than the listing default. If the 10 don't fit on one plate, use the small size of the biggest items, and only then drop an item. Name it `PLATE_<date>_all.zip` and list the AMS slot -> color map in LISTINGS.md.
 5. Write LISTINGS.md (title, price, 13 tags of 20 characters or less, lowercase personalization prompt).
 6. Commit the templates, deploy, and write the files to `Desktop\DAILY 10\<tomorrow>\`.
 7. Move the items to Done below and message Eric with a short summary.
 
 ## Rules
 - Simple, flat and dummy-proof: 1 to 4 text fields, 1 or 2 sizes, a handful of color pairs.
+- One plate per night on the H2S (Eric, 12-09: multiple plates take too much time). Test pieces use the smallest sensible size.
 - UNIQUENESS IS THE PRIORITY. At least 6 of every 10 must be original: a shape, mechanism or design nobody else on Etsy sells, not text on a rectangle.
 - Every item, generic ones included, needs a stated edge over the competition. Write it in LISTINGS.md as an 'Edge:' line. Examples: inlaid 2-color face (no peeling paint), real plate styling, a niche nobody serves, a clever function (hook, clip, stand, magnet slot), sets, or faster shipping.
 - Before building, search Etsy for the idea. If it's saturated and we have no clear edge, skip it or find the twist that makes ours different.
