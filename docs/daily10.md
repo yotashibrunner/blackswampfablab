@@ -28,15 +28,13 @@ The goal is 10 new Etsy listings a day (sized for 2 printers; go to 20/day once 
 - Parked, do not build: lithophanes, light boxes, QR signs, cookie cutters, camping gimmicks, anything with assembly.
 
 ## Backlog (top = next)
-- [ ] Nurse / medical badge buddy variants (listing on badge_buddy): RT done 12-07, NICU done 12-08; next CNA, pharmacy tech, rad tech
+- [ ] Nurse / medical badge buddy variants (listing on badge_buddy): RT done 12-07, NICU done 12-08, pharm tech done 12-09; next CNA, rad tech
 - [ ] Dog leash / pet name wall sign (name + paw). Note: flat in-plane hooks can't hold a leash against the wall; needs a standoff design or skip
-- [ ] Graduation cake topper ("Congrats" + year), listing on cake_topper
 - [ ] Gender reveal / baby shower cake topper, listing on cake_topper
 - [ ] Bachelorette "Last Rodeo"-style topper, listing on cake_topper
 - [ ] Anniversary sign (names + years)
 - [ ] Wedding hashtag sign + stand
 - [ ] Wedding sign "Unplugged ceremony" / "Cards & gifts" (fixed text + names)
-- [ ] Bridesmaid / groomsman name keychain set (listing on name_keychain)
 - [ ] Hunting / fishing camp sign, plate style (garage_sign listing)
 - [ ] Man cave / bar sign, plate style (garage_sign listing)
 - [ ] Locker name tag / magnet (name + number)
@@ -60,14 +58,22 @@ The goal is 10 new Etsy listings a day (sized for 2 printers; go to 20/day once 
 - [ ] Kids' growth-chart marker? (skip if assembly)
 - [ ] [twist] Love lock ornaments as wedding favors in bulk (love_lock orn size, wedding season 2027)
 - [ ] [twist] Classroom library open-book sign: "Mrs. Carter's Library" (book_sign, teacher appreciation May 2027)
-- [ ] [unique] Bowling pin keychain / ornament with name + average (Toledo bowling leagues, league banquet gifts)
-- [ ] [unique] Spark plug keychain with name (wrench spin-off, car guy crowd)
-- [ ] [unique] Art teacher paint palette magnet, paint blobs in 2nd color (crayon/pencil spin-off)
 - [ ] [twist] Wrench sign "Papa's Garage" Father's Day listing (wrench, queue Apr 2027)
 - [ ] [twist] Locker magnet team packs for spring sports (locker, queue Feb 2027: softball, baseball, track)
 - [ ] [twist] Whistle ornament for gym / PE teachers (whistle, teacher appreciation May 2027)
+- [ ] Groomsman name keychain listing (name_keychain sub line "GROOMSMAN"; bridesmaid listing went out 12-09)
+- [ ] [unique] Walleye / fishing lure keychain with name (bobber spin-off; Lake Erie walleye run, list by Feb 2027)
+- [ ] [unique] Piston keychain with name + engine size (spark plug spin-off; car guy crowd bought the plate ornament)
+- [ ] [twist] Spark plug "First Car 2027" ornament for new drivers (spark_plug orn listing; spin-off of the plate ornament, our seller)
+- [ ] [unique] Ratchet / socket keychain with name (wrench spin-off, trades)
+- [ ] [unique] Bubble level desk sign "Dad's Workshop", bubble in 2nd color (trades, Father's Day queue Apr 2027)
+- [ ] [twist] Hard hat apprenticeship graduation magnets, bulk for union locals (hard_hat, apprentice grads May-Jun 2027)
+- [ ] [unique] Tooth-shaped badge buddy for dental assistants / hygienists (badge_buddy spin-off)
+- [ ] [twist] Bowling pin team sets for league banquets, qty pricing (bowling_pin, banquet season Apr-May 2027)
+- [ ] [twist] Gridfinity bin label tabs with custom text (our Gridfinity 3x2 bin is the top-viewed listing, cable labels got a favorite)
 
 ## Done
+- 2026-12-09 (for 12-10): bowling pin keychain [unique], spark plug keychain [unique], art teacher paint palette magnet [unique], tape measure keychain / toolbox magnet [unique], hard hat magnet [unique], fishing bobber keychain [unique], pharmacy tech badge buddy (BSFL-PHARM), graduation 2027 cake topper (BSFL-GRAD), bridesmaid name keychain (BSFL-BRIDAL), Valentine love lock keychain (BSFL-VLOCK, new love_lock key size). Plates: 6 sets, ~118 g. Etsy stats (30 days): 70 visits, 2 orders (license plate ornament $15.29, name ornament $12.99); Gridfinity 3x2 bin most viewed (35); cable labels 1 favorite. Drafts: none; the Desktop DAILY 10 folder is still not connected to this task (access prompt left pending on the PC), so photos couldn't be read and the files weren't written to Desktop.
 - 2026-12-08 listed from photos: reserved, baby stats, family plate (BSFL-FAMPLATE), wrench, locker, cat bin, NICU (BSFL-NICU), ball marker (set of 2), car club keychain (BSFL-CARCLUB). Etsy titles: max 3 all-caps words, 140 chars; option names max 20 chars.
 - 2026-12-08 (for 12-09): whistle keychain/ornament [unique], golf ball marker coin, inlaid flush [unique], fish cat bin label [unique], teacher crayon magnet [unique], wrench keychain / garage sign [unique], sports locker magnet [unique], NICU badge buddy, coach mini clipboard team set (coach_clipboard mini), family EST plate sign (garage_sign, added Black / Gold), car club plate keychain (plate). Etsy stats: the license plate ornament is the only sale this month, so 2 plate spin-offs. Drafts: none; the Desktop DAILY 10 folder was not connected (access prompt left pending on the PC), so photos couldn't be read and the files weren't written to Desktop.
 - 2026-12-07 (for 12-08): coach clipboard plaque [unique], open book library sign [unique], love lock sign/ornament [unique], pet food bin bone label [unique], golf ball bag tag [unique], teacher pencil magnet [unique], office door sign (desk_plate door size), Papa keychain with grandkids (name_keychain sub line), RRT badge buddy, house number plate sign. Drafts: none; the Desktop folder was not connected to this run, so last night's photos could not be read and the files were not written to Desktop.
