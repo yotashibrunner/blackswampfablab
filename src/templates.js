@@ -2190,7 +2190,7 @@ const TEMPLATES = {
       { key: 'line', label: 'Trade / small line (optional)', max: 12, def: 'CARPENTER' },
     ],
     sizes: { key: 'Keychain 70 mm (2.75 in)', magnet: 'Toolbox magnet 110 mm (4.3 in), recesses for two 10 x 2 mm magnets' },
-    colors: { 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'Black / Yellow': ['#1d1d1d', '#f5c400'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Silver / Black': ['#b8bcc2', '#1d1d1d'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Black / Gold': ['#1d1d1d', '#c9a23f'] },
+    colors: { 'Gold / Black': ['#c9a23f', '#1d1d1d'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Silver / Black': ['#b8bcc2', '#1d1d1d'], 'Blue / White': ['#2554c7', '#f6f6f4'] },
     upper: true,
     build(k, v, size) {
       const m = size === 'magnet', s = (m ? 110 : 70) / 74, S = x => x * s, T = m ? 3.6 : 3.0, R = 0.8;
@@ -2227,7 +2227,7 @@ const TEMPLATES = {
       { key: 'line', label: 'Trade / local on the brim (magnet only)', max: 18, def: 'IRONWORKER' },
     ],
     sizes: { magnet: 'Magnet 120 mm (4.7 in), recesses for two 10 x 2 mm magnets', key: 'Keychain 70 mm (2.75 in)' },
-    colors: { 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Green / White': ['#1e6b3a', '#f6f6f4'] },
+    colors: { 'Gold / Black': ['#c9a23f', '#1d1d1d'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Green / White': ['#1e6b3a', '#f6f6f4'] },
     upper: true,
     build(k, v, size) {
       const key = size === 'key', s = (key ? 70 : 120) / 120, S = x => x * s, T = key ? 3.0 : 3.6, R = key ? 0.8 : 1.0;
