@@ -1859,11 +1859,11 @@ const TEMPLATES = {
       { key: 'names', label: 'Names', max: 24, def: 'Emma & Jake', req: true },
       { key: 'date', label: 'Date / small line', max: 18, def: '02.14.2027' },
     ],
-    sizes: { stand: 'Desk sign 120 x 140 mm + stand', orn: 'Ornament 70 mm (the shackle is the hanger)' },
+    sizes: { stand: 'Desk sign 120 x 140 mm + stand', orn: 'Ornament 70 mm (the shackle is the hanger)', key: 'Keychain 50 mm (the shackle takes the key ring)' },
     colors: { 'Red / White': ['#c8102e', '#f6f6f4'], 'White / Red': ['#f6f6f4', '#c8102e'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Gold': ['#f6f3ec', '#c9a23f'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'Blush / Rose gold': ['#f3d9d3', '#b76e79'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Lavender / Navy': ['#b9a7e0', '#1f2a44'] },
     style: true,
     build(k, v, size, style) {
-      const o = size === 'orn', s = o ? 70 / 120 : 1, S = x => x * s, T = o ? 2.6 : 3.2, R = o ? 0.8 : 1.0;
+      const kc = size === 'key', o = size === 'orn' || kc, s = kc ? 50 / 120 : o ? 70 / 120 : 1, S = x => x * s, T = o ? 2.6 : 3.2, R = o ? 0.8 : 1.0;
       const nf = style === 'serif' ? FONTS.serif : FONTS.script;
       const body = k.rrect(S(120), S(96), S(14));
       const shackle = k.stroke([[S(33), S(40)], ...k.arc(0, S(48), S(33), 0, 180, 40), [S(-33), S(40)]], S(11));
@@ -1871,11 +1871,11 @@ const TEMPLATES = {
       const key = k.circle(S(3.6), 0, S(-30)).add(k.poly([[S(-1.8), S(-31)], [S(1.8), S(-31)], [S(3), S(-40)], [S(-3), S(-40)]]));
       const raised = k.union([k.ring(S(120), S(96), S(14), S(4), S(1.6)),
         k.heart(S(13)).translate([0, S(29)]),
-        k.text(v.names, nf, S(98), S(22), 0, S(7), nf === FONTS.script ? 0.25 : 0.12),
-        k.text(v.date && v.date.toUpperCase(), FONTS.block, S(70), S(6.5), 0, S(-15), 0.05), key].filter(Boolean)).intersect(body.offset(-0.3));
+        k.text(v.names, nf, S(98), S(22), 0, S(7), kc ? (nf === FONTS.script ? 0.18 : 0.1) : nf === FONTS.script ? 0.25 : 0.12),
+        k.text(v.date && v.date.toUpperCase(), FONTS.block, kc ? S(90) : S(70), kc ? S(8.5) : S(6.5), 0, S(-15), kc ? 0.12 : 0.05), key].filter(Boolean)).intersect(body.offset(-0.3));
       const b = base.bounds();
       return { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1], stand: o ? 0 : 90,
-        note: o ? 'Prints face up. Hang by the shackle with ribbon.' : 'Prints face up with its slotted stand.' };
+        note: kc ? 'Prints face up. Thread a split ring through the shackle.' : o ? 'Prints face up. Hang by the shackle with ribbon.' : 'Prints face up with its slotted stand.' };
     },
   },
 
@@ -2077,6 +2077,215 @@ const TEMPLATES = {
       return g;
     },
   },
+
+  bowling_pin: {
+    name: 'Bowling pin keychain / ornament (name + average)', sku: 'BSFL-BOWL',
+    fields: [
+      { key: 'name', label: 'Name', max: 10, def: 'BIG MIKE', req: true },
+      { key: 'line', label: 'Small line (AVG 187, league)', max: 12, def: 'AVG 187' },
+    ],
+    sizes: { key: 'Keychain 100 mm (4 in)', orn: 'Ornament / trophy tag 140 mm (5.5 in)' },
+    colors: { 'White / Red': ['#f6f6f4', '#c8102e'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'White / Navy': ['#f6f6f4', '#1f3a93'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Black / White': ['#1d1d1d', '#f6f6f4'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'Purple / Gold': ['#5b2a86', '#e0b43a'] },
+    upper: true,
+    build(k, v, size) {
+      const o = size === 'orn', s = (o ? 140 : 100) / 100, S = x => x * s, T = o ? 3.0 : 2.8, R = 0.8;
+      // pin profile: x along the pin (base at +50, head at -50), r = half width
+      const ctl = [[50, 10], [44, 14.5], [32, 17], [18, 15.5], [6, 10.5], [-6, 7], [-14, 7.2], [-24, 9.6], [-34, 9.2], [-42, 6.6], [-47.5, 3]];
+      const pts = [];
+      for (let i = 0; i < ctl.length - 1; i++) {
+        const p0 = ctl[Math.max(i - 1, 0)], p1 = ctl[i], p2 = ctl[i + 1], p3 = ctl[Math.min(i + 2, ctl.length - 1)];
+        for (let j = 0; j < 8; j++) { const t = j / 8, t2 = t * t, t3 = t2 * t;
+          const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+          pts.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]); }
+      }
+      pts.push(ctl[ctl.length - 1]);
+      const outline = [...pts.map(([x, r]) => [S(x), S(r)]), [S(-50), 0], ...pts.slice().reverse().map(([x, r]) => [S(x), -S(r)])];
+      const hole = k.circle(o ? 2.6 : 2.4, S(-42), 0);
+      const base = k.poly(outline).intersect(k.rrect(S(200), S(60), 0, S(56), 0)).add(k.circle(S(6.8), S(-42), 0)).offset(S(-0.5), 'Round').offset(S(0.5), 'Round').subtract(hole); // round head, no pointed tip
+      const edge = base.offset(-Math.max(S(1.4), 0.9), 'Round').subtract(base.offset(-Math.max(S(2.5), 1.9), 'Round'));
+      const stripes = k.union([k.rrect(S(2.2), S(18), S(0.6), S(-7), 0), k.rrect(S(2.2), S(18), S(0.6), S(-12), 0)]).intersect(base.offset(-0.3));
+      const hasLine = !!v.line;
+      const raised = k.union([edge, stripes,
+        k.text(v.name, FONTS.block, S(36), hasLine ? S(10) : S(13), S(24), hasLine ? S(4) : 0, 0.05),
+        hasLine ? k.text(v.line, FONTS.block, S(26), S(4.6), S(25), S(-6.6), 0.05) : null].filter(Boolean)).intersect(base.offset(-0.3));
+      const b = base.bounds();
+      return { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: o ? 'Prints face up. Hang with cord through the head, or tie onto a trophy.' : 'Prints face up. Add a split ring through the head.' };
+    },
+  },
+
+  spark_plug: {
+    name: 'Spark plug keychain / ornament (name)', sku: 'BSFL-SPARK',
+    fields: [
+      { key: 'name', label: 'Name on the insulator', max: 10, def: 'DAVE', req: true },
+      { key: 'line', label: 'Small line (optional)', max: 14, def: 'GEARHEAD' },
+    ],
+    sizes: { key: 'Keychain 110 mm (4.3 in)', orn: 'Ornament / mirror hanger 150 mm (6 in)' },
+    colors: { 'White / Black': ['#f6f6f4', '#1d1d1d'], 'White / Red': ['#f6f6f4', '#c8102e'], 'White / Navy': ['#f6f6f4', '#1f3a93'], 'Silver / Black': ['#b8bcc2', '#1d1d1d'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Orange / Black': ['#e8731f', '#1d1d1d'] },
+    upper: true,
+    build(k, v, size) {
+      const o = size === 'orn', s = (o ? 150 : 110) / 118, S = x => x * s, T = o ? 3.0 : 2.8, R = 0.8;
+      const term = k.circle(S(7), S(-52), 0), neck = k.rrect(S(8), S(7), S(1), S(-46), 0);
+      const ins = k.rrect(S(58), S(22), S(5), S(-17), 0);
+      const hex = k.rrect(S(17), S(30), S(2.2), S(20.5), 0);
+      const thr = k.rrect(S(20), S(17), S(1.2), S(39), 0);
+      const tipC = k.rrect(S(5), S(3.6), S(0.6), S(50.5), 0);
+      const ground = k.stroke([[S(48), S(-7)], [S(56.5), S(-7)], [S(56.5), S(-2.6)]], S(3));
+      const hole = k.circle(o ? 2.6 : 2.4, S(-52.5), 0);
+      const base = k.union([term, neck, ins, hex, thr, tipC, ground]).subtract(hole);
+      const inner = base.offset(-0.3);
+      const edge = base.offset(-Math.max(S(1.2), 0.8), 'Round').subtract(base.offset(-Math.max(S(2.2), 1.7), 'Round')).subtract(k.circle(S(4.8), S(-52.5), 0)).subtract(k.rrect(S(14), S(40), 0, S(52), 0));
+      const ribs = k.union([S(-42), S(-38)].map(x => k.rrect(S(1.6), S(18), S(0.6), x, 0)));
+      const facets = k.union([S(17), S(24)].map(x => k.rrect(S(1.4), S(25), S(0.6), x, 0)));
+      const threads = k.union([0, 1, 2, 3, 4].map(i => k.stroke([[S(31.5 + 3.6 * i), S(-6)], [S(33.5 + 3.6 * i), S(6)]], S(1.2)))).intersect(thr.offset(-S(1.6)));
+      const hasLine = !!v.line;
+      const raised = k.union([edge, ribs, facets, threads,
+        k.text(v.name, FONTS.block, S(36), hasLine ? S(9.5) : S(13), S(-12), hasLine ? S(3) : 0, 0.05),
+        hasLine ? k.text(v.line, FONTS.block, S(34), S(4.4), S(-12), S(-6), 0.05) : null].filter(Boolean)).intersect(inner);
+      const b = base.bounds();
+      return { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: o ? 'Prints face up. Hang with cord through the terminal end.' : 'Prints face up. Add a split ring through the terminal end.' };
+    },
+  },
+
+  paint_palette: {
+    name: 'Art teacher paint palette magnet / ornament (name)', sku: 'BSFL-PALETTE',
+    fields: [
+      { key: 'name', label: 'Name', max: 14, def: 'Ms. Rivera', req: true },
+      { key: 'line', label: 'Small line (optional)', max: 18, def: 'Art Room' },
+    ],
+    sizes: { magnet: 'Magnet 150 mm (6 in), recesses for two 10 x 2 mm magnets', orn: 'Ornament 110 mm with hanging hole' },
+    colors: { 'Tan / Red': ['#d9b98c', '#c8102e'], 'White / Teal': ['#f6f6f4', '#0f8b8d'], 'White / Purple': ['#f6f6f4', '#5b2a86'], 'Tan / Black': ['#d9b98c', '#1d1d1d'], 'White / Red': ['#f6f6f4', '#c8102e'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Pink / Black': ['#f29bb7', '#1d1d1d'] },
+    build(k, v, size) {
+      const o = size === 'orn', s = (o ? 110 : 150) / 150, S = x => x * s, T = o ? 3.0 : 3.6, R = 1.0;
+      let shape = k.ellipse(S(70), S(48)).add(k.ellipse(S(40), S(34), S(34), S(10)));
+      shape = shape.subtract(k.circle(S(22), S(-70), S(-40))).offset(S(-3), 'Round').offset(S(3), 'Round');
+      const thumb = k.circle(S(8.5), S(-46), S(-14));
+      let base = shape.subtract(thumb);
+      if (o) base = base.subtract(k.circle(2.6, S(6), S(40)));
+      const blobAt = [[-44, 18, 7], [-24, 31, 7.5], [24, 32, 7.5], [46, 25, 7], [62, 8, 6.5]];
+      const blob = ([x, y, r], i) => k.circle(S(r), S(x), S(y)).add(k.circle(S(r * 0.55), S(x + (i % 2 ? 5 : -5)), S(y + r * 0.55)));
+      const hasLine = !!v.line;
+      const raised = k.union([shape.offset(-S(2), 'Round').subtract(shape.offset(-S(3.3), 'Round')), thumb.offset(S(2.6)).subtract(thumb.offset(S(1.4))),
+        ...blobAt.map(blob),
+        k.text(v.name, FONTS.script, S(86), hasLine ? S(18) : S(22), S(14), hasLine ? S(-2) : S(-6), 0.25),
+        hasLine ? k.text(v.line.toUpperCase(), FONTS.block, S(56), S(5.5), S(14), S(-24), 0.05) : null].filter(Boolean)).intersect(base.offset(-0.3));
+      const b = base.bounds();
+      const g = { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: o ? 'Prints face up. Hang with ribbon through the top hole.' : 'Prints face up. Glue two 10 x 2 mm magnets into the back recesses.' };
+      if (!o) g.solid = w => {
+        const { Manifold: M } = w;
+        let bb = M.extrude(base, T);
+        for (const [x, y] of [[S(-10), S(-14)], [S(40), S(-8)]]) bb = bb.subtract(M.cylinder(2.2, 5.15, 5.15, 48).translate([x, y, -0.01]));
+        return { base: bb, raised: M.extrude(raised, R).translate([0, 0, T]) };
+      };
+      return g;
+    },
+  },
+
+  tape_measure: {
+    name: 'Tape measure keychain / toolbox magnet (name + trade)', sku: 'BSFL-TAPE',
+    fields: [
+      { key: 'name', label: 'Name', max: 9, def: 'TONY', req: true },
+      { key: 'line', label: 'Trade / small line (optional)', max: 12, def: 'CARPENTER' },
+    ],
+    sizes: { key: 'Keychain 70 mm (2.75 in)', magnet: 'Toolbox magnet 110 mm (4.3 in), recesses for two 10 x 2 mm magnets' },
+    colors: { 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'Black / Yellow': ['#1d1d1d', '#f5c400'], 'Red / Black': ['#c8102e', '#1d1d1d'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Silver / Black': ['#b8bcc2', '#1d1d1d'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Black / Gold': ['#1d1d1d', '#c9a23f'] },
+    upper: true,
+    build(k, v, size) {
+      const m = size === 'magnet', s = (m ? 110 : 70) / 74, S = x => x * s, T = m ? 3.6 : 3.0, R = 0.8;
+      const caseC = k.rrect(S(56), S(54), S(12), S(-6), S(2));
+      const blade = k.rrect(S(24), S(9), S(1), S(30), S(-19.5));
+      const hook = k.rrect(S(3), S(14), S(0.8), S(41), S(-18));
+      const lug = k.circle(S(7), S(-30), S(26));
+      let base = k.union([caseC, blade, hook, m ? null : lug].filter(Boolean)).offset(S(-0.8), 'Round').offset(S(0.8), 'Round');
+      if (!m) base = base.subtract(k.circle(2.4, S(-31), S(27)));
+      const inner = base.offset(-0.3);
+      const ring = caseC.offset(-Math.max(S(1.6), 1), 'Round').subtract(caseC.offset(-Math.max(S(2.8), 1.9), 'Round'));
+      const ticks = k.union([0, 1, 2, 3, 4, 5].map(i => k.rrect(S(0.9), S(i % 2 ? 3.2 : 5.2), S(0.3), S(21.5 + 3.2 * i), S(-17.9 + (i % 2 ? 1 : 0)))));
+      const hasLine = !!v.line;
+      const raised = k.union([ring, ticks, k.circle(S(3.2), S(-6), S(-14)).subtract(k.circle(S(1.8), S(-6), S(-14))),
+        k.text(v.name, FONTS.block, S(42), hasLine ? S(12) : S(15), S(-6), hasLine ? S(9) : S(5), 0.05),
+        hasLine ? k.text(v.line, FONTS.block, S(40), S(4.6), S(-6), S(-3), 0.05) : null].filter(Boolean)).intersect(inner);
+      const b = base.bounds();
+      const g = { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: m ? 'Prints face up. Glue two 10 x 2 mm magnets into the back recesses.' : 'Prints face up. Add a split ring through the corner lug.' };
+      if (m) g.solid = w => {
+        const { Manifold: M } = w;
+        let bb = M.extrude(base, T);
+        for (const x of [S(-20), S(8)]) bb = bb.subtract(M.cylinder(2.2, 5.15, 5.15, 48).translate([x, S(2), -0.01]));
+        return { base: bb, raised: M.extrude(raised, R).translate([0, 0, T]) };
+      };
+      return g;
+    },
+  },
+
+  hard_hat: {
+    name: 'Hard hat magnet / keychain (name + trade)', sku: 'BSFL-HARDHAT',
+    fields: [
+      { key: 'name', label: 'Name', max: 10, def: 'BIG JIM', req: true },
+      { key: 'line', label: 'Trade / local on the brim (magnet only)', max: 18, def: 'IRONWORKER' },
+    ],
+    sizes: { magnet: 'Magnet 120 mm (4.7 in), recesses for two 10 x 2 mm magnets', key: 'Keychain 70 mm (2.75 in)' },
+    colors: { 'Yellow / Black': ['#f5c400', '#1d1d1d'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Blue / White': ['#2554c7', '#f6f6f4'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Green / White': ['#1e6b3a', '#f6f6f4'] },
+    upper: true,
+    build(k, v, size) {
+      const key = size === 'key', s = (key ? 70 : 120) / 120, S = x => x * s, T = key ? 3.0 : 3.6, R = key ? 0.8 : 1.0;
+      const dome = k.ellipse(S(46), S(42), 0, S(4)).intersect(k.rrect(S(100), S(50), 0, 0, S(29)));
+      const brim = k.rrect(S(120), S(14), S(4), S(4), S(-3));
+      const ridge = k.ellipse(S(9), S(48), 0, S(-1)).intersect(dome.offset(S(3.5)));
+      let base = k.union([dome, brim, ridge, key ? k.circle(S(7), 0, S(50)) : null].filter(Boolean)).offset(S(2), 'Round').offset(S(-2), 'Round');
+      if (key) base = base.subtract(k.circle(2.4, 0, S(51)));
+      const inner = base.offset(-0.3);
+      const edge = base.offset(-Math.max(S(1.6), 0.9), 'Round').subtract(base.offset(-Math.max(S(2.8), 1.9), 'Round')).subtract(key ? k.circle(S(9), 0, S(51)) : k.rrect(0.01, 0.01, 0));
+      const ribs = k.union([-1, 1].map(sg => k.stroke(k.arc(0, S(4), S(36), sg > 0 ? 62 : 106, sg > 0 ? 74 : 118, 6), Math.max(S(1.6), 0.9))));
+      const brimLine = k.rrect(S(104), Math.max(S(1.2), 0.8), S(0.5), S(4), S(4.6));
+      const hasLine = !!(v.line && !key);
+      const raised = k.union([edge, ribs, brimLine,
+        k.text(v.name, FONTS.block, S(62), S(14), 0, S(20), 0.05),
+        hasLine ? k.text(v.line, FONTS.block, S(90), S(5.5), S(4), S(-3), 0.05) : null].filter(Boolean)).intersect(inner);
+      const b = base.bounds();
+      const g = { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: key ? 'Prints face up. Add a split ring through the top lug.' : 'Prints face up. Glue two 10 x 2 mm magnets into the back recesses.' };
+      if (!key) g.solid = w => {
+        const { Manifold: M } = w;
+        let bb = M.extrude(base, T);
+        for (const x of [S(-20), S(20)]) bb = bb.subtract(M.cylinder(2.2, 5.15, 5.15, 48).translate([x, S(20), -0.01]));
+        return { base: bb, raised: M.extrude(raised, R).translate([0, 0, T]) };
+      };
+      return g;
+    },
+  },
+
+  bobber: {
+    name: 'Fishing bobber keychain / ornament (name)', sku: 'BSFL-BOBBER',
+    fields: [
+      { key: 'name', label: 'Name', max: 10, def: 'GRANDPA', req: true },
+      { key: 'line', label: 'Small line (optional)', max: 12, def: 'LAKE ERIE' },
+    ],
+    sizes: { key: 'Keychain 40 mm ball (62 mm tall)', orn: 'Ornament 60 mm ball (92 mm tall)' },
+    colors: { 'White / Red': ['#f6f6f4', '#c8102e'], 'White / Orange': ['#f6f6f4', '#e8731f'], 'White / Chartreuse': ['#f6f6f4', '#b5d334'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'White / Pink': ['#f6f6f4', '#f08cb4'], 'White / Navy': ['#f6f6f4', '#1f3a93'] },
+    upper: true,
+    build(k, v, size) {
+      const o = size === 'orn', s = o ? 1.5 : 1, S = x => x * s, T = o ? 3.0 : 2.8, R = 0.8, Rb = S(20);
+      const ball = k.circle(Rb);
+      const stem = k.rrect(S(4.2), S(12), S(1.2), 0, Rb + S(4));
+      const eye = k.circle(S(5), 0, Rb + S(11)), peg = k.rrect(S(4.2), S(8), S(1.4), 0, -Rb - S(2.5));
+      const hole = k.circle(o ? 2.6 : 2.4, 0, Rb + S(11));
+      const base = k.union([ball, stem, eye, peg]).offset(S(0.8), 'Round').offset(S(-0.8), 'Round').subtract(hole);
+      const inner = base.offset(-0.3);
+      const capY = S(4);
+      const cap = ball.offset(-S(1.2)).intersect(k.rrect(3 * Rb, Rb, 0, 0, capY + Rb / 2 + S(0.9)));
+      const rim = ball.offset(-S(0.5)).subtract(ball.offset(-S(1.4)));
+      const hasLine = !!v.line;
+      const raised = k.union([cap, rim, k.rrect(S(2), S(10), S(0.6), 0, Rb + S(3)),
+        k.text(v.name, FONTS.block, S(28), hasLine ? S(6.6) : S(8.5), 0, hasLine ? S(-3.4) : S(-6), 0.05),
+        hasLine ? k.text(v.line, FONTS.block, S(20), S(3.4), 0, S(-11.4), 0.05) : null].filter(Boolean)).intersect(inner);
+      const b = base.bounds();
+      return { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: o ? 'Prints face up. Hang with cord through the top eye.' : 'Prints face up. Add a split ring through the top eye.' };
+    },
+  },
 };
 
 // ---------- build ----------
@@ -2208,10 +2417,14 @@ function packList(key, size, qty) {
     garage_sign: size === 'mini' ? '' : `${x(4)} #10 x 1/2 in screws`,
     pet_bin: `${x(2)} 1 in foam mounting squares`,
     luggage_tag: pl(1, 'luggage tag strap'), golf_tag: pl(1, 'bag tag strap'),
-    coach_clipboard: size === 'mini' ? cord : '', love_lock: size === 'orn' ? cord : '',
+    coach_clipboard: size === 'mini' ? cord : '', love_lock: size === 'orn' ? cord : size === 'key' ? ring(1) : '',
     qr_sign: size === 'wall' ? strips(2) : '',
     whistle: size === 'orn' ? cord : ring(1), cat_bin: `${x(2)} 1 in foam mounting squares`,
     crayon: size === 'magnet' ? `${x(2)} 10 x 2 mm magnets (glue in back)` : size === 'key' ? ring(1) : cord,
+    bowling_pin: size === 'orn' ? cord : ring(1), spark_plug: size === 'orn' ? cord : ring(1), bobber: size === 'orn' ? cord : ring(1),
+    paint_palette: size === 'magnet' ? `${x(2)} 10 x 2 mm magnets (glue in back)` : cord,
+    tape_measure: size === 'magnet' ? `${x(2)} 10 x 2 mm magnets (glue in back)` : ring(1),
+    hard_hat: size === 'key' ? ring(1) : `${x(2)} 10 x 2 mm magnets (glue in back)`,
     wrench: size === 'key' ? ring(1) : '', locker: size === 'orn' ? cord : `${x(2)} 10 x 2 mm magnets (glue in back)`,
   };
   return m[key] || '';
@@ -2286,7 +2499,8 @@ async function makeBatch(entries, bed = 250, gap = 4, split = false) {
 
 const catalog = () => Object.entries(TEMPLATES).filter(([, t]) => !t.hidden).map(([key, t]) => ({ key, name: t.name, sku: t.sku, fields: t.fields, sizes: t.sizes, sizeLabel: t.sizeLabel || 'Size', colors: t.colors, opts: (t.opts || []).map(o => ({ key: o.key, label: o.label, choices: o.choices })), style: !!t.style, upper: !!t.upper, photo: !!t.photo }));
 // listing-specific SKUs that reuse another template
-const SKU_ALIAS = { 'BSFL-NICU': 'badge_buddy', 'BSFL-CARCLUB': 'plate', 'BSFL-FAMPLATE': 'garage_sign' };
+const SKU_ALIAS = { 'BSFL-NICU': 'badge_buddy', 'BSFL-CARCLUB': 'plate', 'BSFL-FAMPLATE': 'garage_sign',
+  'BSFL-PHARM': 'badge_buddy', 'BSFL-GRAD': 'cake_topper', 'BSFL-BRIDAL': 'name_keychain', 'BSFL-VLOCK': 'love_lock' };
 const bySku = sku => (sku && SKU_ALIAS[String(sku).toUpperCase().split('_')[0]]) || bySku0(sku);
 const bySku0 = sku => Object.keys(TEMPLATES).filter(k => sku && String(sku).toUpperCase().startsWith(TEMPLATES[k].sku)).sort((a, b) => TEMPLATES[b].sku.length - TEMPLATES[a].sku.length)[0];
 
