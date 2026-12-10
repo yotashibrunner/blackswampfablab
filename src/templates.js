@@ -2472,6 +2472,7 @@ const TEMPLATES = {
   },
 
   grid_labels: {
+    hidden: true, // pulled 12-10: label shelves differ between bin designs
     name: 'Gridfinity bin labels, inlaid text (set)', sku: 'BSFL-GRIDLBL', sizeLabel: 'Set', list: true,
     fields: [{ key: 'list', label: 'Labels, separated by commas (M3, M4, M5...)', max: 160, def: 'M3, M4, M5, M6, M8, WASHERS, NUTS, SPRINGS, FUSES, ZIP TIES, DRILL BITS, MISC', req: true }],
     sizes: { u1: 'Set of 12, 1-unit labels 36 x 11 mm', u2: 'Set of 8, 2-unit labels 78 x 11 mm' },
