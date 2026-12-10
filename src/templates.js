@@ -2287,6 +2287,213 @@ const TEMPLATES = {
         note: o ? 'Prints face up. Hang with cord through the top eye.' : 'Prints face up. Add a split ring through the top eye.' };
     },
   },
+  piston: {
+    name: 'Piston keychain / ornament (name + engine)', sku: 'BSFL-PISTON',
+    fields: [
+      { key: 'name', label: 'Name on the piston', max: 10, def: 'TONY', req: true },
+      { key: 'line', label: 'Small line (engine, year)', max: 12, def: '350 V8' },
+    ],
+    sizes: { key: 'Keychain 90 mm (3.5 in)', orn: 'Ornament / mirror hanger 130 mm (5 in)' },
+    colors: { 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Silver / Black': ['#b8bcc2', '#1d1d1d'], 'Black / Silver': ['#1d1d1d', '#c0c0c0'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Red / White': ['#c8102e', '#f6f6f4'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'] },
+    upper: true,
+    build(k, v, size) {
+      const o = size === 'orn', s = (o ? 130 : 90) / 90, S = x => x * s, T = o ? 3.0 : 2.8, R = 0.8;
+      // piston (crown up) on a connecting rod; the big end is the key ring hole
+      const body = k.poly([[S(-22), S(45)], [S(22), S(45)], [S(22), S(8)], [S(20), S(4)], [S(-20), S(4)], [S(-22), S(8)]]).offset(S(-2), 'Round').offset(S(2), 'Round');
+      const rod = k.poly([[S(-7), S(6)], [S(7), S(6)], [S(5), S(-28)], [S(-5), S(-28)]]);
+      const bigEnd = k.circle(S(11.5), 0, S(-33.5)), hole = k.circle(S(5.6), 0, S(-33.5));
+      const base = k.union([body, rod, bigEnd]).offset(S(1.2), 'Round').offset(S(-1.2), 'Round').subtract(hole);
+      const inner = base.offset(-0.3);
+      const edge = base.offset(-Math.max(S(1.3), 0.9), 'Round').subtract(base.offset(-Math.max(S(2.4), 1.9), 'Round'));
+      const rings = k.union([S(39.5), S(36.3), S(33.1)].map(y => k.rrect(S(38), S(1.3), S(0.5), 0, y)));
+      const rib = k.rrect(S(3), S(26), S(1.2), 0, S(-11));
+      const hasLine = !!v.line;
+      const raised = k.union([edge, rings, rib,
+        k.text(v.name, FONTS.block, S(36), hasLine ? S(11) : S(14), 0, hasLine ? S(21.5) : S(18.5), 0.05),
+        hasLine ? k.text(v.line, FONTS.block, S(32), S(4.6), 0, S(10.5), 0.05) : null].filter(Boolean)).intersect(inner);
+      const b = base.bounds();
+      return { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: o ? 'Prints face up. Hang with cord through the rod big end.' : 'Prints face up. Add a split ring through the rod big end.' };
+    },
+  },
+
+  level: {
+    name: 'Bubble level keychain / desk sign (name)', sku: 'BSFL-LEVEL',
+    fields: [
+      { key: 'name', label: 'Name', max: 12, def: "DAD'S", req: true },
+      { key: 'line', label: 'Small line (optional)', max: 16, def: 'WORKSHOP' },
+    ],
+    sizes: { key: 'Keychain 110 mm (4.3 in)', desk: 'Desk sign 220 mm (8.7 in) with stand' },
+    colors: { 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Black / Red': ['#1d1d1d', '#c8102e'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Silver / Black': ['#b8bcc2', '#1d1d1d'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Green / White': ['#1e6b3a', '#f6f6f4'], 'Black / White': ['#1d1d1d', '#f6f6f4'] },
+    upper: true,
+    build(k, v, size) {
+      const d = size === 'desk', s = (d ? 220 : 110) / 110, S = x => x * s, T = d ? 4.0 : 2.8, R = d ? 1.0 : 0.8;
+      const L = S(110), Hh = S(26);
+      let base = k.rrect(L, Hh, S(3));
+      if (!d) base = base.subtract(k.circle(2.4, -L / 2 + S(6), 0));
+      const inner = base.offset(-0.3);
+      // end caps, vial window (open frame) with a bubble and two marks
+      const vx = S(-24);
+      const caps = k.union([k.rrect(S(7), Hh, S(3)).translate([L / 2 - S(3.5), 0]), d ? k.rrect(S(7), Hh, S(3)).translate([-L / 2 + S(3.5), 0]) : k.rrect(S(7), Hh, S(3)).translate([-L / 2 + S(3.5), 0]).subtract(k.circle(4.4, -L / 2 + S(6), 0))]);
+      const vial = k.rrect(S(26), S(11), S(5.5), vx, 0).subtract(k.rrect(S(23), S(8), S(4), vx, 0));
+      const bubble = k.ellipse(S(4.2), S(2.4), vx, 0), marks = k.union([k.rrect(S(1), S(8), 0, vx - S(6), 0), k.rrect(S(1), S(8), 0, vx + S(6), 0)]);
+      const edge = k.ring(L, Hh, S(3), S(1.1), Math.max(S(0.9), 0.8));
+      const hasLine = !!v.line, tx = S(19), tw = S(56);
+      const raised = k.union([edge, caps, vial, bubble, marks,
+        k.text(v.name, FONTS.block, tw, hasLine ? S(9.5) : S(13), tx, hasLine ? S(3.2) : 0, 0.05),
+        hasLine ? k.text(v.line, FONTS.block, tw * 0.9, S(4.2), tx, S(-6.6), 0.05) : null].filter(Boolean)).intersect(inner);
+      const g = { base, raised, T, R, W: L, H: Hh,
+        note: d ? 'Prints face up; the stand prints flat next to it. Slide the sign into the stand slot.' : 'Prints face up. Add a split ring through the end hole.' };
+      if (d) g.stand = S(90);
+      return g;
+    },
+  },
+
+  tooth_badge: {
+    name: 'Tooth badge buddy (dental assistant / hygienist)', sku: 'BSFL-TOOTH',
+    fields: [
+      { key: 'title', label: 'Big title (RDH, CDA, DDS)', max: 6, def: 'RDH', req: true },
+      { key: 'sub', label: 'Second line (name)', max: 12, def: 'Ashley' },
+    ],
+    sizes: { std: 'Tooth badge buddy 52 x 60 mm, clips behind your ID' },
+    colors: { 'White / Teal': ['#f4f4f2', '#0f8b8d'], 'White / Navy': ['#f4f4f2', '#1f3a93'], 'White / Pink': ['#f4f4f2', '#f08cb4'], 'White / Purple': ['#f4f4f2', '#5b2a86'], 'White / Black': ['#f4f4f2', '#1d1d1d'], 'White / Red': ['#f4f4f2', '#c8102e'], 'White / Gold': ['#f4f4f2', '#c9a23f'], 'Teal / White': ['#0f8b8d', '#f4f4f2'] },
+    build(k, v) {
+      const T = 1.8, R = 0.6;
+      const crown = k.union([k.circle(13.5, -11.5, 13.5), k.circle(13.5, 11.5, 13.5), k.rrect(50, 30, 10, 0, 3)]);
+      const roots = k.union([k.stroke([[-12, -8], [-11, -26]], 13), k.stroke([[12, -8], [11, -26]], 13)]);
+      let base = crown.add(roots).offset(2.5, 'Round').offset(-2.5, 'Round');
+      base = base.subtract(k.rrect(15, 3.6, 1.8, 0, 18.5)); // badge reel / clip slot
+      const inner = base.offset(-0.3);
+      const edge = base.offset(-1.0, 'Round').subtract(base.offset(-2.0, 'Round')).subtract(k.rrect(19, 7.6, 3.8, 0, 18.5));
+      const hasSub = !!v.sub;
+      const raised = k.union([edge,
+        k.text(v.title.toUpperCase(), FONTS.block, 38, hasSub ? 12 : 15, 0, hasSub ? 6 : 3, 0.05),
+        hasSub ? k.text(v.sub, FONTS.block, 36, 5.2, 0, -5.2, 0.06) : null].filter(Boolean)).intersect(inner);
+      const b = base.bounds();
+      return { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: 'Prints face up. Thread the badge reel or clip strap through the top slot, card behind.' };
+    },
+  },
+
+  lure: {
+    name: 'Fishing lure (crankbait) keychain / ornament (name)', sku: 'BSFL-LURE',
+    fields: [
+      { key: 'name', label: 'Name', max: 10, def: 'PAPA', req: true },
+      { key: 'line', label: 'Small line (optional)', max: 14, def: 'WALLEYE CREW' },
+    ],
+    sizes: { key: 'Keychain 105 mm (4 in)', orn: 'Ornament / tackle box tag 145 mm (5.7 in)' },
+    colors: { 'Gold / Black': ['#c9a23f', '#1d1d1d'], 'Chartreuse / Black': ['#b5d334', '#1d1d1d'], 'White / Red': ['#f6f6f4', '#c8102e'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Silver / Black': ['#b8bcc2', '#1d1d1d'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Purple / White': ['#5b2a86', '#f6f6f4'] },
+    upper: true,
+    build(k, v, size) {
+      const o = size === 'orn', s = (o ? 145 : 105) / 105, S = x => x * s, T = o ? 3.0 : 2.8, R = 0.8;
+      // body: tapered fish (nose at -x), diving lip at the nose, tail eye at +x
+      const pts = [];
+      for (let i = 0; i <= 40; i++) { const t = i / 40, x = -38 + 76 * t, r = 13.5 * Math.pow(Math.sin(Math.PI * Math.min(t * 1.08 + 0.02, 1)), 0.7) + 2.2 * t; pts.push([S(x), S(r)]); }
+      const body = k.poly([...pts, ...pts.slice().reverse().map(([x, y]) => [x, -y])]).offset(S(1.5), 'Round');
+      const lip = k.poly([[S(-34), S(5)], [S(-34), S(-7)], [S(-50), S(-13)], [S(-53), S(-7)]]).offset(S(1.2), 'Round');
+      const tieC = [S(-49), S(-9.6)];
+      const tail = k.circle(S(4.6), S(43), 0).add(k.rrect(S(8), S(4.6), S(1.5), S(39), 0));
+      const hole = k.circle(o ? 2.6 : 2.4, S(43), 0);
+      const base = k.union([body, lip, tail]).offset(S(0.8), 'Round').offset(S(-0.8), 'Round').subtract(hole).subtract(k.circle(S(1.4), ...tieC));
+      const inner = base.offset(-0.3);
+      const edge = body.offset(-Math.max(S(1.1), 0.8), 'Round').subtract(body.offset(-Math.max(S(2.1), 1.7), 'Round'));
+      const eye = k.circle(S(4), S(-26), S(2.5)).subtract(k.circle(S(1.8), S(-26), S(2.5))).add(k.circle(S(1.1), S(-26), S(2.5)));
+      const gill = k.stroke(k.arc(S(-32), S(0), S(13), -38, 38, 16), S(1.3));
+      const hasLine = !!v.line;
+      const raised = k.union([edge, eye, gill,
+        k.text(v.name, FONTS.block, S(38), hasLine ? S(9.5) : S(12), S(4), hasLine ? S(3) : 0, 0.05),
+        hasLine ? k.text(v.line, FONTS.block, S(30), S(3.6), S(4), S(-5.6), 0.05) : null].filter(Boolean)).intersect(inner);
+      const b = base.bounds();
+      return { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: o ? 'Prints face up. Hang with cord through the tail eye.' : 'Prints face up. Add a split ring through the tail eye.' };
+    },
+  },
+
+  rolling_pin: {
+    name: 'Rolling pin kitchen sign / magnet (name + line)', sku: 'BSFL-RPIN',
+    fields: [
+      { key: 'name', label: "Name (GRANDMA'S, NONNA'S)", max: 14, def: "GRANDMA'S", req: true },
+      { key: 'line', label: 'Small line (KITCHEN, EST. 1975)', max: 22, def: 'KITCHEN EST. 1975' },
+    ],
+    sizes: { magnet: 'Fridge magnet 150 mm (6 in)', sign: 'Wall sign 300 mm (12 in)' },
+    colors: { 'White / Red': ['#f6f6f4', '#c8102e'], 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Tan / Brown': ['#d8b98a', '#5a3a22'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Navy': ['#f6f6f4', '#1f3a93'], 'Pink / White': ['#f29bb7', '#f6f6f4'], 'Sage / White': ['#9caf88', '#f6f6f4'], 'Red / White': ['#c8102e', '#f6f6f4'] },
+    upper: true,
+    build(k, v, size) {
+      const sg = size === 'sign', s = (sg ? 300 : 150) / 156, S = x => x * s, T = sg ? 4.0 : 3.0, R = sg ? 1.0 : 0.8;
+      const barrel = k.rrect(S(100), S(32), S(5));
+      const handles = k.union([-1, 1].map(d => k.union([k.rrect(S(18), S(10), S(4), d * S(58), 0), k.ellipse(S(9), S(7.5), d * S(68.5), 0)])));
+      const base = barrel.add(handles).offset(S(0.8), 'Round').offset(S(-0.8), 'Round');
+      const inner = base.offset(-0.3);
+      const edge = barrel.offset(-Math.max(S(1.2), 0.9)).subtract(barrel.offset(-Math.max(S(2.2), 1.8)));
+      const knobs = k.union([-1, 1].map(d => k.ellipse(S(5.6), S(4.2), d * S(68.5), 0)));
+      const hasLine = !!v.line;
+      const raised = k.union([edge, knobs,
+        k.text(v.name, FONTS.block, S(86), hasLine ? S(13) : S(18), 0, hasLine ? S(4.6) : 0, 0.05),
+        hasLine ? k.text(v.line, FONTS.block, S(80), S(5.2), 0, S(-9.2), 0.05) : null].filter(Boolean)).intersect(inner);
+      const g = { base, raised, T, R, W: S(156), H: S(32),
+        note: sg ? 'Prints face up. Hang with the included adhesive strips.' : 'Prints face up. Glue two 10 x 2 mm magnets into the back recesses.' };
+      if (!sg) g.solid = w => {
+        const { Manifold: M } = w;
+        let bb = M.extrude(base, T);
+        for (const x of [S(-30), S(30)]) bb = bb.subtract(M.cylinder(2.2, 5.15, 5.15, 48).translate([x, 0, -0.01]));
+        return { base: bb, raised: M.extrude(raised, R).translate([0, 0, T]) };
+      };
+      return g;
+    },
+  },
+
+  hockey_stick: {
+    name: 'Hockey stick keychain / ornament (name + number)', sku: 'BSFL-HOCKEY',
+    fields: [
+      { key: 'name', label: 'Name', max: 12, def: 'JACKSON', req: true },
+      { key: 'number', label: 'Number (optional)', max: 3, def: '19' },
+    ],
+    sizes: { key: 'Keychain 115 mm (4.5 in)', orn: 'Ornament / bag tag 160 mm (6.3 in)' },
+    colors: { 'Black / White': ['#1d1d1d', '#f6f6f4'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Red': ['#f6f6f4', '#c8102e'], 'White / Navy': ['#f6f6f4', '#1f3a93'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Royal / White': ['#2554c7', '#f6f6f4'], 'Green / White': ['#1e6b3a', '#f6f6f4'], 'Orange / Black': ['#e8731f', '#1d1d1d'] },
+    upper: true,
+    build(k, v, size) {
+      const o = size === 'orn', s = (o ? 160 : 115) / 115, S = x => x * s, T = o ? 3.0 : 2.8, R = 0.8;
+      const shaft = k.rrect(S(84), S(13), S(3), S(-15.5), S(6));
+      const hosel = k.poly([[S(20), S(12.5)], [S(28), S(12.5)], [S(40), S(-6)], [S(28), S(-6)]]);
+      const blade = k.rrect(S(34), S(15), S(7), S(43), S(-6.5)).add(k.rrect(S(14), S(15), S(2), S(33), S(-6.5))).add(k.ellipse(S(5), S(6.5), S(57.5), S(-3)));
+      const hole = k.circle(o ? 2.6 : 2.4, S(-52), S(6));
+      const base = k.union([shaft, hosel, blade]).offset(S(1.5), 'Round').offset(S(-1.5), 'Round').subtract(hole);
+      const inner = base.offset(-0.3);
+      const edge = base.offset(-Math.max(S(1.1), 0.8), 'Round').subtract(base.offset(-Math.max(S(2.1), 1.7), 'Round'));
+      const tape = k.union([0, 1, 2].map(i => k.rrect(S(1.4), S(9), S(0.5), S(-45) + i * S(3), S(6))));
+      const bladeTape = k.union([0, 1, 2, 3].map(i => k.rrect(S(1.4), S(9.5), S(0.5), S(46) + i * S(3.2), S(-6.5))));
+      const raised = k.union([edge, tape, bladeTape,
+        k.text(v.name, FONTS.block, S(56), S(7.2), S(-7), S(6), 0.05),
+        v.number ? k.text(v.number, FONTS.block, S(13), S(8), S(36), S(-6.3), 0.05) : null].filter(Boolean)).intersect(inner);
+      const b = base.bounds();
+      return { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
+        note: o ? 'Prints face up. Hang with cord through the end hole, or strap it to a hockey bag.' : 'Prints face up. Add a split ring through the end hole.' };
+    },
+  },
+
+  grid_labels: {
+    name: 'Gridfinity bin labels, inlaid text (set)', sku: 'BSFL-GRIDLBL', sizeLabel: 'Set', list: true,
+    fields: [{ key: 'list', label: 'Labels, separated by commas (M3, M4, M5...)', max: 160, def: 'M3, M4, M5, M6, M8, WASHERS, NUTS, SPRINGS, FUSES, ZIP TIES, DRILL BITS, MISC', req: true }],
+    sizes: { u1: 'Set of 12, 1-unit labels 36 x 11 mm', u2: 'Set of 8, 2-unit labels 78 x 11 mm' },
+    colors: { 'White / Black': ['#f6f6f4', '#1d1d1d'], 'Black / White': ['#1d1d1d', '#f6f6f4'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'Red / White': ['#c8102e', '#f6f6f4'], 'Navy / White': ['#1f2a44', '#f6f6f4'], 'Orange / Black': ['#e8731f', '#1d1d1d'], 'Gray / Black': ['#8a8d91', '#1d1d1d'] },
+    upper: true,
+    build(k, v, size) {
+      const two = size === 'u2', n = two ? 8 : 12, tw = two ? 78 : 36, th = 11, T = 1.2;
+      const words = String(v.list || '').split(',').map(x => x.trim()).filter(Boolean);
+      const list = Array.from({ length: n }, (_, i) => words[i % Math.max(words.length, 1)] || '');
+      const cols = two ? 2 : 3, dx = tw + 4, dy = th + 4, rows = Math.ceil(n / cols);
+      const bases = [], raised = [];
+      list.forEach((w, i) => {
+        const cx = (i % cols - (cols - 1) / 2) * dx, cy = ((rows - 1) / 2 - Math.floor(i / cols)) * dy;
+        bases.push(k.rrect(tw, th, 1.5, cx, cy));
+        const t = k.text(w, FONTS.block, tw - 4, 6.4, cx, cy, 0.08); if (t) raised.push(t);
+      });
+      const base = k.union(bases), r = k.union(raised) || k.circle(0.01), b = base.bounds();
+      return { base, raised: r, T, R: 0, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1], solid: w => inlaySolid(w, base, r, T),
+        note: 'Prints FACE DOWN as a full set: text is inlaid flush (part 2 is the first 0.6 mm). Drop each label into the label shelf of a standard Gridfinity bin.' };
+    },
+  },
+
 };
 
 // ---------- build ----------
@@ -2428,6 +2635,9 @@ function packList(key, size, qty) {
     paint_palette: size === 'magnet' ? `${x(2)} 10 x 2 mm magnets (glue in back)` : cord,
     tape_measure: size === 'magnet' ? `${x(2)} 10 x 2 mm magnets (glue in back)` : ring(1),
     hard_hat: size === 'key' ? ring(1) : `${x(2)} 10 x 2 mm magnets (glue in back)`,
+    piston: size === 'orn' ? cord : ring(1), lure: size === 'orn' ? cord : ring(1), hockey_stick: size === 'orn' ? cord : ring(1),
+    level: size === 'key' ? ring(1) : '', tooth_badge: '', grid_labels: '',
+    rolling_pin: size === 'sign' ? strips(2) : `${x(2)} 10 x 2 mm magnets (glue in back)`,
     wrench: size === 'key' ? ring(1) : '', locker: size === 'orn' ? cord : `${x(2)} 10 x 2 mm magnets (glue in back)`,
   };
   return m[key] || '';
@@ -2510,7 +2720,8 @@ async function makeBatch(entries, bed = 250, gap = 4, split = false, opts = {}) 
 const catalog = () => Object.entries(TEMPLATES).filter(([, t]) => !t.hidden).map(([key, t]) => ({ key, name: t.name, sku: t.sku, fields: t.fields, sizes: t.sizes, sizeLabel: t.sizeLabel || 'Size', colors: t.colors, opts: (t.opts || []).map(o => ({ key: o.key, label: o.label, choices: o.choices })), style: !!t.style, upper: !!t.upper, photo: !!t.photo }));
 // listing-specific SKUs that reuse another template
 const SKU_ALIAS = { 'BSFL-NICU': 'badge_buddy', 'BSFL-CARCLUB': 'plate', 'BSFL-FAMPLATE': 'garage_sign',
-  'BSFL-PHARM': 'badge_buddy', 'BSFL-GRAD': 'cake_topper', 'BSFL-BRIDAL': 'name_keychain', 'BSFL-VLOCK': 'love_lock' };
+  'BSFL-PHARM': 'badge_buddy', 'BSFL-GRAD': 'cake_topper', 'BSFL-BRIDAL': 'name_keychain', 'BSFL-VLOCK': 'love_lock',
+  'BSFL-CNA': 'badge_buddy', 'BSFL-GROOM': 'name_keychain', 'BSFL-FIRSTCAR': 'spark_plug' };
 const bySku = sku => (sku && SKU_ALIAS[String(sku).toUpperCase().split('_')[0]]) || bySku0(sku);
 const bySku0 = sku => Object.keys(TEMPLATES).filter(k => sku && String(sku).toUpperCase().startsWith(TEMPLATES[k].sku)).sort((a, b) => TEMPLATES[b].sku.length - TEMPLATES[a].sku.length)[0];
 
