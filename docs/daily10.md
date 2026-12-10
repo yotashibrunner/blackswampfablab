@@ -30,7 +30,7 @@ The goal is 10 new Etsy listings a day (sized for 2 printers; go to 20/day once 
 - Parked, do not build: lithophanes, light boxes, QR signs, cookie cutters, camping gimmicks, anything with assembly.
 
 ## Backlog (top = next)
-- [ ] Nurse / medical badge buddy variants (listing on badge_buddy): RT done 12-07, NICU done 12-08, pharm tech done 12-09; next CNA, rad tech
+- [ ] Nurse / medical badge buddy variants (listing on badge_buddy): RT done 12-07, NICU done 12-08, pharm tech done 12-09, CNA done 12-10; next rad tech, surgical tech
 - [ ] Dog leash / pet name wall sign (name + paw). Note: flat in-plane hooks can't hold a leash against the wall; needs a standoff design or skip
 - [ ] Gender reveal / baby shower cake topper, listing on cake_topper
 - [ ] Bachelorette "Last Rodeo"-style topper, listing on cake_topper
@@ -63,18 +63,19 @@ The goal is 10 new Etsy listings a day (sized for 2 printers; go to 20/day once 
 - [ ] [twist] Wrench sign "Papa's Garage" Father's Day listing (wrench, queue Apr 2027)
 - [ ] [twist] Locker magnet team packs for spring sports (locker, queue Feb 2027: softball, baseball, track)
 - [ ] [twist] Whistle ornament for gym / PE teachers (whistle, teacher appreciation May 2027)
-- [ ] Groomsman name keychain listing (name_keychain sub line "GROOMSMAN"; bridesmaid listing went out 12-09)
-- [ ] [unique] Walleye / fishing lure keychain with name (bobber spin-off; Lake Erie walleye run, list by Feb 2027)
-- [ ] [unique] Piston keychain with name + engine size (spark plug spin-off; car guy crowd bought the plate ornament)
-- [ ] [twist] Spark plug "First Car 2027" ornament for new drivers (spark_plug orn listing; spin-off of the plate ornament, our seller)
 - [ ] [unique] Ratchet / socket keychain with name (wrench spin-off, trades)
-- [ ] [unique] Bubble level desk sign "Dad's Workshop", bubble in 2nd color (trades, Father's Day queue Apr 2027)
+- [ ] [twist] Bubble level desk sign "Dad's Workshop" Father's Day listing (level template desk size exists since 12-10; queue Apr 2027)
 - [ ] [twist] Hard hat apprenticeship graduation magnets, bulk for union locals (hard_hat, apprentice grads May-Jun 2027)
-- [ ] [unique] Tooth-shaped badge buddy for dental assistants / hygienists (badge_buddy spin-off)
 - [ ] [twist] Bowling pin team sets for league banquets, qty pricing (bowling_pin, banquet season Apr-May 2027)
-- [ ] [twist] Gridfinity bin label tabs with custom text (our Gridfinity 3x2 bin is the top-viewed listing, cable labels got a favorite)
+- [ ] [twist] Hockey stick team packs for end-of-season banquets, qty pricing (hockey_stick, list by early Mar 2027)
+- [ ] [unique] Lacrosse stick keychain with name + number (hockey_stick spin-off; spring sports, list by Feb 2027)
+- [ ] [twist] Crankbait lure "Gone Fishing" Father's Day listing (lure, queue Apr 2027)
+- [ ] [twist] Tooth ornament / magnet for pediatric dental offices, bulk give-aways (tooth_badge spin-off, new size)
+- [ ] [twist] Gridfinity label packs by theme: electronics, sewing, fishing tackle (grid_labels listings, if GRIDLBL gets views)
+- [ ] [twist] Piston "Car club / cruise night" dash plaque, bulk for car shows (piston, car show season May 2027)
 
 ## Done
+- 2026-12-10 (for 12-11): piston keychain [unique], bubble level keychain / desk sign [unique], tooth badge buddy (BSFL-TOOTH) [unique], crankbait lure keychain [unique], rolling pin kitchen magnet / sign [unique], hockey stick keychain [unique], Gridfinity bin labels set (BSFL-GRIDLBL, inlaid) [twist], groomsman name keychain (BSFL-GROOM), CNA badge buddy (BSFL-CNA), First Car 2027 spark plug ornament (BSFL-FIRSTCAR). Plate: 1 plate, 10 pieces, ~71 g, AMS 1 Black / 2 Gold / 3 White / 4 Red. Drafts: none; the Desktop DAILY 10 folder is still not connected to this task (access prompt left pending on the PC again), so no photos could be read and the files were not written to Desktop. Desktop shows only 2026-12-07 and 2026-12-08 folders.
 - 2026-12-09 listed from photos (14): paint palette, hard hat, tape measure, spark plug, bowling pin, bobber, pharm tech (BSFL-PHARM), grad topper (BSFL-GRAD), birthday topper (BSFL-TOPPER-BDAY), bridesmaid (BSFL-BRIDAL), Valentine love lock keychain (BSFL-VLOCK), EST sign, table numbers, place cards. Table numbers and place cards with qty > 1: buyer messages the list; check before printing (system prints the same text qty times). Etsy tags max 20 chars.
 - 2026-12-09 (for 12-10): bowling pin keychain [unique], spark plug keychain [unique], art teacher paint palette magnet [unique], tape measure keychain / toolbox magnet [unique], hard hat magnet [unique], fishing bobber keychain [unique], pharmacy tech badge buddy (BSFL-PHARM), graduation 2027 cake topper (BSFL-GRAD), bridesmaid name keychain (BSFL-BRIDAL), Valentine love lock keychain (BSFL-VLOCK, new love_lock key size). Plates: 6 sets, ~118 g. Etsy stats (30 days): 70 visits, 2 orders (license plate ornament $15.29, name ornament $12.99); Gridfinity 3x2 bin most viewed (35); cable labels 1 favorite. Drafts: none; the Desktop DAILY 10 folder is still not connected to this task (access prompt left pending on the PC), so photos couldn't be read and the files weren't written to Desktop.
 - 2026-12-08 listed from photos: reserved, baby stats, family plate (BSFL-FAMPLATE), wrench, locker, cat bin, NICU (BSFL-NICU), ball marker (set of 2), car club keychain (BSFL-CARCLUB). Etsy titles: max 3 all-caps words, 140 chars; option names max 20 chars.
