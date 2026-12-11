@@ -30,19 +30,18 @@ The goal is 10 new Etsy listings a day (sized for 2 printers; go to 20/day once 
 - Parked, do not build: lithophanes, light boxes, QR signs, cookie cutters, camping gimmicks, anything with assembly.
 
 ## Backlog (top = next)
-- [ ] Nurse / medical badge buddy variants (listing on badge_buddy): RT done 12-07, NICU done 12-08, pharm tech done 12-09, CNA done 12-10; next rad tech, surgical tech
+- [ ] Nurse / medical badge buddy variants (listing on badge_buddy): RT done 12-07, NICU done 12-08, pharm tech done 12-09, CNA done 12-10, rad tech done 12-11; next surgical tech, sonographer
 - [ ] Dog leash / pet name wall sign (name + paw). Note: flat in-plane hooks can't hold a leash against the wall; needs a standoff design or skip
 - [ ] Gender reveal / baby shower cake topper, listing on cake_topper
 - [ ] Bachelorette "Last Rodeo"-style topper, listing on cake_topper
 - [ ] Anniversary sign (names + years)
 - [ ] Wedding hashtag sign + stand
 - [ ] Wedding sign "Unplugged ceremony" / "Cards & gifts" (fixed text + names)
-- [ ] Hunting / fishing camp sign, plate style (garage_sign listing)
+- [ ] Fishing camp / lake house sign, plate style (garage_sign listing; deer camp done 12-11)
 - [ ] Man cave / bar sign, plate style (garage_sign listing)
 - [ ] Locker name tag / magnet (name + number)
 - [ ] Hockey / baseball / soccer specific jersey listings (jersey)
 - [ ] Senior night 2027 ornament / plaque
-- [ ] Cheer / dance bag tag (luggage_tag listing)
 - [ ] Classroom welcome sign (teacher name + grade)
 - [ ] Wi-Fi password sign — NO (QR parked); a plain-text Wi-Fi sign is fine
 - [ ] Kitchen sign "Est." variant for grandparents ("Grandma's Kitchen")
@@ -63,18 +62,24 @@ The goal is 10 new Etsy listings a day (sized for 2 printers; go to 20/day once 
 - [ ] [twist] Wrench sign "Papa's Garage" Father's Day listing (wrench, queue Apr 2027)
 - [ ] [twist] Locker magnet team packs for spring sports (locker, queue Feb 2027: softball, baseball, track)
 - [ ] [twist] Whistle ornament for gym / PE teachers (whistle, teacher appreciation May 2027)
-- [ ] [unique] Ratchet / socket keychain with name (wrench spin-off, trades)
 - [ ] [twist] Bubble level desk sign "Dad's Workshop" Father's Day listing (level template desk size exists since 12-10; queue Apr 2027)
 - [ ] [twist] Hard hat apprenticeship graduation magnets, bulk for union locals (hard_hat, apprentice grads May-Jun 2027)
 - [ ] [twist] Bowling pin team sets for league banquets, qty pricing (bowling_pin, banquet season Apr-May 2027)
 - [ ] [twist] Hockey stick team packs for end-of-season banquets, qty pricing (hockey_stick, list by early Mar 2027)
-- [ ] [unique] Lacrosse stick keychain with name + number (hockey_stick spin-off; spring sports, list by Feb 2027)
 - [ ] [twist] Crankbait lure "Gone Fishing" Father's Day listing (lure, queue Apr 2027)
 - [ ] [twist] Tooth ornament / magnet for pediatric dental offices, bulk give-aways (tooth_badge spin-off, new size)
 - [ ] [twist] Gridfinity label packs by theme: electronics, sewing, fishing tackle (grid_labels listings, if GRIDLBL gets views)
 - [ ] [twist] Piston "Car club / cruise night" dash plaque, bulk for car shows (piston, car show season May 2027)
+- [ ] [unique] Lineman utility pole keychain (pole + crossarm + insulators, name on the pole; Lineman Appreciation Day Apr 18, list by early Mar 2027)
+- [ ] [unique] Tire keychain with name on the sidewall, raised white letters (car guys; shift knob / piston spin-off)
+- [ ] [unique] Drumstick pair keychain with name (drummers, band directors; no one sells a printed 2-color pair)
+- [ ] [twist] Fire hydrant bulk packs for fire academy graduations, qty pricing (hydrant, if BSFL-HYDRANT gets views)
+- [ ] [twist] Shotgun shell groomsman / hunting party sets, qty pricing (shotgun_shell; wedding season 2027)
+- [ ] [twist] Grill spatula "Pitmaster" magnets for BBQ competition teams + Father's Day listing (spatula, queue Apr 2027)
+- [ ] [twist] Cornhole league trophy packs, qty pricing (cornhole; league season Apr-Sep 2027)
 
 ## Done
+- 2026-12-11 (for 12-12): ratchet keychain with 10MM head (BSFL-RATCHET) [unique], shift knob gear-pattern keychain (BSFL-SHIFT, 4/5/6-speed option) [unique], shotgun shell keychain, key ring through the primer (BSFL-SHELL) [unique], fire hydrant keychain (BSFL-HYDRANT) [unique], cornhole board keychain, board hole = key ring hole (BSFL-CORNHOLE) [unique], grill spatula magnet / keychain (BSFL-GRILL) [unique], lacrosse stick keychain / bag tag (BSFL-LAX) [unique], rad tech badge buddy (BSFL-RADTECH), cheer bag tag (BSFL-CHEER, luggage_tag), deer camp plate sign (BSFL-HUNTCAMP, garage_sign). Plate: 1 plate, 11 pieces (incl. stand), ~129 g, AMS 1 Black / 2 Gold / 3 White / 4 Red. Drafts: none (no photos in DAILY 10\2026-12-11\photos yet). Etsy stats not checked this run. Pickleball skipped (parked 12-06). Files in DAILY 10\2026-12-12.
 - 2026-12-10 listed from photos (9): piston, first car spark plug (BSFL-FIRSTCAR), groomsman (BSFL-GROOM), CNA (BSFL-CNA), tooth badge (BSFL-TOOTH), lure, hockey stick, bubble level (keychain / desk sign $22.99), rolling pin (magnet / wall sign $26.99). 73 active. Etsy: personalization instructions allow max 1 capital letter (use 'e.g. name / line'); add variation options by clicking the field + the Add button (Return and JS adds don't stick), add before deleting.
 - 2026-12-10: Gridfinity bin labels pulled (hidden, not listed): label shelves differ between bin designs. Don't suggest standalone Gridfinity labels again.
 - 2026-12-10 (for 12-11): piston keychain [unique], bubble level keychain / desk sign [unique], tooth badge buddy (BSFL-TOOTH) [unique], crankbait lure keychain [unique], rolling pin kitchen magnet / sign [unique], hockey stick keychain [unique], Gridfinity bin labels set (BSFL-GRIDLBL, inlaid) [twist], groomsman name keychain (BSFL-GROOM), CNA badge buddy (BSFL-CNA), First Car 2027 spark plug ornament (BSFL-FIRSTCAR). Plate: 1 plate, 10 pieces, ~71 g, AMS 1 Black / 2 Gold / 3 White / 4 Red. Drafts: none (no new photo folders). Eric granted the Desktop DAILY 10 folder later that night; files written to DAILY 10\2026-12-11. Future runs write there directly.
