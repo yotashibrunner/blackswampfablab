@@ -2658,7 +2658,7 @@ const TEMPLATES = {
       mesh = mesh.offset(-0.35, 'Round').offset(0.35, 'Round'); // drop slivers at the frame
       const tape = k.union([0, 1, 2].map(i => k.rrect(S(1.4), S(8), S(0.5), S(-46) + i * S(3), 0)));
       const raised = k.union([edge, mesh, num, tape,
-        k.text(v.name, FONTS.block, S(48), S(6.6), S(-13), 0, 0.05)].filter(Boolean)).intersect(inner);
+        (t => t && t.offset(0.22, 'Round'))(k.text(v.name, FONTS.block, S(48), S(7.2), S(-13), 0, 0.05))].filter(Boolean)).intersect(inner); // bolder: thin strokes printed rough
       const b = base.bounds();
       return { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
         note: o ? 'Prints face up. Hang with cord through the end hole, or strap it to a lacrosse bag.' : 'Prints face up. Add a split ring through the end hole.' };
@@ -2738,8 +2738,8 @@ const TEMPLATES = {
       const edge = base.offset(-Math.max(S(1.4), 0.8), 'Round').subtract(base.offset(-Math.max(S(2.8), 1.7), 'Round'));
       const hasLine = !!v.line, tx = S(26), tw = S(54);
       const raised = k.union([edge, k.rrect(S(3), S(12), S(1.5), S(58), 0),
-        k.text(v.name, FONTS.block, tw, hasLine ? S(8) : S(11), tx, hasLine ? S(3) : 0, 0.05),
-        hasLine ? k.text(v.line, FONTS.block, tw * 0.8, S(3.8), tx, S(-4.9), 0.05) : null].filter(Boolean)).intersect(inner);
+        k.text(v.name, FONTS.block, tw, hasLine ? S(6.4) : S(11), tx, hasLine ? S(3.0) : 0, 0.05),
+        hasLine ? (t => t && t.offset(0.18, 'Round'))(k.text(v.line, FONTS.block, tw * 0.85, S(4.2), tx, S(-3.6), 0.05)) : null].filter(Boolean)).intersect(inner); // 3.8 mm line was illegible on the keychain
       const b = base.bounds();
       const g = { base, raised, T, R, W: b.max[0] - b.min[0], H: b.max[1] - b.min[1],
         note: m ? 'Prints face up. Glue two 10 x 2 mm magnets into the back recesses (blade and handle).' : 'Prints face up. Add a split ring through the handle hole.' };
