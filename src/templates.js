@@ -2794,7 +2794,7 @@ const bounds = meshes => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (co
 // opts.colorSlots: mix color pairs on one plate. Each distinct filament color gets an
 // AMS slot (base / raised / stand parts mapped per piece); returns filaments: [{ slot, color }].
 async function makeBatch(entries, bed = 250, gap = 4, split = false, opts = {}) {
-  const pieces = [], hexSlot = new Map();
+  const pieces = [], hexSlot = new Map((opts.slotOrder || []).map((c, i) => [c, i + 1])); // slotOrder: AMS order, e.g. ['Black','Gold','White','Red']
   const slotOf = c => { if (!hexSlot.has(c)) hexSlot.set(c, hexSlot.size + 1); return hexSlot.get(c); };
   for (const e of entries) {
     const b = await build(e.key, e.input);
@@ -2842,7 +2842,7 @@ async function makeBatch(entries, bed = 250, gap = 4, split = false, opts = {}) 
     });
     return { name: `plate_${i + 1}_of_${plates.length}.3mf`, data: threeMF(objects) };
   });
-  return { data: Buffer.from(core.zipStore(files)), plates: plates.length, pieces: pieces.length, grams: total, filaments: [...hexSlot].map(([color, slot]) => ({ slot, color })) };
+  return { data: Buffer.from(core.zipStore(files)), plates: plates.length, pieces: pieces.length, grams: total, filaments: [...hexSlot].map(([color, slot]) => ({ slot, color })).filter(f => pieces.some(p => p.slots && p.slots.includes(f.slot))) };
 }
 
 const catalog = () => Object.entries(TEMPLATES).filter(([, t]) => !t.hidden).map(([key, t]) => ({ key, name: t.name, sku: t.sku, fields: t.fields, sizes: t.sizes, sizeLabel: t.sizeLabel || 'Size', colors: t.colors, opts: (t.opts || []).map(o => ({ key: o.key, label: o.label, choices: o.choices })), style: !!t.style, upper: !!t.upper, photo: !!t.photo }));
