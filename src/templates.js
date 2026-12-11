@@ -16,7 +16,14 @@ const FONTS = {
   block: loadFont('@fontsource/roboto-condensed/files/roboto-condensed-latin-700-normal.woff'),
   serif: loadFont('@fontsource/playfair-display/files/playfair-display-latin-700-normal.woff'),
   script: loadFont('@fontsource/dancing-script/files/dancing-script-latin-700-normal.woff'),
+  vibes: loadFont('@fontsource/great-vibes/files/great-vibes-latin-400-normal.woff'),
+  garamond: loadFont('@fontsource/cormorant-garamond/files/cormorant-garamond-latin-700-normal.woff'),
 };
+// Event collection (banquet halls): arch silhouette, fine double rule, diamond divider.
+const EV_COLORS = { 'White / Gold': ['#f6f3ec', '#c9a23f'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Black': ['#f6f3ec', '#1d1d1d'], 'Sage / Gold': ['#9bab8f', '#c9a23f'], 'Blush / Rose gold': ['#f3d9d3', '#b76e79'], 'Navy / Gold': ['#1f2a44', '#c9a23f'], 'Black / White': ['#1d1d1d', '#f6f3ec'] };
+const archShape = (k, W, H) => k.poly([...k.arc(0, H / 2 - W / 2, W / 2, 0, 180, 72), [-W / 2, -H / 2], [W / 2, -H / 2]]);
+const band = (s, inset, wd) => s.offset(-inset, 'Round').subtract(s.offset(-inset - wd, 'Round'));
+const divider = (k, w, y, t = 0.9) => { const d = 2.4; return k.union([k.rrect(w / 2 - d - 2, t, t / 2, -(w / 2 + d + 2) / 2, y), k.rrect(w / 2 - d - 2, t, t / 2, (w / 2 + d + 2) / 2, y), k.poly([[0, y + d], [d, y], [0, y - d], [-d, y]])]); };
 
 let wasmP = null;
 const wasm = () => (wasmP ||= import('manifold-3d').then(async m => { const w = await m.default(); w.setup(); return w; }));
@@ -181,6 +188,98 @@ const TEMPLATES = {
     },
   },
 
+  arch_table: {
+    fillFirst: 'Table',
+    name: 'Arch table number with stand (event collection)', sku: 'BSFL-ARCH',
+    fields: [
+      { key: 'label', label: 'Script word on top', max: 12, def: 'Table' },
+      { key: 'number', label: 'Number or table name', max: 10, def: '12', req: true },
+      { key: 'names', label: 'Names or venue', max: 26, def: 'Emma & Jake' },
+      { key: 'date', label: 'Date', max: 16, def: '06.14.2027' },
+    ],
+    sizes: { std: 'Arch 4.3 x 6.5 in (110 x 165 mm) + stand', small: 'Arch 3.5 x 5.2 in (88 x 132 mm) + stand' },
+    colors: EV_COLORS,
+    build(k, v, size) {
+      const sm = size === 'small', W = sm ? 88 : 110, H = sm ? 132 : 165, f = W / 110, T = 3.0, R = 1.0;
+      const base = archShape(k, W, H);
+      const isNum = /^\d{1,3}$/.test(v.number);
+      const raised = k.union([band(base, 3.5 * f, 1.4), band(base, 6.6 * f, 0.6),
+        k.text(v.label, FONTS.vibes, W * 0.5, 17 * f, 0, 44 * f, 0.22),
+        k.text(v.number, isNum ? FONTS.serif : FONTS.garamond, W * (isNum ? 0.6 : 0.74), (isNum ? 54 : 24) * f, 0, 6 * f, 0.1),
+        divider(k, W * 0.5, -32 * f),
+        k.text(v.names, FONTS.vibes, W * 0.72, 13 * f, 0, -46 * f, 0.22),
+        k.text(v.date && v.date.toUpperCase(), FONTS.garamond, W * 0.38, 5.6 * f, 0, -62 * f, 0.08)].filter(Boolean)).intersect(base.offset(-0.3));
+      return { base, raised, T, R, W, H, stand: Math.round(W * 0.66) };
+    },
+  },
+  memorial_sign: {
+    name: 'In loving memory sign with stand (event collection)', sku: 'BSFL-MEMORY',
+    fields: [
+      { key: 'title', label: 'Script title', max: 18, def: 'In Loving Memory', req: true },
+      { key: 'names', label: 'Names, separated by commas (up to 4)', max: 80, def: 'Grandpa Joe, Nana Rose' },
+      { key: 'sub', label: 'Small line', max: 34, def: 'Always with us' },
+    ],
+    sizes: { std: 'Arch 5 x 7 in (127 x 178 mm) + stand' },
+    colors: EV_COLORS,
+    build(k, v) {
+      const W = 127, H = 178, T = 3.0, R = 1.0;
+      const base = archShape(k, W, H);
+      const names = String(v.names || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 4);
+      const lh = names.length > 2 ? 11 : 13, top = -15 + (names.length - 1) * lh / 2;
+      const raised = k.union([band(base, 3.5, 1.4), band(base, 6.6, 0.6),
+        k.heart(14).translate([0, 50]),
+        k.text(v.title, FONTS.vibes, W * 0.76, 20, 0, 28, 0.22),
+        divider(k, W * 0.45, 14),
+        ...names.map((n, i) => k.text(n.toUpperCase(), FONTS.garamond, W * 0.8, lh * 0.55, 0, top - i * lh, 0.08)),
+        divider(k, W * 0.45, -44),
+        k.text(v.sub, FONTS.vibes, W * 0.72, 11, 0, -58, 0.2)].filter(Boolean)).intersect(base.offset(-0.3));
+      return { base, raised, T, R, W, H, stand: 84 };
+    },
+  },
+  script_sign: {
+    name: 'Sweetheart table script sign with stand (event collection)', sku: 'BSFL-SWEET',
+    fields: [
+      { key: 'top', label: 'Script words', max: 20, def: 'Mr & Mrs', req: true },
+      { key: 'sub', label: 'Small line (names, date)', max: 30, def: 'THE MILLERS · 06.14.27' },
+    ],
+    sizes: { std: 'About 9.5 in (240 mm) wide + stand', small: 'About 7 in (180 mm) wide + stand' },
+    colors: EV_COLORS,
+    build(k, v, size) {
+      const W = size === 'small' ? 180 : 240, sc = W / 240, T = 3.2, R = 1.0;
+      const t1 = k.text(v.top, FONTS.vibes, W - 8, 70 * sc, 0, 14 * sc, 0.4);
+      const b1 = t1.bounds(), barY = b1.min[1] - 6 * sc;
+      const sub = v.sub ? k.text(v.sub.toUpperCase(), FONTS.garamond, W * 0.62, 7.5 * sc, 0, barY - 9 * sc, 0.1) : null;
+      const plate = k.rrect(W * 0.7, 18 * sc, 3, 0, barY - 9 * sc);
+      let outline = k.union([t1.offset(3 * sc + 0.6, 'Round'), plate]);
+      const cl = 6 * sc + 1;
+      outline = outline.offset(cl, 'Round').offset(-cl, 'Round');
+      const raised = k.union([t1, sub, sub && k.ring(W * 0.7, 18 * sc, 3, 1.6, 0.6).translate([0, barY - 9 * sc])].filter(Boolean));
+      const bb = outline.bounds();
+      return { base: outline, raised, T, R, W: bb.max[0] - bb.min[0], H: bb.max[1] - bb.min[1], stand: Math.round(W * 0.55),
+        note: 'Freestanding script: the stand grips the name plate along the bottom.' };
+    },
+  },
+  rim_card: {
+    name: 'Glass rim place card (event collection)', sku: 'BSFL-RIM', sizeLabel: 'Style',
+    fields: [
+      { key: 'name', label: 'Guest name', max: 18, def: 'Sarah', req: true },
+      { key: 'sub', label: 'Table or meal line', max: 14, def: 'Table 4' },
+    ],
+    sizes: { scallop: 'Scalloped round 52 mm, slips on a glass rim', arch: 'Mini arch 40 x 56 mm, slips on a glass rim' },
+    colors: EV_COLORS,
+    build(k, v, size) {
+      const T = 2.0, R = 0.8;
+      let base, H;
+      if (size === 'arch') { H = 56; base = archShape(k, 40, H); }
+      else { H = 52; const pts = []; for (let i = 0; i < 240; i++) { const a = i / 240 * 2 * Math.PI, r = 24.5 + 1.6 * Math.cos(12 * a); pts.push([r * Math.sin(a), r * Math.cos(a)]); } base = k.poly(pts); }
+      const W = size === 'arch' ? 40 : 52, top = H / 2;
+      base = base.subtract(k.rrect(2.8, 16, 1.4, 0, top - 6));
+      const raised = k.union([band(base.add(k.rrect(2.8, 16, 0, 0, top - 6)), 2.2, 0.7).subtract(k.rrect(7, 19, 2, 0, top - 6)),
+        k.text(v.name, FONTS.vibes, W * 0.78, 12, 0, -4, 0.22),
+        k.text(v.sub && v.sub.toUpperCase(), FONTS.garamond, W * 0.5, 4.4, 0, -15, 0.08)].filter(Boolean)).intersect(base.offset(-0.3));
+      return { base, raised, T, R, W, H, note: 'The slot slips over the rim of a wine or water glass.' };
+    },
+  },
   place_card: {
     name: 'Place card / escort card', sku: 'BSFL-PLACE',
     fields: [
