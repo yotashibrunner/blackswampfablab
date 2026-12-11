@@ -20,7 +20,7 @@ const FONTS = {
   garamond: loadFont('@fontsource/cormorant-garamond/files/cormorant-garamond-latin-700-normal.woff'),
 };
 // Event collection (banquet halls): arch silhouette, fine double rule, diamond divider.
-const EV_COLORS = { 'White / Gold': ['#f6f3ec', '#c9a23f'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Black': ['#f6f3ec', '#1d1d1d'], 'Sage / Gold': ['#9bab8f', '#c9a23f'], 'Blush / Rose gold': ['#f3d9d3', '#b76e79'], 'Navy / Gold': ['#1f2a44', '#c9a23f'], 'Black / White': ['#1d1d1d', '#f6f3ec'] };
+const EV_COLORS = { 'White / Gold': ['#f6f3ec', '#c9a23f'], 'Black / Gold': ['#1d1d1d', '#c9a23f'], 'White / Black': ['#f6f3ec', '#1d1d1d'], 'Sage / Ivory': ['#9bab8f', '#f6f3ec'], 'Blush / Rose gold': ['#f3d9d3', '#b76e79'], 'Navy / Gold': ['#1f2a44', '#c9a23f'], 'Black / White': ['#1d1d1d', '#f6f3ec'] };
 const archShape = (k, W, H) => k.poly([...k.arc(0, H / 2 - W / 2, W / 2, 0, 180, 72), [-W / 2, -H / 2], [W / 2, -H / 2]]);
 const band = (s, inset, wd) => s.offset(-inset, 'Round').subtract(s.offset(-inset - wd, 'Round'));
 const divider = (k, w, y, t = 0.9) => { const d = 2.4; return k.union([k.rrect(w / 2 - d - 2, t, t / 2, -(w / 2 + d + 2) / 2, y), k.rrect(w / 2 - d - 2, t, t / 2, (w / 2 + d + 2) / 2, y), k.poly([[0, y + d], [d, y], [0, y - d], [-d, y]])]); };
@@ -259,6 +259,32 @@ const TEMPLATES = {
         note: 'Freestanding script: the stand grips the name plate along the bottom.' };
     },
   },
+  event_sign: {
+    name: 'Event arch sign with stand: cards & gifts, guest book, drinks, unplugged (event collection)', sku: 'BSFL-EVSIGN',
+    fields: [
+      { key: 'title', label: 'Script title', max: 22, def: 'Cards & Gifts', req: true },
+      { key: 'l1', label: 'Line 1', max: 28, def: '' },
+      { key: 'l2', label: 'Line 2', max: 28, def: '' },
+      { key: 'l3', label: 'Line 3', max: 28, def: '' },
+      { key: 'sub', label: 'Small script line', max: 36, def: 'Thank you for celebrating with us' },
+    ],
+    sizes: { s57: 'Arch 5 x 7 in (127 x 178 mm) + stand', s810: 'Arch 8 x 10 in (203 x 254 mm) + stand' },
+    colors: EV_COLORS,
+    build(k, v, size) {
+      const big = size === 's810', W = big ? 203 : 127, H = big ? 254 : 178, f = W / 127, T = big ? 3.6 : 3.0, R = 1.0;
+      const base = archShape(k, W, H);
+      const lines = [v.l1, v.l2, v.l3].filter(Boolean);
+      const lh = 12 * f, ly = -12 * f + (lines.length - 1) * lh / 2;
+      const titleY = lines.length ? 30 * f : 12 * f;
+      const raised = k.union([band(base, 3.5 * f, 1.4 * f), band(base, 6.6 * f, 0.6 * f),
+        k.text(v.title, FONTS.vibes, W * 0.78, (lines.length ? 26 : 34) * f, 0, titleY, 0.25),
+        divider(k, W * 0.45, titleY - (lines.length ? 20 : 26) * f, 0.9 * f),
+        ...lines.map((t, i) => k.text(t.toUpperCase(), FONTS.garamond, W * 0.74, lh * 0.5, 0, ly - i * lh, 0.08)),
+        lines.length ? divider(k, W * 0.45, -44 * f, 0.9 * f) : null,
+        k.text(v.sub, FONTS.vibes, W * 0.7, 10 * f, 0, (lines.length ? -58 : -34) * f, 0.2)].filter(Boolean)).intersect(base.offset(-0.3));
+      return { base, raised, T, R, W, H, stand: Math.round(W * 0.66) };
+    },
+  },
   rim_card: {
     name: 'Glass rim place card (event collection)', sku: 'BSFL-RIM', sizeLabel: 'Style',
     fields: [
@@ -273,11 +299,13 @@ const TEMPLATES = {
       if (size === 'arch') { H = 56; base = archShape(k, 40, H); }
       else { H = 52; const pts = []; for (let i = 0; i < 240; i++) { const a = i / 240 * 2 * Math.PI, r = 24.5 + 1.6 * Math.cos(12 * a); pts.push([r * Math.sin(a), r * Math.cos(a)]); } base = k.poly(pts); }
       const W = size === 'arch' ? 40 : 52, top = H / 2;
-      base = base.subtract(k.rrect(2.8, 16, 1.4, 0, top - 6));
-      const raised = k.union([band(base.add(k.rrect(2.8, 16, 0, 0, top - 6)), 2.2, 0.7).subtract(k.rrect(7, 19, 2, 0, top - 6)),
-        k.text(v.name, FONTS.vibes, W * 0.78, 12, 0, -4, 0.22),
-        k.text(v.sub && v.sub.toUpperCase(), FONTS.garamond, W * 0.5, 4.4, 0, -15, 0.08)].filter(Boolean)).intersect(base.offset(-0.3));
-      return { base, raised, T, R, W, H, note: 'The slot slips over the rim of a wine or water glass.' };
+      // slot from the bottom edge: the card sits upright on the rim, text reads to the guest
+      const sy = -top + 6;
+      base = base.subtract(k.rrect(2.8, 16, 1.4, 0, sy));
+      const raised = k.union([band(base.add(k.rrect(2.8, 16, 0, 0, sy)), 2.2, 0.7).subtract(k.rrect(7, 19, 2, 0, sy)),
+        k.text(v.name, FONTS.vibes, W * 0.78, 12, 0, size === 'arch' ? 6 : 7, 0.22),
+        k.text(v.sub && v.sub.toUpperCase(), FONTS.garamond, W * 0.5, 4.4, 0, size === 'arch' ? -6 : -5, 0.08)].filter(Boolean)).intersect(base.offset(-0.3));
+      return { base, raised, T, R, W, H, note: 'The slot at the bottom slips over the rim of a wine or water glass; the card stands up above the rim.' };
     },
   },
   place_card: {
