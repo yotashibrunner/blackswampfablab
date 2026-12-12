@@ -102,13 +102,25 @@ function makeKit(w) {
 }
 
 // Slotted stand for signs: wedge block, slot tilted back 8 degrees.
-function stand(w, len, thick) {
+// Tall signs (>= 130 mm): taller block with a deeper slot and gentler lean,
+// slot moved forward so the sign's weight sits over the middle, plus two
+// low outrigger feet at the ends running front-to-back (~36% of sign height)
+// so it can't tip forward or back.
+const FOOT = h => Math.min(80, Math.round(h * 0.36));
+function stand(w, len, thick, signH = 0) {
   const { Manifold, CrossSection } = w;
-  const D = 34, H = 15, top = 18;
+  const tall = signH >= 130;
+  const D = tall ? 32 : 34, H = tall ? 19 : 15, top = tall ? 20 : 18;
+  const tilt = tall ? 5 : 8, depth = tall ? 11 : 7;
+  const fwd = tall ? -(signH / 2) * Math.sin(tilt * Math.PI / 180) * 0.8 : 0; // -y = front
   const prof = new CrossSection([[[-D / 2, 0], [D / 2, 0], [top / 2, H], [-top / 2, H]]]); // (y,z) profile
   let block = Manifold.extrude(prof, len).rotate([90, 0, 90]).translate([-len / 2, 0, 0]);
+  if (tall) {
+    const F = FOOT(signH), fw = 10, fh = 5;
+    for (const sx of [-1, 1]) block = block.add(Manifold.cube([fw, F, fh], true).translate([sx * (len / 2 - fw / 2), 0, fh / 2]));
+  }
   const slotW = thick + 0.4;
-  const slot = Manifold.cube([len + 2, slotW, 30], true).translate([0, 0, 15 + 8]).rotate([-8, 0, 0]); // 7 mm deep: grips without hiding the bottom line
+  const slot = Manifold.cube([len + 2, slotW, 30], true).translate([0, 0, 15 + H - depth]).rotate([-tilt, 0, 0]).translate([0, fwd, 0]);
   block = block.subtract(slot);
   return block;
 }
@@ -2879,7 +2891,7 @@ async function build(key, input) {
   const parts = { base: meshOf(base), raised: raised ? meshOf(raised) : null };
   let vol = base.volume() + (raised ? raised.volume() : 0);
   if (accent) { parts.accent = meshOf(accent); vol += accent.volume(); }
-  if (g.stand) extra = stand(w, g.stand, g.T + g.R).translate([0, g.base.bounds().min[1] - 26, 0]);
+  if (g.stand) { const sh = g.H || (g.base.bounds().max[1] - g.base.bounds().min[1]); extra = stand(w, g.stand, g.T + g.R, sh).translate([0, g.base.bounds().min[1] - (sh >= 130 ? FOOT(sh) / 2 + 9 : 26), 0]); }
   if (extra) ex = [{ name: g.extraName || 'stand', m: extra }, ...ex];
   const extras = ex.map(e => { vol += e.m.volume(); return { name: e.name, mesh: meshOf(e.m) }; });
   // infill-ish estimate for flat pieces; solid shells (cases) are mostly walls
@@ -3025,9 +3037,9 @@ async function makeBatch(entries, bed = 250, gap = 4, split = false, opts = {}) 
     for (let i = 0; i < n; i++) {
       // split: stands/extras pack as their own pieces (tighter plates)
       if (split && b.extras.length) {
-        pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised, b.parts.accent], extras: [], grams: b.grams, slots });
+        if (!opts.standsOnly) pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised, b.parts.accent], extras: [], grams: b.grams, slots });
         for (const x of b.extras) pieces.push({ label: (e.label || e.key) + ' ' + (x.name || 'stand'), parts: [null, null, null], extras: [x], grams: 0, slots });
-      } else pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised, b.parts.accent], extras: b.extras, grams: b.grams, slots });
+      } else if (!opts.standsOnly) pieces.push({ label: e.label || e.key, parts: [b.parts.base, b.parts.raised, b.parts.accent], extras: b.extras, grams: b.grams, slots });
     }
   }
   // each piece (+ its stand) as one footprint; bottom-left pack with 90° rotation, biggest first
