@@ -59,7 +59,7 @@ const { importSkuCsv } = await import('../src/ingest/skucsv.js');
 const { listingAudit } = await import('../src/audit/listings.js');
 
 await migrate(); await seedDefaults(); await loadFarm(); await clearAll();
-await q(`DELETE FROM oauth_tokens`);
+await q(`DELETE FROM oauth_tokens`); await q('DELETE FROM action_log');
 
 if (!BROKER) {
 // OAuth: auth URL has PKCE + read-only scopes; callback stores token + shop
