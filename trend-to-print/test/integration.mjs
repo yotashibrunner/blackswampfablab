@@ -45,7 +45,7 @@ const srv = http.createServer((req, res) => {
 await new Promise(r => srv.listen(0, r));
 const base = `http://127.0.0.1:${srv.address().port}`;
 Object.assign(process.env, { ETSY_API_BASE: base, ETSY_TOKEN_URL: `${base}/token`, ETSY_KEYSTRING: 'KEY', ETSY_SHARED_SECRET: 'SECRET', PUBLIC_URL: 'http://localhost:3000' });
-if (BROKER) Object.assign(process.env, { SITE_URL: BROKER, OPS_TOKEN: process.env.BROKER_OPS_TOKEN });
+if (BROKER) process.env.SITE_URL = BROKER; // signed with ETSY_SHARED_SECRET, same as the site
 
 const { migrate, q, one, rows, closeDb } = await import('../src/db.js');
 const { seedDefaults } = await import('../src/settings.js');
