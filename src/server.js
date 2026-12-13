@@ -330,6 +330,25 @@ app.post('/relay/rr/:file', express.raw({ type: ['image/webp', 'image/jpeg', 'im
 });
 
 app.get('/healthz', (req, res) => res.send('ok'));
+
+// Trend-to-Print (trend-to-print/, its own Railway service) borrows this site's Etsy connection so the
+// shop is authorized once and only this process ever refreshes the token. Auth: x-ops-token header =
+// HMAC-SHA256(OPS_TOKEN, 'etsy-token-v1'), same shared key as /ops/summary. Never returns the shared secret.
+app.get('/ops/etsy-token', async (req, res) => {
+  const key = process.env.OPS_TOKEN;
+  if (!key) return res.sendStatus(404);
+  const want = require('crypto').createHmac('sha256', key).update('etsy-token-v1').digest();
+  const got = Buffer.from(String(req.get('x-ops-token') || ''), 'hex');
+  if (got.length !== want.length || !require('crypto').timingSafeEqual(got, want)) return res.sendStatus(401);
+  res.set('Cache-Control', 'no-store');
+  if (!jobs.etsyConnected()) return res.status(409).json({ error: 'Etsy is not connected on the site (Admin > Print jobs > Connect Etsy shop).' });
+  try {
+    const access_token = await jobs.etsyAccessToken();
+    const { getSetting } = require('./db');
+    res.json({ access_token, expires_at: Number(getSetting('etsy_expires') || 0), shop_id: getSetting('etsy_shop_id'), shop_name: getSetting('etsy_shop_name'),
+      scopes: getSetting('etsy_scopes') || 'transactions_r transactions_w shops_r', telegram_chat_id: jobs.tgChat() || null });
+  } catch (e) { res.status(502).json({ error: e.message }); }
+});
 app.use((req, res) => res.status(404).send(views.message('Not found', '<p><a href="/">Back home</a></p>')));
 
 const PORT = process.env.PORT || 3000;

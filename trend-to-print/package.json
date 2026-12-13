@@ -1,0 +1,24 @@
+{
+  "name": "trend-to-print",
+  "version": "1.0.0",
+  "description": "Black Swamp Fab Lab Trend-to-Print system - Phase 1: profit engine, Etsy import, print queue, listing audit",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "migrate": "node src/cli.js migrate",
+    "setup": "node scripts/setup.js",
+    "import": "node src/cli.js import",
+    "queue": "node src/cli.js queue",
+    "audit": "node src/cli.js audit",
+    "profit": "node src/cli.js profit",
+    "demo": "node src/cli.js demo",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16",
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "_note": "Starter farm config. Edit here or in the dashboard. Loaded by `npm run setup` / `node src/cli.js farm:load` (upserts by name; never deletes).",
+  "printers": [
+    { "name": "X2D", "model": "Bambu Lab X2D", "avg_watts": 190, "materials": ["PLA","PETG","ABS","ASA","TPU","PA","PC"], "speed_factor": 0.95,
+      "loaded": [{"material":"PLA","color":"Black"},{"material":"PLA","color":"White"},{"material":"PLA","color":"Gray"},{"material":"PETG","color":"Black"}] },
+    { "name": "H2S", "model": "Bambu Lab H2S", "avg_watts": 180, "materials": ["PLA","PETG","ABS","ASA","TPU","PA","PC"], "speed_factor": 1.0,
+      "loaded": [{"material":"PLA","color":"Black"},{"material":"PLA","color":"Red"},{"material":"PLA","color":"Blue"},{"material":"PLA","color":"White"}] },
+    { "name": "X1C", "model": "Bambu Lab X1 Carbon", "avg_watts": 110, "materials": ["PLA","PETG","ABS","ASA","TPU"], "speed_factor": 1.0,
+      "loaded": [{"material":"PLA","color":"Black"},{"material":"PLA","color":"Gray"},{"material":"ASA","color":"Black"},{"material":"PETG","color":"White"}] }
+  ],
+  "filament": [
+    { "material": "PLA",  "color": "Black", "brand": "Bambu", "grams_left": 2000, "cost_per_kg": 19.99, "reorder_at": 1500 },
+    { "material": "PLA",  "color": "White", "brand": "Bambu", "grams_left": 1500, "cost_per_kg": 19.99, "reorder_at": 1000 },
+    { "material": "PLA",  "color": "Gray",  "brand": "Bambu", "grams_left": 1000, "cost_per_kg": 19.99, "reorder_at": 800 },
+    { "material": "PLA",  "color": "Red",   "brand": "Bambu", "grams_left": 1000, "cost_per_kg": 19.99, "reorder_at": 500 },
+    { "material": "PLA",  "color": "Blue",  "brand": "Bambu", "grams_left": 1000, "cost_per_kg": 19.99, "reorder_at": 500 },
+    { "material": "PETG", "color": "Black", "brand": "Bambu", "grams_left": 1000, "cost_per_kg": 19.99, "reorder_at": 800 },
+    { "material": "PETG", "color": "White", "brand": "Bambu", "grams_left": 1000, "cost_per_kg": 19.99, "reorder_at": 500 },
+    { "material": "ASA",  "color": "Black", "brand": "Bambu", "grams_left": 1000, "cost_per_kg": 29.99, "reorder_at": 800 }
+  ]
+}
