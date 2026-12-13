@@ -1,0 +1,81 @@
+# Trend-to-Print · Phase 1
+
+Black Swamp Fab Lab's profit engine and print-farm brain. Phase 1 of the Trend-to-Print execution plan:
+
+| Plan item | Where it lives |
+|---|---|
+| Postgres schema (skus, orders, print_jobs, printers, filament + every later-phase table) | `db/migrations/001_schema.sql` |
+| `profit_per_print_hour` view (per SKU + per product) | `db/migrations/002_views.sql` |
+| Etsy import: listings, 90 days of orders, payment-ledger fees | `src/etsy/` |
+| True profit per SKU (Etsy transaction/processing/listing/offsite-ad fees, label cost, filament, electricity, packaging, hardware) | views + `src/profit/fees.js` |
+| 4-tier print queue, color batching, overnight long prints, plate packing, filament reorder | `src/queue/` |
+| Listing audit: rank by views and conversion, fix or kill the bottom third | `src/audit/listings.js` |
+| 10 evergreen products + restock levels from sales velocity | `pickEvergreen`, `restockTargets` |
+| Telegram brief + alerts through the existing BSFB bot | `src/notify/`, `src/reports/` |
+| Dashboard PWA | `public/index.html` |
+
+**Phase 1 done-when:** every SKU shows profit per print hour (Profit tab), and the queue tells each printer what to run next (Queue tab / `/next` / 7am brief).
+
+## Setup (site mode, about 5 minutes)
+
+blackswampfablab.com already has the Etsy connection and the Telegram bot, so Trend-to-Print borrows both. No new Etsy app and no second Etsy login. The site exposes `GET /ops/etsy-token` (signed with the shared `OPS_TOKEN`), keeps refreshing the token itself, and never hands out the shared secret.
+
+1. **Merge the PR** that adds this folder and the site endpoint. The site redeploys as usual.
+2. **Site variables:** make sure the site service has `OPS_TOKEN` (any long random string; RAV4 Retro's `/ops/summary` uses the same one, so it may already be set).
+3. **Reconnect Etsy once on the site** (Admin → Print jobs → "Reconnect to add listing access"). That adds `listings_r` so variants, views and inactive listings import. Until then, active listings still import.
+4. **Railway → same project → New → GitHub Repo → blackswampfablab**, then Settings → **Root Directory `/trend-to-print`**. Add a **Postgres** service. Paste the variables from `.env.example` into the Raw Editor (they're reference variables; rename `blackswampfablab` if your site service has another name). Generate a domain.
+5. Open the domain (log in with the site's admin password). The first import runs within 30 minutes, or click **Import**.
+6. **Print data:** drop Bambu `.gcode.3mf` sliced files on the Profit tab (matched by file name; one file covers every color variant of a product), or bulk-load a CSV with `node src/cli.js sku:csv file.csv`.
+
+The site still pings each new Etsy order and builds the personalized-template files; Trend-to-Print doesn't duplicate those pings. It adds profit per print hour, the farm queue, restock, filament, the audit and the 7 am / 8:30 pm briefs.
+
+Standalone mode (own Etsy app/OAuth) still works: leave `SITE_URL`/`OPS_TOKEN` unset and see `.env.example`.
+
+## Daily rhythm (matches the plan)
+
+| When | What happens |
+|---|---|
+| Every 30 min | New Etsy orders pulled; paid orders become tier-1 jobs (or ship from shelf stock); Telegram ping |
+| 2:00 | Full import: listings, view snapshots, 90-day orders, ledger fee reconciliation |
+| 7:00 | Morning brief on Telegram: profit/print-hour, open orders, per-printer plan, filament, worst listings. Idle printers get their next job assigned |
+| 20:30 | Evening load: what goes on each printer overnight |
+| Any time | Filament alert when a color will run out before its queued jobs |
+
+Telegram commands: `/queue /next /start <job> <printer> /done <job> [min] [g] /fail <job> /add <sku> <qty> [tier] /profit /filament /audit /import`.
+The bot token can only have one poller, and the site already polls it, so leave `TELEGRAM_POLL` unset: alerts still send, and you use the dashboard buttons (or relay messages from the BSFB bot to `POST /telegram/command` with header `x-relay-secret: <DASHBOARD_PASSWORD>` and body `{"text":"/queue"}`). If nothing else polls it, set `TELEGRAM_POLL=true`.
+
+## How the numbers work
+
+**Profit per print hour** = (net revenue − filament − electricity − packaging − hardware) ÷ print hours, trailing 90 days.
+- Net revenue per order line = item + shipping charged − discount − Etsy fees − label cost.
+- Fees come from the Etsy **payment ledger** when Etsy references the receipt/transaction (`fee_source = 'ledger'`, includes offsite ads and labels bought on Etsy). Otherwise they're estimated from published US rates: 6.5% transaction on item + shipping, 3% + $0.25 processing on the order total incl. tax, $0.20 listing renewal per unit sold. All rates are editable in Settings.
+- Label cost is assumed equal to shipping charged unless the ledger shows the real label.
+- Filament = grams × waste factor (1.10) × $/g from your spools. Electricity = print hours × average farm watts × $/kWh (default $0.16).
+- SKUs with fewer than 3 sales show **expected** profit per print hour at list price, so new listings are ranked too.
+
+**Queue rules:** tier 1 paid orders (oldest first, and anything older than 48h ignores color batching) → tier 2 restock (top 20 sellers, 3–10 units from 30/90-day velocity) → tier 3 launches → tier 4 filler (evergreen, only when the farm would sit below 75%). The planner minimizes idle printer time: a print that ends overnight leaves the printer waiting for morning, so long prints land in the evening load and short ones run while you're there. Stockable parts on paid orders get topped up to a full plate; extras go to the shelf. Personalized/custom listings are detected as made-to-order and are never restocked. Jobs that would run a color dry are blocked and flagged.
+
+**Listing audit:** score = 40% traffic (views/day), 35% conversion, 25% profit per print hour. Bottom third = FIX; KILL if no sales in 90 days on low traffic. Etsy only exposes lifetime views, so the system snapshots them daily; until 30 days of snapshots exist, the 90-day window is estimated from lifetime views ÷ listing age. Nothing is changed on Etsy: Phase 1 is read-only.
+
+## Guardrails
+
+- Etsy access is read-only in Phase 1 (least privilege). Phase 4 adds `listings_w` on purpose.
+- Every automated and manual action goes to `action_log` (Log tab). `kill_switch` setting is reserved for outbound actions added in later phases.
+- Dashboard behind HTTP basic auth (`DASHBOARD_PASSWORD`). Secrets only in env vars.
+
+## CLI
+
+```
+node src/cli.js migrate | farm:load | import [--days 90] | profit | profit:csv | queue [--commit]
+                restock | audit [--csv] | filament | evergreen:pick [10] | digest [--send]
+                slicer <files…> [--sku CODE] | slicer:watch <folder> | sku:csv <file>
+                set <key> <json> | settings | cmd "/queue" | demo | demo:clear
+```
+
+## Tests
+
+`npm test` runs unit tests (fee math, scheduler rules). `ALLOW_WIPE=1 node --env-file=.env test/integration.mjs` runs the end-to-end check against a mock Etsy API and real Postgres (OAuth/PKCE, token refresh, `keystring:secret` header, pagination past 100, ledger reconciliation, retired-listing stubs, idempotent re-import, slicer parsing, CSV, job lifecycle, filament, learning). **It wipes business tables, so point it at a scratch database.**
+
+## Next (Phase 2, weeks 2–4)
+
+Tables `signals`, `opportunities`, `pain_points`, `custom_requests` already exist. Build the scouts and the local-LLM scorer once Phase 1's done-when holds on real data.

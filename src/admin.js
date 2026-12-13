@@ -573,6 +573,7 @@ router.get('/jobs', (req, res) => {
   }
   const etsy = !jobs.etsyConfigured() ? '⚠️ Etsy keys not set (ETSY_KEYSTRING, ETSY_SHARED_SECRET)'
     : jobs.etsyConnected() ? `✅ Etsy connected: ${esc(getSetting('etsy_shop_name') || getSetting('etsy_shop_id'))} · last sync ${esc(dt((getSetting('etsy_last_sync') || '').replace('T', ' ').slice(0, 19)) || 'never')}${process.env.ETSY_WEBHOOK_SECRET ? ' · instant webhook on' : ' · checks every 10 min'}`
+      + (/listings_r/.test(getSetting('etsy_scopes') || '') ? '' : ` · <a href="/admin/etsy/connect">Reconnect to add listing access (Trend-to-Print)</a>`)
     : `<a class="btn sm" href="/admin/etsy/connect">Connect Etsy shop</a>`;
   const tg = !jobs.tgReady() ? '⚠️ Telegram not set (TELEGRAM_BOT_TOKEN)' : jobs.tgChat() ? '✅ Telegram alerts on' : '⚠️ Telegram: send your bot a message, then press Test';
   res.send(page('Print queue', `<h1 class="page">Print queue</h1>

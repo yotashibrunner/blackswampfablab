@@ -256,10 +256,14 @@ const etsyConnected = () => !!(getSetting('etsy_refresh') && getSetting('etsy_sh
 const redirectUri = () => (process.env.BASE_URL || '').replace(/\/$/, '') + '/admin/etsy/callback';
 const b64url = b => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
+// listings_r lets Trend-to-Print (separate service, see trend-to-print/) read listings, variants and views
+// through this connection via /ops/etsy-token. Existing connections keep working; reconnect once to add it.
+const ETSY_SCOPES = 'transactions_r transactions_w shops_r listings_r';
+
 function etsyAuthUrl() {
   const verifier = b64url(crypto.randomBytes(48)), state = b64url(crypto.randomBytes(16));
   setSetting('etsy_pkce', JSON.stringify({ verifier, state, at: Date.now() }));
-  const q = new URLSearchParams({ response_type: 'code', client_id: etsyKey(), redirect_uri: redirectUri(), scope: 'transactions_r transactions_w shops_r',
+  const q = new URLSearchParams({ response_type: 'code', client_id: etsyKey(), redirect_uri: redirectUri(), scope: ETSY_SCOPES,
     state, code_challenge: b64url(crypto.createHash('sha256').update(verifier).digest()), code_challenge_method: 'S256' });
   return 'https://www.etsy.com/oauth/connect?' + q;
 }
@@ -285,6 +289,7 @@ async function etsyCallback(code, state) {
   if (!s || !s.shop_id) throw new Error('No Etsy shop found on this account.');
   setSetting('etsy_shop_id', String(s.shop_id));
   setSetting('etsy_shop_name', s.shop_name || '');
+  setSetting('etsy_scopes', ETSY_SCOPES);
   if (!getSetting('etsy_since')) setSetting('etsy_since', String(Math.floor(Date.now() / 1000) - 3 * 86400));
   return s;
 }
@@ -475,7 +480,7 @@ async function addManualJob(template, input, qty, ref) {
   return r.lastInsertRowid;
 }
 
-module.exports = { tgSend: send, etsyGet, etsyShipTo, etsyTracking, STATUS, PHOTO_DIR, savePhoto, attachPhoto, photoJobsForOrder, getJob, zipPath, renderJob, alertJob, addManualJob, addEtsyTransaction, parsePersonalization, mapOptions, packNote,
+module.exports = { tgSend: send, etsyGet, etsyAccessToken: accessToken, ETSY_SCOPES, etsyShipTo, etsyTracking, STATUS, PHOTO_DIR, savePhoto, attachPhoto, photoJobsForOrder, getJob, zipPath, renderJob, alertJob, addManualJob, addEtsyTransaction, parsePersonalization, mapOptions, packNote,
   etsyConfigured, etsyConnected, etsyAuthUrl, etsyCallback, syncEtsy, verifyWebhook, handleWebhook, startPolling,
   detectChat, send, weeklyReport, trendRadar, tgReady: () => !!tgToken(), tgChat, pngPreview };
 
