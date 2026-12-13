@@ -22,15 +22,18 @@ function env() {
 const b64url = buf => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 // ---- Site broker mode: blackswampfablab.com already holds the Etsy connection.
-// Set SITE_URL + OPS_TOKEN and this service borrows the site's access token instead of running its own OAuth.
-export const brokerMode = () => Boolean(process.env.SITE_URL && process.env.OPS_TOKEN);
+// Set SITE_URL and this service borrows the site's access token instead of running its own OAuth.
+// Requests are signed with the Etsy shared secret both services already have (or OPS_TOKEN if set, which
+// must then match the site's ETSY_TOKEN_SHARE_KEY).
+export const brokerMode = () => Boolean(process.env.SITE_URL);
+const brokerKey = () => (process.env.OPS_TOKEN || process.env.ETSY_SHARED_SECRET || '').trim();
 let brokerCache = null;
 export async function brokerInfo(force = false) {
   if (!force && brokerCache && brokerCache.expires_at - Date.now() > 90_000) return brokerCache;
-  const sig = crypto.createHmac('sha256', process.env.OPS_TOKEN).update('etsy-token-v1').digest('hex');
+  const sig = crypto.createHmac('sha256', brokerKey()).update('etsy-token-v1').digest('hex');
   const res = await fetch(`${process.env.SITE_URL.replace(/\/$/, '')}/ops/etsy-token`, { headers: { 'x-ops-token': sig }, signal: AbortSignal.timeout(15000) });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`Site token broker ${res.status}: ${body.error || 'check SITE_URL and OPS_TOKEN'}`);
+  if (!res.ok) throw new Error(`Site token broker ${res.status}: ${body.error || 'check SITE_URL and that ETSY_SHARED_SECRET matches the site'}`);
   brokerCache = { ...body, expires_at: Math.max(Number(body.expires_at) || 0, Date.now() + 5 * 60_000) };
   return brokerCache;
 }

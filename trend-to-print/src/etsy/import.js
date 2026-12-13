@@ -256,9 +256,9 @@ export async function importOrders(days = 90) {
 
 export async function importLedger(days = 90) {
   const sid = await shopId();
-  const now = Math.floor(Date.now() / 1000);
+  const now = Math.floor(Date.now() / 1000) + 3600; // window end in the future so just-created entries are included
   let n = 0;
-  for (let start = now - days * 86400; start < now; start += 30 * 86400) {
+  for (let start = now - 3600 - days * 86400; start < now; start += 30 * 86400) {
     const end = Math.min(now, start + 30 * 86400);
     for await (const e of paginate(`/application/shops/${sid}/payment-account/ledger-entries`, { min_created: start, max_created: end })) {
       await upsertLedgerEntry(e); n++;

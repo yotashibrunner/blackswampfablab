@@ -333,11 +333,13 @@ app.get('/healthz', (req, res) => res.send('ok'));
 
 // Trend-to-Print (trend-to-print/, its own Railway service) borrows this site's Etsy connection so the
 // shop is authorized once and only this process ever refreshes the token. Auth: x-ops-token header =
-// HMAC-SHA256(OPS_TOKEN, 'etsy-token-v1'), same shared key as /ops/summary. Never returns the shared secret.
+// HMAC-SHA256(ETSY_SHARED_SECRET, 'etsy-token-v1'). Trend-to-Print already holds that secret (Etsy's x-api-key
+// needs it), so no new secret is introduced and OPS_TOKEN (RAV4 Retro's /ops/summary key) is left alone.
+// ETSY_TOKEN_SHARE_KEY overrides the key if you ever want a separate one. Never returns the shared secret.
 app.get('/ops/etsy-token', async (req, res) => {
-  const key = process.env.OPS_TOKEN;
+  const key = process.env.ETSY_TOKEN_SHARE_KEY || process.env.ETSY_SHARED_SECRET;
   if (!key) return res.sendStatus(404);
-  const want = require('crypto').createHmac('sha256', key).update('etsy-token-v1').digest();
+  const want = require('crypto').createHmac('sha256', key.trim()).update('etsy-token-v1').digest();
   const got = Buffer.from(String(req.get('x-ops-token') || ''), 'hex');
   if (got.length !== want.length || !require('crypto').timingSafeEqual(got, want)) return res.sendStatus(401);
   res.set('Cache-Control', 'no-store');

@@ -18,18 +18,17 @@ Black Swamp Fab Lab's profit engine and print-farm brain. Phase 1 of the Trend-t
 
 ## Setup (site mode, about 5 minutes)
 
-blackswampfablab.com already has the Etsy connection and the Telegram bot, so Trend-to-Print borrows both. No new Etsy app and no second Etsy login. The site exposes `GET /ops/etsy-token` (signed with the shared `OPS_TOKEN`), keeps refreshing the token itself, and never hands out the shared secret.
+blackswampfablab.com already has the Etsy connection and the Telegram bot, so Trend-to-Print borrows both. No new Etsy app and no second Etsy login. The site exposes `GET /ops/etsy-token` (requests signed with the Etsy shared secret both services already have), keeps refreshing the token itself, and never hands out the shared secret.
 
 1. **Merge the PR** that adds this folder and the site endpoint. The site redeploys as usual.
-2. **Site variables:** make sure the site service has `OPS_TOKEN` (any long random string; RAV4 Retro's `/ops/summary` uses the same one, so it may already be set).
-3. **Reconnect Etsy once on the site** (Admin → Print jobs → "Reconnect to add listing access"). That adds `listings_r` so variants, views and inactive listings import. Until then, active listings still import.
-4. **Railway → same project → New → GitHub Repo → blackswampfablab**, then Settings → **Root Directory `/trend-to-print`**. Add a **Postgres** service. Paste the variables from `.env.example` into the Raw Editor (they're reference variables; rename `blackswampfablab` if your site service has another name). Generate a domain.
-5. Open the domain (log in with the site's admin password). The first import runs within 30 minutes, or click **Import**.
-6. **Print data:** drop Bambu `.gcode.3mf` sliced files on the Profit tab (matched by file name; one file covers every color variant of a product), or bulk-load a CSV with `node src/cli.js sku:csv file.csv`.
+2. **Reconnect Etsy once on the site** (Admin → Print jobs → "Reconnect to add listing access"). That adds `listings_r` so variants, views and inactive listings import. Until then, active listings still import.
+3. **Railway → same project → New → GitHub Repo → blackswampfablab**, then Settings → **Root Directory `/trend-to-print`**. Add a **Postgres** service. Paste the variables from `.env.example` into the Raw Editor (they're reference variables; rename `blackswampfablab` if your site service has another name). Generate a domain.
+4. Open the domain (log in with the site's admin password). The first import runs within 30 minutes, or click **Import**.
+5. **Print data:** drop Bambu `.gcode.3mf` sliced files on the Profit tab (matched by file name; one file covers every color variant of a product), or bulk-load a CSV with `node src/cli.js sku:csv file.csv`.
 
 The site still pings each new Etsy order and builds the personalized-template files; Trend-to-Print doesn't duplicate those pings. It adds profit per print hour, the farm queue, restock, filament, the audit and the 7 am / 8:30 pm briefs.
 
-Standalone mode (own Etsy app/OAuth) still works: leave `SITE_URL`/`OPS_TOKEN` unset and see `.env.example`.
+Standalone mode (own Etsy app/OAuth) still works: leave `SITE_URL` unset and see `.env.example`.
 
 ## Daily rhythm (matches the plan)
 
