@@ -73,7 +73,7 @@ node src/cli.js migrate | farm:load | import [--days 90] | profit | profit:csv |
 
 ## Tests
 
-`npm test` runs unit tests (fee math, scheduler rules). `ALLOW_WIPE=1 node --env-file=.env test/integration.mjs` runs the end-to-end check against a mock Etsy API and real Postgres (OAuth/PKCE, token refresh, `keystring:secret` header, pagination past 100, ledger reconciliation, retired-listing stubs, idempotent re-import, slicer parsing, CSV, job lifecycle, filament, learning). **It wipes business tables, so point it at a scratch database.**
+`npm test` runs unit tests (fee math, scheduler rules, copy rules, A/B winner). `ALLOW_WIPE=1 node --env-file=.env test/integration.mjs` runs the end-to-end check against a mock Etsy API and real Postgres (OAuth/PKCE, token refresh, `keystring:secret` header, pagination past 100, ledger reconciliation, retired-listing stubs, idempotent re-import, slicer parsing, CSV, job lifecycle, filament, learning). **It wipes business tables, so point it at a scratch database.**
 
 ## Phase 2: signal engine
 
@@ -116,3 +116,18 @@ Tests: `node --test test/*.test.js` (IP validator, clustering, heuristic, cards)
 **Flow:** GO tap → brief (clock starts) → PC radar designs it (every 2h from 8am to 10pm, plus the 7:17 run) → STL, SCAD and preview uploaded → Telegram photo card with STL download → product + `PROTO-<id>` SKU + tier-3 job for 2 prototypes in the queue → job Done (or tap "Printed") → Telegram shot list → tick it off or tap "Photographed" → ready to list (Phase 4). A product within 12h of its 48h deadline gets one Telegram nudge per stage. If the designer rejects a GO (economics, not printable), the reason shows on the Pipeline tab with "Try again".
 
 Tests: `node --test test/*.test.js` and `ALLOW_WIPE=1 node test/phase3.mjs` (`RADAR_DIR=../trend-radar` also runs the radar's own brief worker; `STL=...` uploads a real part).
+
+## Phase 4: launch & traffic (Etsy)
+
+| Plan item | Where |
+|---|---|
+| Listing writer: title, 13 tags, description, video scripts, captions | When a product is photographed, the PC radar's writer (`trend-radar/src/listings.js`, Claude, local `gpt-oss:20b` as fallback) gets the brief, buyer complaints, competitor titles, your best listings and candidate Etsy categories. The hub checks the copy (title ≤140 and not all caps, no "best"/"free shipping", 13 unique tags ≤20 chars, protected names, price, category) and sends it back for another pass if anything fails |
+| Approve-to-publish | Copy that passes becomes an Etsy **draft** with your photos, your usual shipping profile, return policy and made-to-order processing. Telegram sends the hero photo with **Publish / Edit / Discard**. Nothing goes live until you tap Publish (Etsy charges $0.20 then). Edit on the Pipeline tab; changes go to the Etsy draft too |
+| On publish | Listing imported and linked to the product, print time/grams/filament carried from the prototype SKU, prototype SKU retired, brief marked listed. Telegram sends the launch kit: video scripts, TikTok/Instagram/Pinterest captions |
+| Photo A/B | Starts automatically: first photo rotates weekly for 4 weeks; winner by orders per view (2+ orders) else views per day, then stays first |
+| Price tests | After 21 days with 150+ views and under 1% conversion, Telegram proposes a -10% price test. Applied only when you tap Approve |
+| Thank-you insert cards | Pipeline tab → Insert cards: 10 business cards per letter sheet with a QR to the Etsy review page |
+
+**One-time:** open the site admin and tap "Reconnect to let Trend-to-Print create listing drafts" (adds Etsy's `listings_w` permission).
+
+Tests: `node --test test/*.test.js` and `ALLOW_WIPE=1 node test/phase4.mjs` (`RADAR_DIR=../trend-radar` runs the radar's writer against a mock local LLM).

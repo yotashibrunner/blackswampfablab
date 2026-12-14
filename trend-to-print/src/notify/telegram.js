@@ -64,7 +64,7 @@ export async function startPolling(handler) {
 }
 
 /** Photo with caption (and optional inline buttons). Falls back to text if the photo upload fails. */
-export async function sendPhoto(buffer, caption, { buttons } = {}) {
+export async function sendPhoto(buffer, caption, { buttons, mime = 'image/png' } = {}) {
   const chatId = await chatId_();
   if (!telegramEnabled() || !chatId) { console.log('[telegram disabled] ' + String(caption).replace(/<[^>]+>/g, '')); return null; }
   try {
@@ -73,7 +73,7 @@ export async function sendPhoto(buffer, caption, { buttons } = {}) {
     fd.append('caption', String(caption).slice(0, 1020));
     fd.append('parse_mode', 'HTML');
     if (buttons) fd.append('reply_markup', JSON.stringify({ inline_keyboard: buttons }));
-    fd.append('photo', new Blob([buffer], { type: 'image/png' }), 'design.png');
+    fd.append('photo', new Blob([buffer], { type: mime }), mime === 'image/png' ? 'photo.png' : 'photo.jpg');
     const r = await fetch(`${TG()}/bot${process.env.TELEGRAM_BOT_TOKEN}/sendPhoto`, { method: 'POST', body: fd }).then(x => x.json());
     if (r.ok) return r;
   } catch { /* fall through */ }

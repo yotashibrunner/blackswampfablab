@@ -122,7 +122,7 @@ export async function isConnected() {
 let last = 0;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-export async function etsy(method, pathname, { query, body, auth = true } = {}, attempt = 0) {
+export async function etsy(method, pathname, { query, body, form, multipart, auth = true } = {}, attempt = 0) {
   const { key, secret } = env();
   const wait = 120 - (Date.now() - last);
   if (wait > 0) await sleep(wait);
@@ -135,18 +135,19 @@ export async function etsy(method, pathname, { query, body, auth = true } = {}, 
       'x-api-key': `${key}:${secret}`,
       ...(auth ? { authorization: `Bearer ${await accessToken()}` } : {}), // public endpoints need only the API key
       accept: 'application/json',
-      ...(body ? { 'content-type': 'application/json' } : {})
+      ...(body ? { 'content-type': 'application/json' } : form ? { 'content-type': 'application/x-www-form-urlencoded' } : {})
     },
-    body: body ? JSON.stringify(body) : undefined
+    // body = JSON, form = x-www-form-urlencoded (createDraftListing, updateListing), multipart = FormData (image upload)
+    body: body ? JSON.stringify(body) : form ? new URLSearchParams(form).toString() : multipart ? multipart() : undefined
   });
   if (res.status === 401 && brokerMode() && attempt === 0) {
     brokerCache = null;
-    return etsy(method, pathname, { query, body, auth }, attempt + 1);
+    return etsy(method, pathname, { query, body, form, multipart, auth }, attempt + 1);
   }
   if ((res.status === 429 || res.status >= 500) && attempt < 5) {
     const ra = Number(res.headers.get('retry-after')) || 2 ** attempt;
     await sleep(ra * 1000);
-    return etsy(method, pathname, { query, body, auth }, attempt + 1);
+    return etsy(method, pathname, { query, body, form, multipart, auth }, attempt + 1);
   }
   const text = await res.text();
   let data; try { data = JSON.parse(text); } catch { data = text; }

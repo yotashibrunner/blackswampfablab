@@ -29,12 +29,16 @@ export async function upsertEtsyListing(L) {
       L.tags || [], JSON.stringify(images), images.length, price, L.quantity ?? null, L.views ?? 0, L.num_favorers ?? 0, status,
       L.created_timestamp ? ts(L.created_timestamp) : null];
     lrow = (await c.query(`
-      INSERT INTO listings(product_id, channel, external_id, url, title, description, tags, photo_set, photo_count, price, quantity, views, favorites, status, listed_at, updated_at)
-      VALUES ($1,'etsy',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14, now())
+      INSERT INTO listings(product_id, channel, external_id, url, title, description, tags, photo_set, photo_count, price, quantity, views, favorites, status, listed_at, updated_at,
+                           taxonomy_id, shipping_profile_id, return_policy_id, readiness_state_id)
+      VALUES ($1,'etsy',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14, now(), $15,$16,$17,$18)
       ON CONFLICT (channel, external_id) DO UPDATE SET url=EXCLUDED.url, title=EXCLUDED.title, description=EXCLUDED.description,
         tags=EXCLUDED.tags, photo_set=EXCLUDED.photo_set, photo_count=EXCLUDED.photo_count, price=EXCLUDED.price,
-        quantity=EXCLUDED.quantity, views=EXCLUDED.views, favorites=EXCLUDED.favorites, status=EXCLUDED.status, updated_at=now()
-      RETURNING id, product_id`, lvals)).rows[0];
+        quantity=EXCLUDED.quantity, views=EXCLUDED.views, favorites=EXCLUDED.favorites, status=EXCLUDED.status, updated_at=now(),
+        taxonomy_id=COALESCE(EXCLUDED.taxonomy_id, listings.taxonomy_id), shipping_profile_id=COALESCE(EXCLUDED.shipping_profile_id, listings.shipping_profile_id),
+        return_policy_id=COALESCE(EXCLUDED.return_policy_id, listings.return_policy_id), readiness_state_id=COALESCE(EXCLUDED.readiness_state_id, listings.readiness_state_id)
+      RETURNING id, product_id`, [...lvals, L.taxonomy_id ?? null, L.shipping_profile_id ?? null, L.return_policy_id ?? null,
+        L.readiness_state_id ?? L.inventory?.products?.[0]?.offerings?.[0]?.readiness_state_id ?? null])).rows[0];
 
     const products = L.inventory?.products?.length ? L.inventory.products
       : [{ product_id: `L${listingId}`, sku: L.skus?.[0] || null, property_values: [], offerings: [{ price: L.price, quantity: L.quantity }] }];

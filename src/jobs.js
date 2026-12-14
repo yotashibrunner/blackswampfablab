@@ -258,7 +258,8 @@ const b64url = b => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_')
 
 // listings_r lets Trend-to-Print (separate service, see trend-to-print/) read listings, variants and views
 // through this connection via /ops/etsy-token. Existing connections keep working; reconnect once to add it.
-const ETSY_SCOPES = 'transactions_r transactions_w shops_r listings_r';
+// listings_w: Trend-to-Print creates DRAFT listings and publishes only when Eric taps Publish.
+const ETSY_SCOPES = 'transactions_r transactions_w shops_r listings_r listings_w';
 
 function etsyAuthUrl() {
   const verifier = b64url(crypto.randomBytes(48)), state = b64url(crypto.randomBytes(16));

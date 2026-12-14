@@ -23,6 +23,8 @@ import { runScouts, ingestKey, finishMorning } from './opps/pipeline.js';
 import { addCompetitor } from './signals/etsy.js';
 import { pendingBriefs, acceptDesign, setStage, briefSig, briefUrl, stalledBriefs, hoursLeft, refreshScans, STAGES } from './product/index.js';
 import { sendPhoto } from './notify/telegram.js';
+import { pendingCopy, acceptCopy, createEtsyDraft, publish, launchSig, launchUrl, runAbTests, proposePriceTests, approvePriceTest, ensureDrafts } from './launch/index.js';
+import { insertCardPdf } from './launch/insert.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -33,7 +35,7 @@ const PASS = process.env.DASHBOARD_PASSWORD;
 app.use((req, res, next) => {
   if (!PASS || req.path === '/health' || req.path === '/healthz' || req.path === '/oauth/etsy/callback' || req.path === '/manifest.webmanifest' || req.path === '/sw.js') return next();
   if (req.path === '/telegram/command' && req.get('x-relay-secret') === PASS) return next();
-  if (req.path.startsWith('/d/') || req.path.startsWith('/b/')) return next();                 // signed one-tap decision links (checked in the route)
+  if (/^\/(d|b|l|pt)\//.test(req.path)) return next();                 // signed one-tap links (checked in each route)                 // signed one-tap decision links (checked in the route)
   if (req.path.startsWith('/api/ingest/')) return next();        // PC radar (checked with the ingest key in the route)
   const [, b64] = (req.get('authorization') || '').split(' ');
   const [, pw] = Buffer.from(b64 || '', 'base64').toString().split(':');
@@ -323,6 +325,92 @@ app.patch('/api/scans/:id', wrap(async (req, res) => {
   res.json(await one(`UPDATE scans SET ${sets.join(', ')}, updated_at=now() WHERE id=$1 RETURNING *`, vals));
 }));
 
+
+// ---------- phase 4: launch
+app.post('/api/briefs/:id/photos', express.raw({ type: '*/*', limit: '25mb' }), wrap(async (req, res) => {
+  const mime = /png/i.test(req.get('content-type') || req.query.name || '') ? 'image/png' : 'image/jpeg';
+  const n = (await one('SELECT count(*)::int n FROM brief_photos WHERE brief_id=$1', [req.params.id])).n;
+  const p = await one(`INSERT INTO brief_photos(brief_id, data, mime, rank) VALUES ($1,$2,$3,$4) RETURNING id, rank`, [req.params.id, req.body, mime, n + 1]);
+  await ensureDrafts();
+  res.json(p);
+}));
+app.get('/api/briefs/:id/photos', wrap(async (req, res) => res.json(await rows(`SELECT id, rank, mime, etsy_image_id FROM brief_photos WHERE brief_id=$1 ORDER BY rank, id`, [req.params.id]))));
+app.get('/api/photos/:id', wrap(async (req, res) => { const p = await one('SELECT data, mime FROM brief_photos WHERE id=$1', [req.params.id]); p ? res.type(p.mime).send(p.data) : res.sendStatus(404); }));
+app.post('/api/photos/:id/first', wrap(async (req, res) => {
+  const p = await one('SELECT brief_id FROM brief_photos WHERE id=$1', [req.params.id]);
+  await q(`UPDATE brief_photos SET rank = CASE WHEN id=$1 THEN 1 ELSE rank + 1 END WHERE brief_id=$2`, [req.params.id, p.brief_id]);
+  res.json({ ok: true });
+}));
+app.delete('/api/photos/:id', wrap(async (req, res) => { await q('DELETE FROM brief_photos WHERE id=$1 AND etsy_image_id IS NULL', [req.params.id]); res.json({ ok: true }); }));
+
+app.get('/api/ingest/listings/pending', ingestAuth, wrap(async (req, res) => res.json({ drafts: await pendingCopy(Number(req.query.limit || 3)) })));
+app.post('/api/ingest/listings/:id/copy', ingestAuth, wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  const r = await acceptCopy(id, req.body.copy || {}, String(req.body.writer || 'model').slice(0, 60));
+  if (r.ready) {
+    try { await createEtsyDraft(id); await sendDraftCard(id); r.etsy = 'draft'; }
+    catch (e) { r.etsy = `error: ${e.message}`; await send(`⚠️ Etsy draft failed for listing #${id}: ${esc(e.message)}\nFix it on the Pipeline tab, then "Retry Etsy draft".`); }
+  }
+  res.json(r);
+}));
+
+async function sendDraftCard(id) {
+  const d = await one(`SELECT d.*, b.spec FROM listing_drafts d JOIN briefs b ON b.id=d.brief_id WHERE d.id=$1`, [id]);
+  const photo = await one(`SELECT data, mime FROM brief_photos WHERE brief_id=$1 ORDER BY rank, id LIMIT 1`, [d.brief_id]);
+  const cap = `🏷 <b>Ready to publish</b> (Etsy draft)\n<b>${esc(d.title)}</b>\n$${d.price} · ${d.tags.length} tags: ${esc(d.tags.join(', '))}\n` +
+    `${d.error ? `⚠️ ${esc(d.error)}\n` : ''}Publishing makes it live and Etsy charges the $0.20 listing fee.`;
+  const buttons = [[{ text: '✅ Publish', url: launchUrl(id, 'publish') }, { text: '✏️ Edit', url: `${publicUrl()}/#Pipeline` }, { text: '🗑 Discard', url: launchUrl(id, 'discard') }]];
+  if (photo) await sendPhoto(photo.data, cap, { buttons, mime: photo.mime }); else await send(cap, { buttons });
+}
+
+const okPage = (icon, html) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:18px system-ui;background:#12140f;color:#e9ecdf;display:grid;place-items:center;height:90vh;text-align:center;padding:16px"><div><div style="font-size:42px">${icon}</div>${html}<p style="color:#9aa18b;font-size:14px">You can close this tab.</p></div>`;
+app.get('/l/:id/:action', wrap(async (req, res) => {
+  const id = Number(req.params.id), a = req.params.action, sig = String(req.query.s || ''), want = launchSig(id, a);
+  if (sig.length !== want.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return res.status(403).send('Link not valid.');
+  if (a === 'publish') {
+    try {
+      const r = await publish(id);
+      const d = await one('SELECT content, title FROM listing_drafts WHERE id=$1', [id]);
+      const vs = (d.content?.video_scripts || []).map((v, i) => `🎬 <b>Video ${i + 1}</b>: ${esc(v.hook || '')}\n${(v.shots || []).map(x => `  • ${esc(x)}`).join('\n')}\n  text: ${esc(v.text || '')} · ${esc(v.cta || '')}`).join('\n');
+      const cap = Object.entries(d.content?.captions || {}).map(([k, v]) => `<b>${esc(k)}</b>: ${esc(v)}`).join('\n');
+      await send(`🚀 <b>Live on Etsy</b>: <a href="${r.url}">${esc(d.title)}</a>\nFirst-photo A/B test started (switches weekly, keeps the winner).\n\n${vs}\n\n${cap}`);
+      return res.send(okPage('🚀', `<p>Live on Etsy.</p><p><a style="color:#c8e04a" href="${r.url}">Open the listing</a></p>`));
+    } catch (e) { return res.status(500).send(okPage('⚠️', `<p>Publish failed: ${esc(e.message)}</p>`)); }
+  }
+  if (a === 'discard') {
+    await q(`UPDATE listing_drafts SET state='discarded', updated_at=now() WHERE id=$1 AND state <> 'live'`, [id]);
+    return res.send(okPage('🗑', '<p>Discarded here. The Etsy draft (if one was made) stays in your Etsy drafts; delete it there if you want.</p>'));
+  }
+  res.status(400).send('Unknown action.');
+}));
+app.get('/pt/:id/approve', wrap(async (req, res) => {
+  const id = Number(req.params.id), sig = String(req.query.s || ''), want = launchSig(id, 'price-test');
+  if (sig.length !== want.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return res.status(403).send('Link not valid.');
+  try { const t = await approvePriceTest(id); res.send(okPage('🧪', `<p>Price test started: now $${t.arms[1].price} for a week, then back to $${t.arms[0].price}, alternating for 4 weeks. The better one stays.</p>`)); }
+  catch (e) { res.status(400).send(okPage('⚠️', `<p>${esc(e.message)}</p>`)); }
+}));
+
+app.get('/api/drafts', wrap(async (req, res) => res.json(await rows(`SELECT d.*, b.spec->>'product_name' AS product FROM listing_drafts d JOIN briefs b ON b.id=d.brief_id ORDER BY d.id DESC LIMIT 100`))));
+app.patch('/api/drafts/:id', wrap(async (req, res) => {
+  const d = await one('SELECT * FROM listing_drafts WHERE id=$1', [req.params.id]);
+  const title = req.body.title ?? d.title, description = req.body.description ?? d.description;
+  const tags = req.body.tags ? String(req.body.tags).split(',').map(t => t.trim().toLowerCase().slice(0, 20)).filter(Boolean).slice(0, 13) : d.tags;
+  const price = req.body.price != null ? Number(req.body.price) : d.price;
+  await q(`UPDATE listing_drafts SET title=$2, description=$3, tags=$4, price=$5, updated_at=now() WHERE id=$1`, [d.id, title, description, tags, price]);
+  if (d.etsy_listing_id && d.state !== 'live') {
+    const { shopId } = await import('./etsy/client.js'); const { etsy } = await import('./etsy/client.js');
+    await etsy('PATCH', `/application/shops/${await shopId()}/listings/${d.etsy_listing_id}`, { form: { title, description, tags: tags.join(','), ...(price !== d.price ? { price: String(price) } : {}) } });
+  }
+  res.json(await one('SELECT * FROM listing_drafts WHERE id=$1', [d.id]));
+}));
+app.post('/api/drafts/:id/etsy', wrap(async (req, res) => { const r = await createEtsyDraft(Number(req.params.id)); await sendDraftCard(Number(req.params.id)); res.json(r); }));
+app.post('/api/drafts/:id/publish', wrap(async (req, res) => res.json(await publish(Number(req.params.id)))));
+app.get('/api/ab-tests', wrap(async (req, res) => res.json(await rows(`SELECT t.*, l.title FROM ab_tests t LEFT JOIN listings l ON l.id=t.listing_id ORDER BY t.created_at DESC LIMIT 50`))));
+app.get('/api/insert/:briefId.pdf', wrap(async (req, res) => {
+  const b = await one(`SELECT spec->>'product_name' AS name FROM briefs WHERE id=$1`, [req.params.briefId]);
+  res.type('pdf').attachment(`insert-cards-${req.params.briefId}.pdf`).send(await insertCardPdf({ product: req.query.product || b?.name || 'order', sheet: req.query.single !== '1' }));
+}));
+
 app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['html'] }));
 
 // ---------- background schedules
@@ -358,6 +446,15 @@ async function tick() {
     }
     // opportunity cards: normally sent when the PC radar reports in; this is the fallback
     if (h >= (s.digest_fallback_hour ?? 9) && h < 12) await finishMorning(send, { fallback: true }).catch(e => console.error('digest', e.message));
+    // 4:00 A/B tests: rotate/settle photo and price tests; propose price tests (each needs Eric's tap)
+    if (h >= 4 && h < 5 && await one('INSERT INTO alerts_sent(dedupe_key) VALUES ($1) ON CONFLICT DO NOTHING RETURNING 1', [`ab:${day}`])) {
+      for (const m of await runAbTests().catch(e => [`⚠️ A/B tests: ${esc(e.message)}`])) await send(m);
+      for (const p of await proposePriceTests().catch(() => [])) {
+        await send(`🧪 <b>Price test?</b> ${esc(p.title.slice(0, 80))}
+${p.views} views, ${p.orders} orders in 30 days. Try $${p.to} (now $${p.from}), alternating weekly for 4 weeks; the better price stays.`,
+          { buttons: [[{ text: `✅ Test $${p.to}`, url: `${publicUrl()}/pt/${p.test}/approve?s=${launchSig(p.test, 'price-test')}` }]] });
+      }
+    }
     // 48h promise: nudge once per stage when a GO product is within 12h of (or past) its deadline
     for (const b of await stalledBriefs()) {
       const left = hoursLeft(b), what = { brief: 'waiting for the PC radar to design it', designing: 'design in progress', designed: 'design ready, prototype not started', printing: 'prototype not printed yet', printed: 'printed, needs photos' }[b.stage];
