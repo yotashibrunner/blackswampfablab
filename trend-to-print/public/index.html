@@ -91,10 +91,11 @@ svg.spark{width:100%;height:110px;display:block}
   <div class="bar">
     <div class="brand">
       <svg viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="7" fill="#c8e04a"/><path d="M16 26V11M16 11c0-3 1.4-5 1.4-5s1.4 2 1.4 5-1.4 4-1.4 4M12 26c0-5-3-8-3-8M20 26c0-5 3-8 3-8" stroke="#151806" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="17.4" cy="9.5" rx="1.6" ry="4" fill="#151806"/></svg>
-      <div><span id="shop">Black Swamp Fab Lab</span><small>Trend-to-Print · Phases 1–4</small></div>
+      <div><span id="shop">Black Swamp Fab Lab</span><small>Trend-to-Print · Phases 1–5</small></div>
     </div>
     <span id="etsyPill" class="pill">…</span>
     <span id="demoPill" class="pill warn hide">demo data</span>
+    <span id="killPill" class="pill bad hide" title="Nothing is written to Etsy. Send /resume in Telegram or turn it off in Settings.">🛑 kill switch on</span>
     <div class="sp"></div>
     <a id="connectBtn" class="btn primary hide" href="/oauth/etsy/connect">Connect Etsy</a>
     <button id="importBtn" onclick="act('/api/import','Import started')">⟳ Import</button>
@@ -106,7 +107,7 @@ svg.spark{width:100%;height:110px;display:block}
 <div class="toast" id="toast"></div>
 
 <script>
-const TABS = ['Overview','Opportunities','Pipeline','Queue','Profit','Audit','Farm','Settings','Log'];
+const TABS = ['Overview','Opportunities','Pipeline','Analyst','Queue','Profit','Audit','Farm','Settings','Log'];
 let tab = location.hash.slice(1) || 'Overview';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -144,6 +145,7 @@ async function header() {
   window._needsListings = status.etsy.via === 'site' && status.etsy.connected && !(status.etsy.scopes || []).includes('listings_r');
   $('#importBtn').classList.toggle('hide', !status.etsy.connected);
   $('#demoPill').classList.toggle('hide', !status.demo);
+  $('#killPill').classList.toggle('hide', !status.kill_switch);
 }
 
 // ------------------------------------------------------------------ views
@@ -364,6 +366,38 @@ async function setPrinter(id, status) { await api(`/api/printers/${id}`, { metho
 async function addJob() { await api('/api/jobs', { method: 'POST', body: { skuId: +$('#addSku').value, qty: +$('#addQty').value, tier: +$('#addTier').value, reason: $('#addReason').value || 'manual' } }); toast('Job added'); render(); }
 
 let profitSort = ['pph', -1];
+const GRADE = { winner: ['ok','🏆 winner'], steady: ['','steady'], launching: ['warn','🚀 launching'], fading: ['warn','📉 fading'], low_pph: ['warn','💸 low $/hr'], dead: ['bad','🪦 dead'] };
+let gradeFilter = 'all';
+async function exitAct(id, a) {
+  const label = { retire: 'Deactivate this listing on Etsy?', discount: 'Lower the price 15%?', redesign: 'Open a new 48h redesign brief?', keep: 'Keep it and skip for 60 days?' }[a];
+  if (!confirm(label)) return;
+  const r = await api(`/api/exits/${id}/${a}`, { method: 'POST' }); toast(r.result || r.already); render();
+}
+V.Analyst = async () => {
+  const d = await api('/api/analyst');
+  const counts = d.scorecard.reduce((a, c) => (a[c.grade] = (a[c.grade] || 0) + 1, a), {});
+  const list = d.scorecard.filter(c => gradeFilter === 'all' || c.grade === gradeFilter).sort((a, b) => b.net_30 - a.net_30 || b.views_30 - a.views_30);
+  const open = d.exits.filter(e => e.status === 'proposed');
+  const w = Object.entries(d.learned || {}).sort((a, b) => b[1] - a[1]);
+  $('#main').innerHTML = `
+    <div class="row" style="margin-bottom:10px">${['all', ...Object.keys(GRADE)].map(g => `<button class="small ${g === gradeFilter ? 'primary' : 'ghost'}" onclick="gradeFilter='${g}';render()">${g === 'all' ? 'all' : GRADE[g][1]} ${g === 'all' ? d.scorecard.length : counts[g] || 0}</button>`).join(' ')}
+      <span class="sp"></span><button onclick="api('/api/analyst/report',{method:'POST',body:{}}).then(r=>toast(r.sent?'Report sent to Telegram':'Telegram off: report logged'))">Send report</button></div>
+    ${open.length ? `<div class="card" style="margin-bottom:12px"><b>Exit reviews waiting (${open.length})</b>${open.map(e => `
+      <div style="padding:8px 0;border-top:1px solid var(--line)"><a href="${esc(e.url || '#')}" target="_blank">${esc(e.title)}</a> <span class="pill ${GRADE[e.reason]?.[0] || ''}">${GRADE[e.reason]?.[1] || e.reason}</span>
+        <div class="note">${e.metrics.days_live}d live · ${e.metrics.views_30} views/30d · ${e.metrics.orders_30} sold/30d${e.metrics.pph != null ? ` · $${e.metrics.pph}/hr` : ''}</div>
+        <div class="row">${['retire','discount','redesign','keep'].map(a => `<button class="small ${a === 'keep' ? 'ghost' : ''}" onclick="exitAct(${e.id},'${a}')">${a}</button>`).join(' ')}</div></div>`).join('')}</div>` : ''}
+    <div class="card"><table><thead><tr><th>Listing</th><th>Grade</th><th class="n">Days</th><th class="n">Views 7d</th><th class="n">Prev 7d</th><th class="n">Sold 30d</th><th class="n">Net 30d</th><th class="n">$/print hr</th></tr></thead><tbody>
+      ${list.map(c => `<tr><td><a href="${esc(c.url || '#')}" target="_blank">${esc(String(c.title || '').slice(0, 70))}</a></td><td><span class="pill ${GRADE[c.grade][0]}">${GRADE[c.grade][1]}</span></td>
+        <td class="n">${c.days_live}</td><td class="n">${c.views_7}</td><td class="n">${c.views_prev7}</td><td class="n">${c.orders_30}</td><td class="n">${money(c.net_30)}</td><td class="n">${c.pph == null ? '—' : money(c.pph)}</td></tr>`).join('') || '<tr><td colspan="8" class="note">No active listings yet.</td></tr>'}
+    </tbody></table></div>
+    <div class="grid two" style="margin-top:12px">
+      <div class="card"><b>Post-mortems</b><p class="note">Written 30 and 90 days after each launch. They feed the scorer.</p>
+        ${d.postmortems.map(p => `<div style="padding:6px 0;border-top:1px solid var(--line)"><b>${esc(p.name)}</b> · ${p.checkpoint}d · <span class="pill ${p.outcome === 'winner' ? 'ok' : p.outcome === 'miss' ? 'bad' : ''}">${p.outcome}</span><div class="note">${esc(p.lessons || '')}</div></div>`).join('') || '<p class="note">First ones arrive 30 days after the first Phase 4 launch.</p>'}</div>
+      <div class="card"><b>What the scorer has learned</b><p class="note">Signal weight from real launches (1.0 = neutral; above 1 means ideas with that signal sold more often).</p>
+        ${w.length ? `<table><tbody>${w.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n" style="color:${v > 1.05 ? 'var(--acc)' : v < 0.95 ? '#e0805a' : 'inherit'}">×${v}</td></tr>`).join('')}</tbody></table>` : '<p class="note">Nothing yet: needs post-mortems.</p>'}
+        <p class="note">Closed reviews: ${d.exits.filter(e => e.status !== 'proposed').map(e => `${esc(String(e.title).slice(0, 30))} → ${e.status}`).join(' · ') || 'none'}</p></div>
+    </div>`;
+};
 V.Profit = async () => {
   const [rowsP, skus] = await Promise.all([api('/api/profit'), api('/api/skus')]);
   const bySku = Object.fromEntries(skus.map(s => [s.id, s]));
@@ -453,6 +487,7 @@ const SETTING_GROUPS = {
   'Profit engine': ['profit_window_days','min_units_for_actual'],
   'Print queue': ['overnight_start_hour','overnight_end_hour','long_print_minutes','color_swap_penalty_minutes','paid_order_sla_hours','utilization_target_low','utilization_target_high','timezone'],
   'Restock': ['restock_top_n','restock_min_units','restock_max_units','restock_days_cover'],
+  'Analyst & exits': ['judge_days','exit_days','min_pph'],
   'Signal engine': ['digest_size','digest_fallback_hour','seed_keywords','competitor_auto_max','competitor_names'],
   'Shop & guardrails': ['shop_name','kill_switch']
 };

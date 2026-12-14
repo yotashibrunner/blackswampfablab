@@ -3,7 +3,10 @@ import { buildPlan, commitNext, startJob, completeJob, addJob } from './queue/in
 import { planText, profitText, filamentText, auditText } from './reports/digest.js';
 import { listingAudit } from './audit/listings.js';
 import { importAll } from './etsy/import.js';
-import { one } from './db.js';
+import { one, logAction } from './db.js';
+import { setSetting } from './settings.js';
+import { resetKillSwitchCache } from './etsy/client.js';
+import { analystReport } from './analyst/index.js';
 import { esc } from './notify/telegram.js';
 
 export const HELP = `<b>Fab Lab commands</b>
@@ -16,7 +19,10 @@ export const HELP = `<b>Fab Lab commands</b>
 /profit — profit per print hour
 /filament — reorder status
 /audit — listing audit
-/import — pull Etsy now`;
+/import — pull Etsy now
+/report — analyst report + 3 moves
+/stop — kill switch ON: nothing gets written to Etsy
+/resume — kill switch off`;
 
 export async function handleCommand(text) {
   const [cmd, ...a] = String(text || '').trim().split(/\s+/);
@@ -38,6 +44,9 @@ export async function handleCommand(text) {
       return `➕ Job #${j.id}: ${j.qty}× ${esc(a[0])} (tier ${j.tier})`;
     }
     case '/profit': return profitText();
+    case '/report': return analystReport();
+    case '/stop': case '/kill': { await setSetting('kill_switch', true); resetKillSwitchCache(); await logAction('eric', 'kill_switch', { on: true }); return '🛑 Kill switch ON. Nothing will be written to Etsy (drafts, publish, prices, retire) until /resume.'; }
+    case '/resume': { await setSetting('kill_switch', false); resetKillSwitchCache(); await logAction('eric', 'kill_switch', { on: false }); return '▶️ Kill switch off. Approved actions can reach Etsy again.'; }
     case '/filament': return filamentText();
     case '/audit': return auditText(await listingAudit());
     case '/import': { const r = await importAll(); return `⬇️ Imported ${r.listings} listings, ${r.order_lines} order lines, ${r.ledger_entries} ledger entries`; }
