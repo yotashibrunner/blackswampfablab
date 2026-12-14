@@ -40,7 +40,7 @@ export async function upsertOpportunity({ keyword, idea, source, category, featu
     VALUES ($1,$1,$2,$3,ARRAY[$4]::text[],$5,$6,$7,true,now())
     ON CONFLICT (keyword) DO UPDATE SET
       idea = COALESCE(NULLIF(EXCLUDED.idea,''), opportunities.idea),
-      category = COALESCE(opportunities.category, EXCLUDED.category),
+      category = COALESCE(EXCLUDED.category, opportunities.category),
       sources = (SELECT array_agg(DISTINCT x) FROM unnest(opportunities.sources || EXCLUDED.sources) x),
       features = opportunities.features || EXCLUDED.features,
       ip_risk = CASE WHEN EXCLUDED.ip_risk='high' OR opportunities.ip_risk='high' THEN 'high'
@@ -75,7 +75,7 @@ export async function ingestRadar(payload, origin = 'radar') {
     if (!c.keyword || c.makeable === false) continue;
     for (const k of c.keys || []) { await addSignal({ source: `${origin}:${k}`, entity: norm(c.keyword), metric: 'seen', value: c.score ?? null, url: c.links?.[0], raw: { signals: c.signals } }); sig++; }
     const o = await upsertOpportunity({
-      keyword: c.keyword, idea: c.idea, source: origin, ip: c.ip_risk === 'high' ? 'high' : undefined,
+      keyword: c.keyword, idea: c.idea, source: origin, ip: c.ip_risk === 'high' ? 'high' : undefined, category: c.category || null,
       features: { radar: { score: c.score ?? null, fit: c.fit ?? null, keys: c.keys || [], signals: c.signals || [], competition: c.competition || null, trends: c.trends || null, at: new Date().toISOString() } }
     });
     if (o) opps++;

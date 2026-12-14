@@ -451,6 +451,14 @@ app.get('/m/:id/:action', wrap(async (req, res) => {
 app.get('/api/club', wrap(async (req, res) => res.json({ status: await clubStatus().catch(() => null), drafts: await rows(`SELECT id, subject, interest, audience, status, result, created_at FROM email_drafts ORDER BY id DESC LIMIT 30`) })));
 app.post('/api/club/:id/:action', wrap(async (req, res) => { try { res.json(await decideEmail(Number(req.params.id), req.params.action)); } catch (e) { res.status(400).json({ error: e.message }); } }));
 
+// ---- category coverage: how the whole breadth of printable products is being scanned
+app.get('/api/coverage', wrap(async (req, res) => res.json(await rows(`
+  SELECT COALESCE(category,'uncategorized') category, count(*)::int ideas,
+         count(*) FILTER (WHERE verdict='go')::int go, count(*) FILTER (WHERE verdict='watch')::int watch,
+         max(score)::float top_score, max(updated_at) last_seen,
+         (array_agg(keyword ORDER BY score DESC NULLS LAST))[1:3] top
+  FROM opportunities WHERE updated_at > now() - interval '30 days' GROUP BY 1 ORDER BY top_score DESC NULLS LAST`))));
+
 // ---- Phase 5a: analyst, exit manager, post-mortems
 app.get('/x/:id/:action', wrap(async (req, res) => {
   const id = Number(req.params.id), a = req.params.action, sig = String(req.query.s || ''), want = exitSig(id, a);
