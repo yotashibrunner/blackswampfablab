@@ -2,9 +2,9 @@
 //  - searchGap: how hungry is a search and how weak are the results? (search-gap finder)
 //  - reviewPains: 1-3 star reviews on the top results (pain miner)
 //  - competitor watch: daily shop snapshots + new listings + price moves
-import { etsy, money } from '../etsy/client.js';
+import { etsy, money, shopId } from '../etsy/client.js';
 import { q, one, rows, logAction } from '../db.js';
-import { tokens, norm, painQuote, painScore, qhash } from './text.js';
+import { tokens, norm, painQuote, painScore, qhash, titleToKeyword } from './text.js';
 
 const median = a => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const days = ts => (Date.now() / 1000 - ts) / 86400;
@@ -110,3 +110,39 @@ export async function watchCompetitors() {
 }
 
 export { median };
+
+/**
+ * Competitor auto-discovery: the shops that keep ranking on page one for the searches our own listings
+ * (and our live opportunities) compete in. Shops Eric removed are never re-added.
+ */
+export async function discoverCompetitors({ max = 10, minHits } = {}) {
+  const have = await rows('SELECT shop_id, active FROM competitor_shops');
+  const activeCount = have.filter(h => h.active).length;
+  if (activeCount >= max) return { added: [] };
+  let own = null; try { own = String(await shopId()); } catch { /* Etsy not connected: still discover */ }
+  const mine = await rows(`SELECT title FROM listings WHERE channel='etsy' AND status='active' ORDER BY views DESC LIMIT 15`);
+  const opps = await rows(`SELECT keyword FROM opportunities WHERE status IN ('new','watch','go') AND COALESCE(verdict,'watch') <> 'kill'
+                           ORDER BY (status='go') DESC, score DESC NULLS LAST LIMIT 10`);
+  const kws = [...new Set([...mine.map(m => titleToKeyword(m.title)), ...opps.map(o => o.keyword)].filter(k => k && k.split(' ').length >= 2))].slice(0, 25);
+  minHits ??= kws.length >= 4 ? 2 : 1; // with few searches, page one once is enough
+  const hits = new Map();
+  for (const kw of kws) {
+    let g; try { g = await searchGap(kw); } catch { continue; }
+    for (const t of g.top) {
+      const id = String(t.shop_id || '');
+      if (!id || id === own) continue;
+      const h = hits.get(id) || { hits: 0, fav: 0, kws: new Set() };
+      if (!h.kws.has(kw)) { h.kws.add(kw); h.hits++; }
+      h.fav += t.fav; hits.set(id, h);
+    }
+  }
+  const known = new Set(have.map(h => h.shop_id));
+  const pick = [...hits.entries()].filter(([id, h]) => h.hits >= minHits && !known.has(id))
+    .sort((a, b) => b[1].hits - a[1].hits || b[1].fav - a[1].fav).slice(0, max - activeCount);
+  const added = [];
+  for (const [id, h] of pick) {
+    try { const s = await addCompetitor(id); await q('UPDATE competitor_shops SET note=$2 WHERE shop_id=$1', [id, `auto: page one for ${[...h.kws].slice(0, 3).join(', ')}`]); added.push(s.shop_name); } catch { /* skip */ }
+  }
+  await logAction('scout', 'competitors_discovered', { searched: kws.length, added });
+  return { searched: kws.length, added };
+}

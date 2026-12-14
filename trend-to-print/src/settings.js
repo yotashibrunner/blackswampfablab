@@ -37,7 +37,9 @@ export const DEFAULT_SETTINGS = {
   // --- signal engine (phase 2)
   digest_size: 8,                    // opportunity cards per morning (plan: 5-10)
   digest_fallback_hour: 9,           // send cards by this hour even if the PC radar didn't report in
-  seed_keywords: [],                 // always-watched searches, e.g. ["rav4 accessories","gridfinity bins"]
+  seed_keywords: [],
+  competitor_auto_max: 10,           // auto-watch up to this many shops that rank page one for our searches
+  competitor_names: [],              // extra Etsy shop names to always watch                 // always-watched searches, e.g. ["rav4 accessories","gridfinity bins"]
   // --- shop
   shop_name: 'Black Swamp Fab Lab'
 };
