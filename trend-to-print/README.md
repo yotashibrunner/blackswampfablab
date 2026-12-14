@@ -73,7 +73,7 @@ node src/cli.js migrate | farm:load | import [--days 90] | profit | profit:csv |
 
 ## Tests
 
-`npm test` runs unit tests (fee math, scheduler rules, copy rules, A/B winner). `ALLOW_WIPE=1 node --env-file=.env test/integration.mjs` runs the end-to-end check against a mock Etsy API and real Postgres (OAuth/PKCE, token refresh, `keystring:secret` header, pagination past 100, ledger reconciliation, retired-listing stubs, idempotent re-import, slicer parsing, CSV, job lifecycle, filament, learning). **It wipes business tables, so point it at a scratch database.**
+`npm test` runs unit tests (fee math, scheduler rules, copy rules, A/B winner, grades, moves, learning). `ALLOW_WIPE=1 node --env-file=.env test/integration.mjs` runs the end-to-end check against a mock Etsy API and real Postgres (OAuth/PKCE, token refresh, `keystring:secret` header, pagination past 100, ledger reconciliation, retired-listing stubs, idempotent re-import, slicer parsing, CSV, job lifecycle, filament, learning). **It wipes business tables, so point it at a scratch database.**
 
 ## Phase 2: signal engine
 
@@ -131,3 +131,16 @@ Tests: `node --test test/*.test.js` and `ALLOW_WIPE=1 node test/phase3.mjs` (`RA
 **One-time:** open the site admin and tap "Reconnect to let Trend-to-Print create listing drafts" (adds Etsy's `listings_w` permission).
 
 Tests: `node --test test/*.test.js` and `ALLOW_WIPE=1 node test/phase4.mjs` (`RADAR_DIR=../trend-radar` runs the radar's writer against a mock local LLM).
+
+## Phase 5a: analyst, exits, post-mortems
+
+| What | How |
+|---|---|
+| Daily analyst report | 7:00 after the morning brief (or `/report` in Telegram, or Analyst tab → Send report): yesterday's orders and net, 7-day net vs the week before, listing grades, top earners, and **3 moves today** ranked by value (publish waiting drafts, hit the 48h clock, make variants of winners, decide GO ideas, fix fading listings, answer exit reviews) |
+| Grades | Analyst tab. `launching` (< `judge_days`), `winner` (3+ sold in 30d at ≥ `min_pph`), `fading` (views halved week over week, ≤1 sale), `low $/hr`, `dead` (no sales in 60d after `exit_days`), `steady`. Products marked evergreen are never called dead |
+| Exit manager | 5:00 daily, at most 2 new cards. **Retire** deactivates on Etsy (reactivate anytime; stops restocks), **Discount** −15% to a .99 price, **Redesign** opens a new 48h brief with the buyer complaints for the PC designer, **Keep** snoozes 60 days. Nothing happens without your tap |
+| Post-mortems | 30 and 90 days after each launch: predicted (score, signals, price) vs actual (sold, net, views, conversion, $/print hr), plus a one-line lesson when an LLM is available. Sent to Telegram, shown on the Analyst tab |
+| Learning | Post-mortems set per-signal weights (0.6–1.6) used by the rule-based scorer; the LLM scorer gets the track record in its prompt; the PC radar pulls the same results (`/api/ingest/outcomes`) into its own learner, no CSV typing |
+| Kill switch | `/stop` in Telegram (or Settings) blocks every write to Etsy: drafts, publish, price changes, retire. Blocked attempts are logged. `/resume` turns it off. A red pill shows in the dashboard header while it's on |
+
+Tests: `node --test test/*.test.js` and `ALLOW_WIPE=1 node test/phase5.mjs` (`RADAR_DIR=../trend-radar` also checks the radar's learner on the outcomes feed).

@@ -18,7 +18,9 @@ import { handleCommand } from './commands.js';
 import { ingestSlicedFile } from './ingest/slicer.js';
 import { importSkuCsv } from './ingest/skucsv.js';
 import { makeClock } from './queue/planner.js';
-import { ingestRadar, enrich, loadForScoring, scoringPrompt, applyScores, decide, decisionSig, sendDigest, cardText, pickForDigest, publicUrl } from './opps/index.js';
+import { ingestRadar, enrich, loadForScoring, scoringPrompt, applyScores, decide, decisionSig, sendDigest, cardText, pickForDigest, publicUrl, scoringTrack } from './opps/index.js';
+import { resetKillSwitchCache } from './etsy/client.js';
+import { analystReport, proposeExits, exitCard, exitSig, decideExit, runPostmortems, outcomesForRadar, scorecard } from './analyst/index.js';
 import { runScouts, ingestKey, finishMorning } from './opps/pipeline.js';
 import { addCompetitor } from './signals/etsy.js';
 import { pendingBriefs, acceptDesign, setStage, briefSig, briefUrl, stalledBriefs, hoursLeft, refreshScans, STAGES } from './product/index.js';
@@ -35,7 +37,7 @@ const PASS = process.env.DASHBOARD_PASSWORD;
 app.use((req, res, next) => {
   if (!PASS || req.path === '/health' || req.path === '/healthz' || req.path === '/oauth/etsy/callback' || req.path === '/manifest.webmanifest' || req.path === '/sw.js') return next();
   if (req.path === '/telegram/command' && req.get('x-relay-secret') === PASS) return next();
-  if (/^\/(d|b|l|pt)\//.test(req.path)) return next();                 // signed one-tap links (checked in each route)                 // signed one-tap decision links (checked in the route)
+  if (/^\/(d|b|l|pt|x)\//.test(req.path)) return next();                 // signed one-tap links (checked in each route)                 // signed one-tap decision links (checked in the route)
   if (req.path.startsWith('/api/ingest/')) return next();        // PC radar (checked with the ingest key in the route)
   const [, b64] = (req.get('authorization') || '').split(' ');
   const [, pw] = Buffer.from(b64 || '', 'base64').toString().split(':');
@@ -169,6 +171,7 @@ app.delete('/api/filament/:id', wrap(async (req, res) => { await q('DELETE FROM 
 app.get('/api/settings', wrap(async (req, res) => res.json({ values: await getSettings(true), defaults: DEFAULT_SETTINGS })));
 app.put('/api/settings', wrap(async (req, res) => {
   for (const [k, v] of Object.entries(req.body)) await setSetting(k, v);
+  resetKillSwitchCache();
   await logAction('eric', 'settings_changed', req.body);
   res.json(await getSettings(true));
 }));
@@ -193,8 +196,9 @@ app.post('/api/ingest/radar', ingestAuth, wrap(async (req, res) => {
 }));
 app.get('/api/ingest/unscored', ingestAuth, wrap(async (req, res) => {
   const list = await loadForScoring({ limit: Number(req.query.limit || 30) });
+  const track = await scoringTrack();
   const batches = [];
-  for (let i = 0; i < list.length; i += 10) batches.push({ ids: list.slice(i, i + 10).map(o => o.id), prompt: scoringPrompt(list.slice(i, i + 10)) });
+  for (let i = 0; i < list.length; i += 10) batches.push({ ids: list.slice(i, i + 10).map(o => o.id), prompt: scoringPrompt(list.slice(i, i + 10), track) });
   res.json({ count: list.length, batches });
 }));
 app.post('/api/ingest/scores', ingestAuth, wrap(async (req, res) => res.json({ applied: await applyScores(req.body.results || [], String(req.body.scorer || 'local').slice(0, 60)) })));
@@ -390,6 +394,26 @@ app.get('/pt/:id/approve', wrap(async (req, res) => {
   catch (e) { res.status(400).send(okPage('⚠️', `<p>${esc(e.message)}</p>`)); }
 }));
 
+// ---- Phase 5a: analyst, exit manager, post-mortems
+app.get('/x/:id/:action', wrap(async (req, res) => {
+  const id = Number(req.params.id), a = req.params.action, sig = String(req.query.s || ''), want = exitSig(id, a);
+  if (sig.length !== want.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return res.status(403).send('Link not valid.');
+  try {
+    const r = await decideExit(id, a);
+    if (r.already) return res.send(okPage('ℹ️', `<p>Already decided: ${esc(r.already)}. ${esc(r.result || '')}</p>`));
+    res.send(okPage({ retire: '🗑', discount: '💲', redesign: '🔁', keep: '✋' }[a], `<p>${esc(r.result)}</p>`));
+  } catch (e) { res.status(400).send(okPage('⚠️', `<p>${esc(e.message)}</p>`)); }
+}));
+app.get('/api/analyst', wrap(async (req, res) => res.json({
+  scorecard: await scorecard(),
+  exits: await rows(`SELECT e.*, l.title, l.url FROM exit_reviews e JOIN listings l ON l.id=e.listing_id ORDER BY e.id DESC LIMIT 50`),
+  postmortems: await rows(`SELECT pm.*, p.name FROM postmortems pm JOIN products p ON p.id=pm.product_id ORDER BY pm.id DESC LIMIT 50`),
+  learned: (await one(`SELECT value FROM settings WHERE key='learned_key_weights'`))?.value || {}
+})));
+app.post('/api/analyst/report', wrap(async (req, res) => { const t = await analystReport(); await send(t); res.json({ sent: telegramEnabled(), text: t }); }));
+app.post('/api/exits/:id/:action', wrap(async (req, res) => res.json(await decideExit(Number(req.params.id), req.params.action))));
+app.get('/api/ingest/outcomes', ingestAuth, wrap(async (req, res) => res.json({ rows: await outcomesForRadar() })));
+
 app.get('/api/drafts', wrap(async (req, res) => res.json(await rows(`SELECT d.*, b.spec->>'product_name' AS product FROM listing_drafts d JOIN briefs b ON b.id=d.brief_id ORDER BY d.id DESC LIMIT 100`))));
 app.patch('/api/drafts/:id', wrap(async (req, res) => {
   const d = await one('SELECT * FROM listing_drafts WHERE id=$1', [req.params.id]);
@@ -455,6 +479,12 @@ ${p.views} views, ${p.orders} orders in 30 days. Try $${p.to} (now $${p.from}), 
           { buttons: [[{ text: `✅ Test $${p.to}`, url: `${publicUrl()}/pt/${p.test}/approve?s=${launchSig(p.test, 'price-test')}` }]] });
       }
     }
+    // 5:00 post-mortems (30/90 days after launch) and exit reviews (max 2 new a day, each needs Eric's tap)
+    if (h >= 5 && h < 6 && await one('INSERT INTO alerts_sent(dedupe_key) VALUES ($1) ON CONFLICT DO NOTHING RETURNING 1', [`analyst:${day}`])) {
+      for (const pm of await runPostmortems().catch(e => (console.error('postmortems', e.message), [])))
+        await send(`📓 <b>${pm.checkpoint}-day post-mortem</b>: ${esc(pm.name)}\n${esc(pm.lessons)}`);
+      for (const e of await proposeExits().catch(e => (console.error('exits', e.message), []))) { const c = exitCard(e); await send(c.text, { buttons: c.buttons }); }
+    }
     // 48h promise: nudge once per stage when a GO product is within 12h of (or past) its deadline
     for (const b of await stalledBriefs()) {
       const left = hoursLeft(b), what = { brief: 'waiting for the PC radar to design it', designing: 'design in progress', designed: 'design ready, prototype not started', printing: 'prototype not printed yet', printed: 'printed, needs photos' }[b.stage];
@@ -466,6 +496,7 @@ ${p.views} views, ${p.orders} orders in 30 days. Try $${p.to} (now $${p.from}), 
       if (await one('INSERT INTO alerts_sent(dedupe_key) VALUES ($1) ON CONFLICT DO NOTHING RETURNING 1', [k])) {
         const plan = await buildPlan(); await commitNext(plan);
         await send(await dailyDigest(plan, await listingAudit()));
+        await send(await analystReport()).catch(e => console.error('analyst', e.message));
       }
     }
     // 20:30 evening load: what to put on each printer overnight

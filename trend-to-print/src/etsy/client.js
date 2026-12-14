@@ -122,7 +122,23 @@ export async function isConnected() {
 let last = 0;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+export class KillSwitchError extends Error {}
+let ksCache = { at: 0, on: false };
+/** Guardrail: with the kill switch on, nothing is written to Etsy (reads still work). Cached 15s. */
+export async function killSwitchOn() {
+  if (Date.now() - ksCache.at > 15_000) {
+    const r = await one(`SELECT value FROM settings WHERE key='kill_switch'`).catch(() => null);
+    ksCache = { at: Date.now(), on: r?.value === true || r?.value === 'true' };
+  }
+  return ksCache.on;
+}
+export const resetKillSwitchCache = () => { ksCache.at = 0; };
+
 export async function etsy(method, pathname, { query, body, form, multipart, auth = true } = {}, attempt = 0) {
+  if (method !== 'GET' && attempt === 0 && await killSwitchOn()) {
+    await q(`INSERT INTO action_log(actor, action, detail) VALUES ('guardrail','blocked_by_kill_switch',$1)`, [{ method, path: pathname }]).catch(() => {});
+    throw new KillSwitchError(`Kill switch is on: ${method} ${pathname} was not sent to Etsy.`);
+  }
   const { key, secret } = env();
   const wait = 120 - (Date.now() - last);
   if (wait > 0) await sleep(wait);

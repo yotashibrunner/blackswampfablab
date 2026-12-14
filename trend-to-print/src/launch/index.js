@@ -261,7 +261,7 @@ async function setFirstPhoto(etsyId, imageId) {
   await etsy('POST', `/application/shops/${sid}/listings/${etsyId}/images`, { multipart: () => { const fd = new FormData(); fd.append('listing_image_id', String(imageId)); fd.append('rank', '1'); return fd; } });
 }
 
-async function setPrice(etsyId, price) {
+export async function setPrice(etsyId, price) {
   const inv = await etsy('GET', `/application/listings/${etsyId}/inventory`);
   const products = (inv.products || []).filter(p => !p.is_deleted).map(p => ({
     sku: p.sku || '', property_values: (p.property_values || []).map(v => ({ property_id: v.property_id, value_ids: v.value_ids, scale_id: v.scale_id ?? null, property_name: v.property_name, values: v.values })),

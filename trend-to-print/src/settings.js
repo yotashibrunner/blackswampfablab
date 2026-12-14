@@ -33,10 +33,13 @@ export const DEFAULT_SETTINGS = {
   paid_order_sla_hours: 48,          // paid orders older than this jump the color batching
   timezone: 'America/New_York',
   // --- guardrails
-  kill_switch: false,                // true = no outbound messages or writes to channels
+  kill_switch: false,                // true = nothing is written to Etsy/channels (drafts, publish, prices, retire); Telegram alerts to you continue
   // --- signal engine (phase 2)
   digest_size: 8,                    // opportunity cards per morning (plan: 5-10)
   digest_fallback_hour: 9,           // send cards by this hour even if the PC radar didn't report in
+  judge_days: 30,                    // analyst: a listing is graded only after this many days live
+  exit_days: 60,                     // exit review if no sales after this many days
+  min_pph: 4,                        // exit review if profit per print hour stays under this ($)
   seed_keywords: [],
   competitor_auto_max: 10,           // auto-watch up to this many shops that rank page one for our searches
   competitor_names: [],              // extra Etsy shop names to always watch                 // always-watched searches, e.g. ["rav4 accessories","gridfinity bins"]

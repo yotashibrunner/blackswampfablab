@@ -160,12 +160,13 @@ export async function enrich({ limit = 40, staleDays = 3, ids } = {}) {
 const KEY_W = { google_trend: 0.22, google_rising: 0.22, amazon: 0.2, makerworld: 0.12, thingiverse: 0.1, repeat: 0.1, reddit: 0.15, launch: 0.25, competitor: 0.12, requests: 0.18 };
 
 /** Deterministic score so the digest works with no LLM at all. Pure (tested). */
-export function heuristicScore(o, painCount = 0) {
+export function heuristicScore(o, painCount = 0, learned = {}) {
   const f = o.features || {};
   const keys = new Set([...(f.radar?.keys || []), ...(o.sources || []).filter(s => s in KEY_W)]);
   if (f.launch) keys.add('launch');
   if (f.requests?.size >= 2) keys.add('requests');
-  let momentum = [...keys].reduce((a, k) => a + (KEY_W[k] || 0.05), 0);
+  // learned: per-signal multipliers from launch post-mortems (Phase 5)
+  let momentum = [...keys].reduce((a, k) => a + (KEY_W[k] || 0.05) * (Number(learned[k]) || 1), 0);
   if (f.etsy?.count_growth > 1.15) momentum += 0.1;
   const daysToLaunch = f.launch?.date ? (new Date(f.launch.date) - Date.now()) / 864e5 : null;
   if (daysToLaunch != null && daysToLaunch >= -14 && daysToLaunch <= 75) momentum += 0.15;
@@ -196,7 +197,7 @@ Reply ONLY with a JSON array: [{"id":<id>,"score":0-100,"verdict":"go|watch|kill
 "est_price":<usd>,"est_margin":<0-1 share of price kept after fees+filament>,"ip_risk":"low|medium|high",
 "idea":"<the specific product to make, one line>","rationale":"<one line: why>"}]`;
 
-export function scoringPrompt(items) {
+export function scoringPrompt(items, track = []) {
   const lines = items.map(o => {
     const f = o.features || {};
     return JSON.stringify({
@@ -207,17 +208,25 @@ export function scoringPrompt(items) {
       pains: (o.pains || []).slice(0, 4), heuristic_score: o.heuristic?.score
     });
   });
-  return { system: SYSTEM, user: `Opportunities:\n${lines.join('\n')}` };
+  const record = track.length ? `\n\nTrack record of this shop's past launches (learn from it; signals that keep missing deserve less weight):\n${track.join('\n')}` : '';
+  return { system: SYSTEM + record, user: `Opportunities:\n${lines.join('\n')}` };
 }
 
 export async function loadForScoring({ limit = 25, onlyNeeds = true } = {}) {
   const list = await rows(`SELECT * FROM opportunities WHERE status IN ('new','watch','go') ${onlyNeeds ? 'AND needs_score' : ''}
                            ORDER BY updated_at DESC LIMIT $1`, [limit]);
+  const learned = (await one(`SELECT value FROM settings WHERE key='learned_key_weights'`))?.value || {};
   for (const o of list) {
     o.pains = (await rows(`SELECT quote FROM pain_points WHERE opportunity_id=$1 ORDER BY frequency DESC, rating NULLS LAST, id LIMIT 4`, [o.id])).map(p => p.quote);
-    o.heuristic = heuristicScore(o, o.pains.length);
+    o.heuristic = heuristicScore(o, o.pains.length, learned);
   }
   return list;
+}
+
+/** Post-mortem lines for the scorer prompt (latest checkpoint per launched product). */
+export async function scoringTrack(limit = 8) {
+  return (await rows(`SELECT * FROM (SELECT DISTINCT ON (product_id) predicted, actual, outcome, lessons, created_at FROM postmortems ORDER BY product_id, checkpoint DESC) t ORDER BY created_at DESC LIMIT $1`, [limit]))
+    .map(r => `${r.predicted?.keyword}: ${r.outcome} (${r.actual?.units} sold in ${r.actual?.days}d; signals ${(r.predicted?.signals || []).join('+') || 'none'})${/Lesson:/.test(r.lessons || '') ? ' ' + r.lessons.split('Lesson:')[1].trim() : ''}`);
 }
 
 /** Apply model scores. The IP validator and the heuristic floor always run after the model. */
@@ -251,10 +260,11 @@ export async function scoreHeuristic(list) {
 export async function scorePending({ limit = 40 } = {}) {
   const list = await loadForScoring({ limit });
   if (!list.length) return { scored: 0 };
+  const track = await scoringTrack();
   for (let i = 0; i < list.length; i += 12) {
     const batch = list.slice(i, i + 12);
     let out = null;
-    try { out = await chatJson(scoringPrompt(batch)); } catch (e) { console.error('scorer LLM failed, using heuristic:', e.message); }
+    try { out = await chatJson(scoringPrompt(batch, track)); } catch (e) { console.error('scorer LLM failed, using heuristic:', e.message); }
     if (out && Array.isArray(out.data)) {
       await applyScores(out.data, out.scorer);
       const missed = batch.filter(o => !out.data.some(r => Number(r.id) === o.id));
