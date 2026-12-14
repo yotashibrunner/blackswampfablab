@@ -3,6 +3,8 @@
 import { q, one, rows, tx, logAction } from '../db.js';
 import { getSettings } from '../settings.js';
 import { planSchedule, restockLevels, fillPlate } from './planner.js';
+import { onJobDone, briefUrl } from '../product/index.js';
+import { send, esc } from '../notify/telegram.js';
 
 const FALLBACK_MIN = 60, FALLBACK_G = 30;
 
@@ -240,6 +242,16 @@ export async function completeJob(jobId, { actualMinutes, actualGrams, ok = true
     return { job: jobId, ok, minutes: Math.round(mins), grams };
   });
   await logAction('eric', ok ? 'job_done' : 'job_failed', r);
+  if (ok) {
+    // prototype for a GO brief finished -> photo time
+    const job = await one('SELECT reason FROM print_jobs WHERE id=$1', [jobId]);
+    const b = await onJobDone(job).catch(() => null);
+    if (b) {
+      const shots = (b.shot_list || []).map(x => `• ${esc(x.shot)}`).join('\n');
+      await send(`📸 <b>Prototype printed: ${esc(b.spec?.product_name || `brief #${b.id}`)}</b>\nTest the fit, then shoot it:\n${shots}`,
+        { buttons: [[{ text: '✅ Photographed', url: briefUrl(b.id, 'photographed') }]] }).catch(() => {});
+    }
+  }
   return r;
 }
 

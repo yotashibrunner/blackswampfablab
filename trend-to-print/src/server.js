@@ -18,20 +18,22 @@ import { handleCommand } from './commands.js';
 import { ingestSlicedFile } from './ingest/slicer.js';
 import { importSkuCsv } from './ingest/skucsv.js';
 import { makeClock } from './queue/planner.js';
-import { ingestRadar, enrich, loadForScoring, scoringPrompt, applyScores, decide, decisionSig, sendDigest, cardText, pickForDigest } from './opps/index.js';
+import { ingestRadar, enrich, loadForScoring, scoringPrompt, applyScores, decide, decisionSig, sendDigest, cardText, pickForDigest, publicUrl } from './opps/index.js';
 import { runScouts, ingestKey, finishMorning } from './opps/pipeline.js';
 import { addCompetitor } from './signals/etsy.js';
+import { pendingBriefs, acceptDesign, setStage, briefSig, briefUrl, stalledBriefs, hoursLeft, refreshScans, STAGES } from './product/index.js';
+import { sendPhoto } from './notify/telegram.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '40mb' })); // STL uploads from the PC radar
 
 // ---------- auth: HTTP basic on everything except health + OAuth callback + telegram relay
 const PASS = process.env.DASHBOARD_PASSWORD;
 app.use((req, res, next) => {
   if (!PASS || req.path === '/health' || req.path === '/healthz' || req.path === '/oauth/etsy/callback' || req.path === '/manifest.webmanifest' || req.path === '/sw.js') return next();
   if (req.path === '/telegram/command' && req.get('x-relay-secret') === PASS) return next();
-  if (req.path.startsWith('/d/')) return next();                 // signed one-tap decision links (checked in the route)
+  if (req.path.startsWith('/d/') || req.path.startsWith('/b/')) return next();                 // signed one-tap decision links (checked in the route)
   if (req.path.startsWith('/api/ingest/')) return next();        // PC radar (checked with the ingest key in the route)
   const [, b64] = (req.get('authorization') || '').split(' ');
   const [, pw] = Buffer.from(b64 || '', 'base64').toString().split(':');
@@ -251,6 +253,76 @@ app.get('/api/requests/clusters', wrap(async (req, res) => res.json(await rows(`
   FROM request_clusters c ORDER BY size DESC, id LIMIT 100`))));
 app.get('/api/ingest/key-check', wrap(async (req, res) => res.json({ configured: Boolean(ingestKey()) })));
 
+
+// ---------- phase 3: product machine
+app.get('/api/ingest/briefs/pending', ingestAuth, wrap(async (req, res) => res.json({ briefs: await pendingBriefs(Number(req.query.limit || 3)) })));
+app.post('/api/ingest/briefs/:id/result', ingestAuth, wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  const r = await acceptDesign(id, req.body || {});
+  const b = await one(`SELECT b.*, o.keyword FROM briefs b JOIN opportunities o ON o.id=b.opportunity_id WHERE b.id=$1`, [id]);
+  if (r.rejected) await send(`🚫 <b>${esc(b.keyword)}</b>: no design. ${esc(b.reject_reason)}\nReopen it from the Pipeline tab if you disagree.`);
+  else {
+    const sc = b.design?.scores;
+    const cap = `🛠 <b>Design ready: ${esc(r.name)}</b>${sc ? ` · score ${sc.overall}/10` : ''}${b.design?.size ? ` · ${b.design.size.join('×')} mm` : ''}\n` +
+      `${b.spec?.est_print_hours ? `~${b.spec.est_print_hours}h · ${b.spec.est_grams}g · ` : ''}${b.spec?.price_usd ? `$${b.spec.price_usd}` : ''}\n` +
+      `Prototype queued (job #${r.job}). ${hoursLeft(b)}h left on the 48h clock.`;
+    const buttons = [[{ text: '⬇️ STL', url: `${publicUrl()}/b/${id}/stl?s=${briefSig(id, 'stl')}` }, { text: '🖨 Printed', url: briefUrl(id, 'printed') }]];
+    if (b.preview_png) await sendPhoto(b.preview_png, cap, { buttons }); else await send(cap, { buttons });
+  }
+  res.json(r);
+}));
+
+// signed one-tap links from Telegram: printed / photographed / stl download
+app.get('/b/:id/:action', wrap(async (req, res) => {
+  const id = Number(req.params.id), a = req.params.action;
+  const sig = String(req.query.s || ''), want = briefSig(id, a);
+  if (sig.length !== want.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return res.status(403).send('Link not valid.');
+  if (a === 'stl') {
+    const b = await one('SELECT stl, spec FROM briefs WHERE id=$1', [id]);
+    if (!b?.stl) return res.status(404).send('No STL yet.');
+    return res.type('model/stl').attachment(`${String(b.spec?.product_name || `brief-${id}`).replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.stl`).send(b.stl);
+  }
+  if (!['printed', 'photographed'].includes(a)) return res.status(400).send('Unknown action.');
+  await setStage(id, a);
+  if (a === 'printed') await q(`UPDATE print_jobs SET status='done', finished_at=now() WHERE reason LIKE $1 AND status IN ('queued','assigned','printing')`, [`launch: brief #${id} %`]);
+  res.send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:18px system-ui;background:#12140f;color:#e9ecdf;display:grid;place-items:center;height:90vh;text-align:center"><div><div style="font-size:42px">${a === 'printed' ? '🖨' : '📸'}</div><p>Marked <b>${a}</b>.</p><p style="color:#9aa18b;font-size:14px">You can close this tab.</p></div>`);
+}));
+
+app.get('/api/briefs', wrap(async (req, res) => res.json(await rows(`
+  SELECT b.id, b.stage, b.stage_at, b.due_at, b.created_at, b.reject_reason, b.attempts, b.spec, b.design, b.shot_list, b.product_id, b.sku_id,
+         (b.stl IS NOT NULL) AS has_stl, (b.preview_png IS NOT NULL) AS has_png, (b.scad IS NOT NULL) AS has_scad,
+         o.keyword, o.idea, o.score
+  FROM briefs b JOIN opportunities o ON o.id=b.opportunity_id ORDER BY (b.stage IN ('photographed','listed','rejected')), b.created_at DESC LIMIT 100`))));
+app.get('/api/briefs/:id/:file(stl|scad|png)', wrap(async (req, res) => {
+  const b = await one('SELECT stl, scad, preview_png, spec FROM briefs WHERE id=$1', [req.params.id]);
+  const name = String(b?.spec?.product_name || `brief-${req.params.id}`).replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+  if (req.params.file === 'png') return b?.preview_png ? res.type('png').send(b.preview_png) : res.sendStatus(404);
+  if (req.params.file === 'scad') return b?.scad ? res.type('text/plain').attachment(`${name}.scad`).send(b.scad) : res.sendStatus(404);
+  return b?.stl ? res.type('model/stl').attachment(`${name}.stl`).send(b.stl) : res.sendStatus(404);
+}));
+app.post('/api/briefs/:id/stage', wrap(async (req, res) => {
+  const st = String(req.body.stage);
+  if (st === 'brief') await q('UPDATE briefs SET attempts=0, reject_reason=NULL WHERE id=$1', [req.params.id]); // retry design
+  res.json(await setStage(Number(req.params.id), st));
+}));
+app.post('/api/briefs/:id/shot', wrap(async (req, res) => {
+  const b = await one('SELECT shot_list FROM briefs WHERE id=$1', [req.params.id]);
+  const list = b.shot_list || []; const i = Number(req.body.i);
+  if (list[i]) list[i].done = Boolean(req.body.done);
+  await q('UPDATE briefs SET shot_list=$2, updated_at=now() WHERE id=$1', [req.params.id, JSON.stringify(list)]);
+  if (list.length && list.every(x => x.done)) await setStage(Number(req.params.id), 'photographed');
+  res.json(list);
+}));
+app.get('/api/scans', wrap(async (req, res) => res.json(await rows(`SELECT * FROM scans ORDER BY pinned DESC, (status='wanted') DESC, demand DESC, subject LIMIT 60`))));
+app.post('/api/scans/refresh', wrap(async (req, res) => res.json(await refreshScans())));
+app.post('/api/scans', wrap(async (req, res) => res.json(await one(`INSERT INTO scans(subject, kind, areas, notes, pinned) VALUES ($1,$2,$3,$4,true)
+  ON CONFLICT (subject) DO UPDATE SET pinned=true RETURNING *`, [req.body.subject, req.body.kind || 'vehicle', req.body.areas || null, req.body.notes || null]))));
+app.patch('/api/scans/:id', wrap(async (req, res) => {
+  const f = ['status', 'areas', 'file_path', 'notes', 'pinned', 'kind'], sets = [], vals = [req.params.id];
+  for (const k of f) if (k in req.body) { vals.push(req.body[k]); sets.push(`${k}=$${vals.length}`); }
+  res.json(await one(`UPDATE scans SET ${sets.join(', ')}, updated_at=now() WHERE id=$1 RETURNING *`, vals));
+}));
+
 app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['html'] }));
 
 // ---------- background schedules
@@ -286,6 +358,11 @@ async function tick() {
     }
     // opportunity cards: normally sent when the PC radar reports in; this is the fallback
     if (h >= (s.digest_fallback_hour ?? 9) && h < 12) await finishMorning(send, { fallback: true }).catch(e => console.error('digest', e.message));
+    // 48h promise: nudge once per stage when a GO product is within 12h of (or past) its deadline
+    for (const b of await stalledBriefs()) {
+      const left = hoursLeft(b), what = { brief: 'waiting for the PC radar to design it', designing: 'design in progress', designed: 'design ready, prototype not started', printing: 'prototype not printed yet', printed: 'printed, needs photos' }[b.stage];
+      await sendOnce(`stall:${b.id}:${b.stage}`, `⏰ <b>${esc(b.name || b.keyword)}</b>: ${what}. ${left >= 0 ? `${left}h left` : `${-left}h past`} on the 48h clock.`);
+    }
     // 7:00 morning brief
     if (h >= 7 && h < 8) {
       const k = `digest:${day}`;

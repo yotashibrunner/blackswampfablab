@@ -101,3 +101,18 @@ node src/cli.js migrate | farm:load | import [--days 90] | profit | profit:csv |
 Not covered: **eBay sold data** (eBay's sold-items API is closed to new apps; the radar still counts active eBay listings) and **Printables** (no public API; MakerWorld and Thingiverse cover maker velocity).
 
 Tests: `node --test test/*.test.js` (IP validator, clustering, heuristic, cards) and `ALLOW_WIPE=1 node test/phase2.mjs` (real server + mock Etsy, site, Telegram and local LLM; `RADAR_DIR=../trend-radar` drives it with the radar's own hand-off code).
+
+## Phase 3: product machine
+
+**Done when:** an approved opportunity becomes a printed, photographed product within 48 hours.
+
+| Plan item | Where |
+|---|---|
+| Brief writer turns each GO into a design spec | GO creates a brief (48h clock starts). The PC radar's brief writer (Claude) writes the spec, with the buyer complaints and target price from the opportunity; `trend-radar/src/briefs.js` |
+| 3–5 parametric base designs that generate variants | `trend-radar/scad/bases/`: Gridfinity bin (house style: flush rim, scoop), 1" ball mount (screw or tape), cupholder insert, wall/pegboard holder, lid box. The designer starts from a base when the product fits. `node src/variant.js gridfinity_bin w=2 d=1 h_units=6` makes a variant with no AI |
+| Scan library: the 20 most-requested vehicles, tools and devices | Pipeline tab → Scan library. Demand comes from custom requests, opportunities and briefs. Your gen-1 RAV4s are pinned. Track status and file paths |
+| Photo station: fixed setup + shot list, under 10 minutes | Pipeline tab → Photo station guide. Each product gets its own 7-shot list (hero, front/side, in use on the thing it fits, scale, detail, variants, what's in the box) |
+
+**Flow:** GO tap → brief (clock starts) → PC radar designs it (every 2h from 8am to 10pm, plus the 7:17 run) → STL, SCAD and preview uploaded → Telegram photo card with STL download → product + `PROTO-<id>` SKU + tier-3 job for 2 prototypes in the queue → job Done (or tap "Printed") → Telegram shot list → tick it off or tap "Photographed" → ready to list (Phase 4). A product within 12h of its 48h deadline gets one Telegram nudge per stage. If the designer rejects a GO (economics, not printable), the reason shows on the Pipeline tab with "Try again".
+
+Tests: `node --test test/*.test.js` and `ALLOW_WIPE=1 node test/phase3.mjs` (`RADAR_DIR=../trend-radar` also runs the radar's own brief worker; `STL=...` uploads a real part).
