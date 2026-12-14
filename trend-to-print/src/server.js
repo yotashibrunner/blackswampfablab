@@ -21,6 +21,7 @@ import { makeClock } from './queue/planner.js';
 import { ingestRadar, enrich, loadForScoring, scoringPrompt, applyScores, decide, decisionSig, sendDigest, cardText, pickForDigest, publicUrl, scoringTrack } from './opps/index.js';
 import { resetKillSwitchCache } from './etsy/client.js';
 import { proposeDigital, offerCard, digSig, decideOffer, wantedFiles, receiveFile, retryOffer } from './digital/index.js';
+import { decideEmail, mailSig, clubStatus } from './club/index.js';
 import { analystReport, proposeExits, exitCard, exitSig, decideExit, runPostmortems, outcomesForRadar, scorecard } from './analyst/index.js';
 import { runScouts, ingestKey, finishMorning } from './opps/pipeline.js';
 import { addCompetitor } from './signals/etsy.js';
@@ -38,7 +39,7 @@ const PASS = process.env.DASHBOARD_PASSWORD;
 app.use((req, res, next) => {
   if (!PASS || req.path === '/health' || req.path === '/healthz' || req.path === '/oauth/etsy/callback' || req.path === '/manifest.webmanifest' || req.path === '/sw.js') return next();
   if (req.path === '/telegram/command' && req.get('x-relay-secret') === PASS) return next();
-  if (/^\/(d|b|l|pt|x|g)\//.test(req.path)) return next();                 // signed one-tap links (checked in each route)                 // signed one-tap decision links (checked in the route)
+  if (/^\/(d|b|l|pt|x|g|m)\//.test(req.path)) return next();                 // signed one-tap links (checked in each route)                 // signed one-tap decision links (checked in the route)
   if (req.path.startsWith('/api/ingest/')) return next();        // PC radar (checked with the ingest key in the route)
   const [, b64] = (req.get('authorization') || '').split(' ');
   const [, pw] = Buffer.from(b64 || '', 'base64').toString().split(':');
@@ -439,6 +440,16 @@ app.post('/api/ingest/models/:sha/file', ingestAuth, wrap(async (req, res) => {
   if (!buf.length) return res.status(400).json({ error: 'empty' });
   res.json(await receiveFile(req.params.sha, buf));
 }));
+
+// ---- Phase 5b: launch emails (site list)
+app.get('/m/:id/:action', wrap(async (req, res) => {
+  const id = Number(req.params.id), a = req.params.action, sig = String(req.query.s || ''), want = mailSig(id, a);
+  if (sig.length !== want.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return res.status(403).send('Link not valid.');
+  try { const r = await decideEmail(id, a); res.send(okPage(r.already ? 'ℹ️' : a === 'send' ? '📨' : '✖', `<p>${esc(r.already ? `Already ${r.already}. ${r.result || ''}` : r.result)}</p>`)); }
+  catch (e) { res.status(400).send(okPage('⚠️', `<p>${esc(e.message)}</p>`)); }
+}));
+app.get('/api/club', wrap(async (req, res) => res.json({ status: await clubStatus().catch(() => null), drafts: await rows(`SELECT id, subject, interest, audience, status, result, created_at FROM email_drafts ORDER BY id DESC LIMIT 30`) })));
+app.post('/api/club/:id/:action', wrap(async (req, res) => { try { res.json(await decideEmail(Number(req.params.id), req.params.action)); } catch (e) { res.status(400).json({ error: e.message }); } }));
 
 // ---- Phase 5a: analyst, exit manager, post-mortems
 app.get('/x/:id/:action', wrap(async (req, res) => {

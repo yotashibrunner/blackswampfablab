@@ -373,6 +373,16 @@ async function exitAct(id, a) {
   if (!confirm(label)) return;
   const r = await api(`/api/exits/${id}/${a}`, { method: 'POST' }); toast(r.result || r.already); render();
 }
+async function clubAct(id, a) { if (!confirm(a === 'send' ? 'Email this to the list now?' : 'Skip this email?')) return; try { toast((await api(`/api/club/${id}/${a}`, { method: 'POST' })).result || 'Done'); } catch (e) { toast(e.message); } render(); }
+async function loadClub() {
+  const c = await api('/api/club').catch(() => null), el = $('#clubCard'); if (!el || !c) return;
+  const st = c.status;
+  el.innerHTML = `<b>Email list</b> ${st ? `<span class="chip">${st.active} subscribed</span> <span class="chip">${st.pending} unconfirmed</span> ${Object.entries(st.by_interest || {}).map(([k, v]) => `<span class="chip">${esc(k)} ${v}</span>`).join(' ')}
+    ${st.can_send ? '' : `<p class="note" style="color:#e0805a">Can't send yet: ${esc(st.missing.join(', '))} missing on the site.</p>`}` : '<span class="note">site not reachable</span>'}
+    <p class="note">Signup: blackswampfablab.com/club (QR on the thank-you cards, link in order emails). Each launch gets a draft; nothing is sent until you tap Send.</p>
+    ${c.drafts.length ? `<table>${c.drafts.map(d => `<tr><td>${esc(d.subject)}</td><td class="note">${d.interest || 'everyone'} · ${d.audience}</td><td><span class="pill ${d.status === 'sent' ? 'ok' : d.status === 'error' ? 'bad' : d.status === 'proposed' ? 'warn' : ''}">${d.status}</span></td>
+      <td>${d.status === 'proposed' ? `<button class="small" onclick="clubAct(${d.id},'send')">Send</button> <button class="small ghost" onclick="clubAct(${d.id},'skip')">Skip</button>` : esc(d.result || '')}</td></tr>`).join('')}</table>` : ''}`;
+}
 async function digAct(id, a) {
   const msg = { approve: 'Put this STL on your site and make an Etsy draft?', publish: 'Publish the STL listing on Etsy ($0.20)?', decline: 'Skip this product?', retry: 'Try again?' }[a];
   if (!confirm(msg)) return;
@@ -402,6 +412,7 @@ V.Analyst = async () => {
         <td><span class="pill ${o.status === 'live' ? 'ok' : o.status === 'error' ? 'bad' : o.status === 'declined' ? '' : 'warn'}">${o.status.replace('_', ' ')}</span>${o.error ? `<div class="note">${esc(o.error)}</div>` : ''}${o.site_url ? `<div><a href="${esc(o.site_url)}" target="_blank">site page</a></div>` : ''}</td>
         <td class="note">${esc(o.file_name || '')}</td>
         <td>${o.status === 'proposed' ? `<button class="small" onclick="digAct(${o.id},'approve')">Approve</button> <button class="small ghost" onclick="digAct(${o.id},'decline')">No</button>` : o.status === 'draft' ? `<button class="small" onclick="digAct(${o.id},'publish')">Publish</button>` : o.status === 'error' ? `<button class="small" onclick="digAct(${o.id},'retry')">Retry</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="note">None yet.</p>'}</div>
+    <div class="card" style="margin-top:12px" id="clubCard"><b>Email list</b> <span class="note">loading…</span></div>
     <div class="grid two" style="margin-top:12px">
       <div class="card"><b>Post-mortems</b><p class="note">Written 30 and 90 days after each launch. They feed the scorer.</p>
         ${d.postmortems.map(p => `<div style="padding:6px 0;border-top:1px solid var(--line)"><b>${esc(p.name)}</b> · ${p.checkpoint}d · <span class="pill ${p.outcome === 'winner' ? 'ok' : p.outcome === 'miss' ? 'bad' : ''}">${p.outcome}</span><div class="note">${esc(p.lessons || '')}</div></div>`).join('') || '<p class="note">First ones arrive 30 days after the first Phase 4 launch.</p>'}</div>
@@ -409,6 +420,7 @@ V.Analyst = async () => {
         ${w.length ? `<table><tbody>${w.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n" style="color:${v > 1.05 ? 'var(--acc)' : v < 0.95 ? '#e0805a' : 'inherit'}">×${v}</td></tr>`).join('')}</tbody></table>` : '<p class="note">Nothing yet: needs post-mortems.</p>'}
         <p class="note">Closed reviews: ${d.exits.filter(e => e.status !== 'proposed').map(e => `${esc(String(e.title).slice(0, 30))} → ${e.status}`).join(' · ') || 'none'}</p></div>
     </div>`;
+  loadClub();
 };
 V.Profit = async () => {
   const [rowsP, skus] = await Promise.all([api('/api/profit'), api('/api/skus')]);

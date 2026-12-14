@@ -82,6 +82,7 @@ ${admin ? '' : `<footer class="foot"><div class="wrap foot-grid">
     ${contact ? `<p><a href="mailto:${esc(contact)}">${esc(contact)}</a></p>` : ''}</div>
   <div><h2>Services</h2><a href="/request?type=scan">3D scanning</a><a href="/request?type=custom_print">3D printing</a><a href="/request?type=design">Reverse engineering</a><a href="/request?type=part_request">Part reproduction</a></div>
   <div><h2>Gridfinity</h2><a href="/gridfinity#bins">Bins</a><a href="/gridfinity#drawer">Custom drawer</a></div>
+  <div><h2>New parts</h2><a href="/club">Get first dibs (email)</a></div>
 </div><div class="wrap legal"><span>© ${new Date().getFullYear()} ${esc(name)}</span><span>Brand and model names describe fitment only. Replacement parts are aftermarket and not made by the original manufacturer.</span></div></footer>`}
 </body></html>`;
 }

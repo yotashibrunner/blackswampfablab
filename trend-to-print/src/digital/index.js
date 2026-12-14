@@ -199,6 +199,7 @@ async function publishOffer(id, actor) {
   await q(`UPDATE skus SET product_id=$2, digital=true, made_to_order=false WHERE id IN (SELECT sku_id FROM listing_skus WHERE listing_id=$1)`, [lid, o.product_id]);
   await q(`UPDATE digital_offers SET status='live', published_at=now() WHERE id=$1`, [id]);
   await logAction(actor, 'digital_published', { id, etsy: o.etsy_listing_id });
+  await import('../club/index.js').then(c => c.proposeLaunchEmail(lid, { digital: true })).catch(e => console.error('launch email', e.message));
   return { result: 'Live on Etsy.', url: L.url };
 }
 

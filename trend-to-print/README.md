@@ -163,3 +163,11 @@ Tests: `node --test test/*.test.js`, `ALLOW_WIPE=1 RADAR_DIR=../trend-radar node
 - Kill switch blocks the whole thing (site and Etsy). Settings: `digital_offers`, `digital_min_sales`, `digital_price_pct`.
 
 Tests: `ALLOW_WIPE=1 RADAR_DIR=../trend-radar node test/digital.mjs` (boots the real site on a temp data dir).
+
+## Phase 5b: buyer email list
+
+- **Signup** on the site at `/club`: email + interests (RAV4, Toyota, Gridfinity, MOLLE, mesh, STL). Double opt-in, honeypot + rate limit, one-click unsubscribe (link + `List-Unsubscribe` header). Linked from the site footer, every order email, and a second QR on the thank-you cards ("New parts first").
+- **Launch emails.** When a listing goes live (Phase 4 publish or an STL publish) and the list has people on it, a short email is drafted (photo, one line, price, link) for the matching interest group (or everyone) and Telegram asks **Send to N / Skip**. Nothing is emailed without the tap; the kill switch blocks it.
+- Every email carries the return address from site settings and the unsubscribe link. The site refuses to send without them or without `RESEND_API_KEY`.
+
+Tests: `ALLOW_WIPE=1 node test/club.mjs` (real site + mock Resend).

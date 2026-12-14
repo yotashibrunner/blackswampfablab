@@ -195,6 +195,9 @@ app.post('/fix', (req, res, next) => reqUpload.array('photos', 6)(req, res, err 
   res.send(views.fixForm({}, '', { name: r.name, phone, number: r.number }));
 });
 
+const club = require('./club');
+app.use('/club', club.router);
+app.use('/ops', club.ops);
 app.get('/request', (req, res) => res.send(views.requestForm({ type: req.query.type, title: req.query.title })));
 
 app.post('/request', (req, res, next) => reqUpload.array('files', 10)(req, res, err => {
