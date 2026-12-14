@@ -144,3 +144,13 @@ Tests: `node --test test/*.test.js` and `ALLOW_WIPE=1 node test/phase4.mjs` (`RA
 | Kill switch | `/stop` in Telegram (or Settings) blocks every write to Etsy: drafts, publish, price changes, retire. Blocked attempts are logged. `/resume` turns it off. A red pill shows in the dashboard header while it's on |
 
 Tests: `node --test test/*.test.js` and `ALLOW_WIPE=1 node test/phase5.mjs` (`RADAR_DIR=../trend-radar` also checks the radar's learner on the outcomes feed).
+
+## Material + time estimates (no slicing, no moving files)
+
+- **PC finds models where they are.** Every 2 hours the radar walks Documents, Downloads, Desktop (OneDrive too), Shining3D and its own prints folder (override with `MODEL_DIRS=C:\path1;D:\path2`), measures each new/changed `.stl` / `.3mf` / `.gcode.3mf` (volume, surface area, size) and sends only the numbers. Files never leave the PC. 300 files per run, unchanged files skipped.
+- **SKUs filled automatically.** Files are matched to SKUs by name (same matcher as sliced uploads). Sliced `.gcode.3mf` files give Bambu's exact time and grams (and parts per plate); plain STLs get an estimate. Hand-typed or sliced numbers are never overwritten by an estimate.
+- **Accuracy.** Grams: shell + 15% infill model, ~5% average error against a real slicer on 14 test parts (thin-walled bins ~20% high). Time: rough (±40%) until the PC has seen 3 sliced files, then scaled to your printers from Bambu's own predictions (shown as "calibrated").
+- **Designs from briefs** get their prototype SKU measured from the generated STL instead of the designer's guess.
+- **Profit tab:** drop any STL/3MF for an instant estimate with filament cost; "Models on your PC" lists what was found, the numbers, and the matched SKU.
+
+Tests: `node --test test/*.test.js`, `ALLOW_WIPE=1 RADAR_DIR=../trend-radar node test/estimates.mjs`.

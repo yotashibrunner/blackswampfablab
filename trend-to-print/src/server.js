@@ -394,6 +394,24 @@ app.get('/pt/:id/approve', wrap(async (req, res) => {
   catch (e) { res.status(400).send(okPage('⚠️', `<p>${esc(e.message)}</p>`)); }
 }));
 
+// ---- estimates: models the PC finds (numbers only) + one-off estimate for an uploaded file
+app.post('/api/ingest/models', ingestAuth, express.json({ limit: '5mb' }), wrap(async (req, res) => {
+  const { ingestModels } = await import('./estimate/index.js');
+  res.json(await ingestModels(req.body.models || []));
+}));
+app.post('/api/estimate', express.raw({ type: '*/*', limit: '200mb' }), wrap(async (req, res) => {
+  const { estimateBuffer } = await import('./estimate/index.js');
+  try { res.json(await estimateBuffer(req.body, String(req.query.name || 'model.stl'), String(req.query.material || 'PLA'))); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+}));
+app.get('/api/models', wrap(async (req, res) => {
+  const { getCalib, estimate } = await import('./estimate/index.js');
+  const calib = await getCalib();
+  const list = await rows(`SELECT m.id, m.name, m.path, m.metrics, m.sliced, m.mtime, m.sku_ids,
+      (SELECT array_agg(sku_code) FROM skus WHERE id = ANY(m.sku_ids)) sku_codes FROM models m ORDER BY m.mtime DESC NULLS LAST LIMIT 300`);
+  res.json({ calibration: calib, models: list.map(m => ({ ...m, estimate: estimate(m.metrics, { calib }) })) });
+}));
+
 // ---- Phase 5a: analyst, exit manager, post-mortems
 app.get('/x/:id/:action', wrap(async (req, res) => {
   const id = Number(req.params.id), a = req.params.action, sig = String(req.query.s || ''), want = exitSig(id, a);

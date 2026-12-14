@@ -59,6 +59,16 @@ export async function acceptDesign(id, r) {
   }
   const spec = r.brief || {};
   const s = await getSettings();
+  // measure the real STL: beats the designer's guess at hours/grams
+  let geo = null;
+  if (r.stl_b64) {
+    try {
+      const { estimateBuffer } = await import('../estimate/index.js');
+      const mat = ['PLA', 'PETG', 'TPU', 'ASA', 'ABS'].find(m => String(spec.material || '').toUpperCase().startsWith(m)) || 'PLA';
+      geo = (await estimateBuffer(Buffer.from(r.stl_b64, 'base64'), 'brief.stl', mat)).estimate;
+      if (geo) Object.assign(spec, { est_print_hours: Math.round(geo.minutes / 6) / 10, est_grams: geo.grams, estimate: geo });
+    } catch { /* keep the designer's numbers */ }
+  }
   return tx(async c => {
     const stl = r.stl_b64 ? Buffer.from(r.stl_b64, 'base64') : null;
     const png = r.png_b64 ? Buffer.from(r.png_b64, 'base64') : null;
@@ -69,8 +79,8 @@ export async function acceptDesign(id, r) {
     const minutes = Number(spec.est_print_hours) > 0 ? Math.round(Number(spec.est_print_hours) * 60) : null;
     const grams = Number(spec.est_grams) > 0 ? Number(spec.est_grams) : null;
     const skuId = b.sku_id || (await c.query(`INSERT INTO skus(product_id, sku_code, variant, material, color, print_minutes, grams, units_per_plate, price, data_source)
-      VALUES ($1,$2,'prototype',$3,'Black',$4,$5,1,$6,'brief') ON CONFLICT (sku_code) DO UPDATE SET print_minutes=EXCLUDED.print_minutes RETURNING id`,
-      [productId, `PROTO-${id}`, material, minutes, grams, Number(spec.price_usd) || b.price_target || null])).rows[0].id;
+      VALUES ($1,$2,'prototype',$3,'Black',$4,$5,1,$6,$7) ON CONFLICT (sku_code) DO UPDATE SET print_minutes=EXCLUDED.print_minutes RETURNING id`,
+      [productId, `PROTO-${id}`, material, minutes, grams, Number(spec.price_usd) || b.price_target || null, geo ? 'estimate' : 'brief'])).rows[0].id;
     const qty = 2; // prototype to test-fit + one clean sample for photos
     const em = (minutes || 60) * qty, eg = (grams || 30) * qty * s.waste_factor;
     const job = (await c.query(`INSERT INTO print_jobs(sku_id, qty, tier, material, color, est_minutes, est_grams, reason)
