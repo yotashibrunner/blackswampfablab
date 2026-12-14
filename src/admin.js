@@ -627,9 +627,35 @@ router.get('/jobs/:id', (req, res) => {
    <p>${fs.existsSync(jobs.zipPath(j.id)) && j.status !== 'review' ? `<a class="btn" href="/admin/jobs/${j.id}/files.zip">Download files</a> ` : ''}<a class="btn ghost" href="/admin/make?job=${j.id}">Edit text</a></p>
    ${t?.photo ? `<form method="post" enctype="multipart/form-data" action="/admin/jobs/${j.id}/photo" class="form"><label>${j.input.photo ? 'Replace photo' : 'Upload the buyer\'s photo'} <input type="file" name="photo" accept="image/*" required></label><button class="btn sm">Upload</button></form>` : ''}
    ${etsyLabelBox(j)}
-   <form method="post" action="/admin/jobs/${j.id}/status">${['ready', 'printed', 'shipped', 'cancelled'].filter(s => s !== j.status).map(s => `<button class="btn sm ghost" name="status" value="${s}">Mark ${esc(jobs.STATUS[s].toLowerCase())}</button>`).join(' ')}</form>
+   ${etsyShipBox(j)}
+   <form method="post" action="/admin/jobs/${j.id}/status">${['ready', 'printed', 'shipped', 'cancelled'].filter(s => s !== j.status && !(s === 'shipped' && j.source === 'etsy')).map(s => `<button class="btn sm ghost" name="status" value="${s}">Mark ${esc(jobs.STATUS[s].toLowerCase())}</button>`).join(' ')}</form>
   </div><div id="pv" style="background:#fafafa;border-radius:8px;padding:16px"></div></div>
   <script>fetch('/admin/make/preview?'+new URLSearchParams(Object.assign({t:${JSON.stringify(j.template)}},${JSON.stringify(j.input)}))).then(r=>r.json()).then(x=>{document.getElementById('pv').innerHTML=x.svg||x.error})</script>`));
+});
+
+// One button: mark an Etsy job shipped here AND on Etsy (Etsy emails the buyer). For labels bought outside the site.
+function etsyShipBox(j) {
+  if (j.source !== 'etsy' || j.label_url || j.status === 'cancelled' || (j.status === 'shipped' && j.tracking)) return '';
+  return `<form class="form label-box" method="post" action="/admin/jobs/${j.id}/ship">
+    <h3>${j.status === 'shipped' ? 'Send tracking to Etsy' : 'Shipped it already?'}</h3>
+    <div class="row2"><label>Carrier<select name="carrier">${['USPS', 'UPS', 'FedEx', 'DHL'].map(c => `<option>${c}</option>`).join('')}</select></label>
+    <label>Tracking # <span class="small muted">(blank if stamp)</span><input name="tracking" inputmode="numeric" autocomplete="off"></label></div>
+    <button class="btn">Mark shipped on Etsy</button></form>`;
+}
+
+router.post('/jobs/:id/ship', async (req, res) => {
+  const j = jobs.getJob(parseInt(req.params.id, 10));
+  if (!j || j.source !== 'etsy') return res.redirect('/admin/jobs');
+  const tracking = String(req.body.tracking || '').replace(/\s+/g, '').slice(0, 40), carrier = String(req.body.carrier || 'USPS').slice(0, 20);
+  let msg;
+  try {
+    await jobs.etsyTracking(j.ref, tracking, carrier);
+    db.prepare("UPDATE print_jobs SET status = 'shipped', tracking = ?, carrier = ? WHERE source = 'etsy' AND ref = ? AND status != 'cancelled'").run(tracking || null, carrier, j.ref);
+    msg = tracking ? `Shipped. Tracking ${tracking} sent to Etsy; Etsy emails the buyer.` : 'Marked shipped on Etsy (no tracking).';
+  } catch (e) {
+    msg = `Etsy didn't take it (${e.message}).${/403|scope|insufficient/i.test(e.message) ? ' Reconnect Etsy once from the Print queue page.' : ''}`;
+  }
+  res.redirect(`/admin/jobs/${j.id}?msg=` + encodeURIComponent(msg));
 });
 
 function etsyLabelBox(j) {

@@ -329,9 +329,11 @@ async function etsyShipTo(receiptId) {
 }
 
 // Send tracking to Etsy: marks the order shipped and emails the buyer
+// (no tracking number = marked shipped without tracking, e.g. a stamp)
 async function etsyTracking(receiptId, tracking, carrier) {
-  return etsyPost(`/shops/${getSetting('etsy_shop_id')}/receipts/${encodeURIComponent(receiptId)}/tracking`,
-    { tracking_code: tracking, carrier_name: String(carrier || 'usps').toLowerCase(), send_bcc: 'true' });
+  const form = { send_bcc: 'true' };
+  if (tracking) { form.tracking_code = String(tracking).replace(/\s+/g, ''); form.carrier_name = String(carrier || 'usps').toLowerCase(); }
+  return etsyPost(`/shops/${getSetting('etsy_shop_id')}/receipts/${encodeURIComponent(receiptId)}/tracking`, form);
 }
 
 async function processReceipt(rc) {
