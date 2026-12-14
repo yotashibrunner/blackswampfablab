@@ -336,6 +336,18 @@ app.get('/healthz', (req, res) => res.send('ok'));
 // HMAC-SHA256(ETSY_SHARED_SECRET, 'etsy-token-v1'). Trend-to-Print already holds that secret (Etsy's x-api-key
 // needs it), so no new secret is introduced and OPS_TOKEN (RAV4 Retro's /ops/summary key) is left alone.
 // ETSY_TOKEN_SHARE_KEY overrides the key if you ever want a separate one. Never returns the shared secret.
+// Trend-to-Print's request clustering: custom request text only. No name, email, phone, files or access keys.
+app.get('/ops/requests', (req, res) => {
+  const key = process.env.ETSY_TOKEN_SHARE_KEY || process.env.ETSY_SHARED_SECRET;
+  if (!key) return res.sendStatus(404);
+  const want = require('crypto').createHmac('sha256', key.trim()).update('requests-v1').digest();
+  const got = Buffer.from(String(req.get('x-ops-token') || ''), 'hex');
+  if (got.length !== want.length || !require('crypto').timingSafeEqual(got, want)) return res.sendStatus(401);
+  const days = Math.min(730, Math.max(1, parseInt(req.query.days, 10) || 365));
+  res.set('Cache-Control', 'no-store').json({ requests: db.prepare(`SELECT id, type, status, title, details, vehicle, dimensions, material, quantity, quote_price, created_at
+    FROM requests WHERE created_at >= datetime('now', ?) ORDER BY id DESC LIMIT 2000`).all(`-${days} days`) });
+});
+
 app.get('/ops/etsy-token', async (req, res) => {
   const key = process.env.ETSY_TOKEN_SHARE_KEY || process.env.ETSY_SHARED_SECRET;
   if (!key) return res.sendStatus(404);

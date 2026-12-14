@@ -4,7 +4,8 @@
 // point a webhook from the existing bot at POST /telegram/command.
 import { q, one } from '../db.js';
 
-const api = (method, body) => fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`, {
+const TG = () => process.env.TELEGRAM_API_BASE || 'https://api.telegram.org'; // overridable for tests
+const api = (method, body) => fetch(`${TG()}/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`, {
   method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
 }).then(r => r.json());
 
@@ -47,7 +48,7 @@ export async function startPolling(handler) {
   let offset = 0;
   const loop = async () => {
     try {
-      const r = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getUpdates?timeout=50&offset=${offset}`).then(r => r.json());
+      const r = await fetch(`${TG()}/bot${process.env.TELEGRAM_BOT_TOKEN}/getUpdates?timeout=50&offset=${offset}`).then(r => r.json());
       for (const u of r.result || []) {
         offset = u.update_id + 1;
         const msg = u.message || u.callback_query?.message;

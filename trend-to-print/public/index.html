@@ -106,7 +106,7 @@ svg.spark{width:100%;height:110px;display:block}
 <div class="toast" id="toast"></div>
 
 <script>
-const TABS = ['Overview','Queue','Profit','Audit','Farm','Settings','Log'];
+const TABS = ['Overview','Opportunities','Queue','Profit','Audit','Farm','Settings','Log'];
 let tab = location.hash.slice(1) || 'Overview';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -187,6 +187,58 @@ V.Overview = async () => {
         <p class="note" style="margin-top:12px">${esc(q.note)}</p></div>
     </div>`;
 };
+
+
+let oppFilter = 'open', oppOpen = null;
+V.Opportunities = async () => {
+  const [list, comps, clusters] = await Promise.all([api('/api/opportunities?status=' + oppFilter), api('/api/competitors'), api('/api/requests/clusters')]);
+  const vb = v => v ? `<span class="act ${v === 'go' ? 'KEEP' : v === 'watch' ? 'TUNE' : 'KILL'}">${v.toUpperCase()}</span>` : '<span class="note">unscored</span>';
+  const st = s => s === 'new' ? '' : `<span class="chip">${s}</span>`;
+  const row = o => { const f = o.features || {}, e = f.etsy; return `<tr style="cursor:pointer" onclick="oppOpen=${o.id};openOpp(${o.id})">
+    <td class="n"><b>${o.score == null ? '—' : Math.round(o.score)}</b></td><td>${vb(o.verdict)} ${st(o.status)}</td>
+    <td><b>${esc(o.keyword)}</b>${o.ip_risk === 'high' ? ' <span class="badc">IP</span>' : o.ip_risk === 'medium' ? ' <span class="note">fitment</span>' : ''}<br><span class="note">${esc((o.idea || '').slice(0, 90))}</span></td>
+    <td class="note">${esc((o.sources || []).join(', '))}</td>
+    <td class="n">${e ? e.count.toLocaleString() : '—'}</td><td class="n">${e ? e.fav_median : '—'}</td><td class="n">${e ? '$' + e.price_median : '—'}</td><td class="n">${e ? e.gap : '—'}</td>
+    <td class="n">${o.pain_count}</td><td class="n">${o.window_weeks ? Math.round(o.window_weeks) + 'w' : '—'}</td>
+    <td style="white-space:nowrap" onclick="event.stopPropagation()">${['go','watch','kill'].map(v => `<button class="small ${v === 'go' ? 'primary' : 'ghost'}" onclick="decideOpp(${o.id},'${v}')">${v}</button>`).join(' ')}</td></tr>
+    <tr id="opp-${o.id}" class="hide"><td colspan="11"></td></tr>`; };
+  $('#main').innerHTML = `
+    <div class="row"><select onchange="oppFilter=this.value;render()">${['open','new','go','watch','kill'].map(x => `<option ${x === oppFilter ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      <span class="chip">${list.length} shown</span><span class="sp"></span>
+      <input id="newKw" placeholder="add a keyword to check, e.g. rav4 cupholder insert" style="width:300px"><button onclick="addOpp()">Check it</button>
+      <button onclick="act('/api/scouts/run','Scouts running (takes a few minutes)')">Run scouts now</button>
+      <button class="primary" onclick="act('/api/opportunities/digest','Cards sent to Telegram')">Send cards</button></div>
+    <p class="note">Score 0-100 from momentum (trends, launches, competitor moves, custom requests), Etsy search gap (buyer favorites vs. how crowded and weak the results are), pain quotes and fit. GO creates a design brief. Cards go to Telegram each morning after the PC radar reports in (fallback 9am).</p>
+    <div class="tablewrap"><table><tr><th class="n">Score</th><th>Call</th><th>Opportunity</th><th>Sources</th><th class="n">Etsy listings</th><th class="n">Top ♥</th><th class="n">Price</th><th class="n">Gap</th><th class="n">Pains</th><th class="n">Window</th><th></th></tr>
+      ${list.map(row).join('') || '<tr><td colspan=11 class="empty">No opportunities yet. They arrive with the PC radar run and the 3am scouts, or add a keyword above.</td></tr>'}</table></div>
+    <div class="grid two" style="margin-top:14px">
+      <div class="card"><b>Competitor watch</b> <span class="note">daily sales velocity, new listings, price moves, favorite surges</span>
+        <div class="row" style="margin:8px 0"><input id="newShop" placeholder="Etsy shop name"><button onclick="addShop()">Add</button></div>
+        <table>${comps.map(c => `<tr><td><a href="https://www.etsy.com/shop/${esc(c.shop_name)}" target="_blank">${esc(c.shop_name)}</a>${c.active ? '' : ' <span class="note">(off)</span>'}</td>
+          <td class="n">${c.sold_total ?? '—'} sold</td><td class="n">${c.sales_per_day_7d ?? '—'}/day</td><td class="n">${c.active_count ?? '—'} listings</td>
+          <td>${c.active ? `<button class="small ghost" onclick="api('/api/competitors/${c.shop_id}',{method:'DELETE'}).then(render)">✕</button>` : ''}</td></tr>`).join('') || '<tr><td class="note">Add the 5-10 shops you compete with.</td></tr>'}</table></div>
+      <div class="card"><b>Custom request clusters</b> <span class="note">from the site's request form; 2+ similar asks become an opportunity</span>
+        <table>${clusters.slice(0, 15).map(c => `<tr><td class="n"><b>${c.size}×</b></td><td>${esc(c.label)}<br><span class="note">${esc((c.examples || [])[0] || '').slice(0, 120)}</span></td></tr>`).join('') || '<tr><td class="note">No requests pulled yet.</td></tr>'}</table></div>
+    </div>`;
+  if (oppOpen) openOpp(oppOpen, true);
+};
+async function openOpp(id, keep) {
+  const tr = document.getElementById('opp-' + id); if (!tr) return;
+  if (!keep && !tr.classList.contains('hide')) { tr.classList.add('hide'); oppOpen = null; return; }
+  const o = await api('/api/opportunities/' + id); const f = o.features || {};
+  tr.classList.remove('hide');
+  tr.firstElementChild.innerHTML = `<div class="grid two"><div>
+      ${o.rationale ? `<p><i>${esc(o.rationale)}</i> <span class="note">· ${esc(o.scorer || '')}</span></p>` : ''}
+      ${f.etsy ? `<p class="note">Etsy: ${f.etsy.count} listings · ${Math.round(f.etsy.weakness*100)}% weak results · p25 price $${f.etsy.price_p25} · <a href="https://www.etsy.com/search?q=${encodeURIComponent(o.keyword)}" target="_blank">search</a></p>
+        ${(f.etsy.top || []).map(t => `<div class="note">♥${t.fav} <a href="${esc(t.url)}" target="_blank">${esc(t.title.slice(0, 80))}</a></div>`).join('')}` : f.etsy_error ? `<p class="note">Etsy check failed: ${esc(f.etsy_error)}</p>` : ''}
+      ${f.launch ? `<p>🚀 ${esc(f.launch.product)} · ${esc(f.launch.date)} (${esc(f.launch.confidence || '?')})</p>` : ''}
+      ${o.brief ? `<p>📝 Brief created ${new Date(o.brief.created_at).toLocaleDateString()}</p>` : ''}</div>
+    <div><b>Pain quotes</b>${o.pains.map(p => `<div class="note" style="margin:4px 0">“${esc(p.quote)}” <span>${esc(p.source || '')}${p.rating ? ' ' + p.rating + '★' : ''}${p.frequency > 1 ? ' ×' + p.frequency : ''}</span></div>`).join('') || '<div class="note">none yet</div>'}
+      <b style="display:block;margin-top:8px">Signals</b>${o.signals.slice(0, 8).map(s => `<div class="note">${new Date(s.seen_at).toLocaleDateString()} · ${esc(s.source)} ${esc(s.metric)} ${s.value ?? ''}</div>`).join('') || '<div class="note">none</div>'}</div></div>`;
+}
+async function decideOpp(id, v) { await api(`/api/opportunities/${id}/decide`, { method: 'POST', body: { verdict: v } }); toast(v === 'go' ? 'GO: brief created' : v); render(); }
+async function addOpp() { const k = $('#newKw').value.trim(); if (!k) return; toast('Checking Etsy…'); await api('/api/opportunities', { method: 'POST', body: { keyword: k } }); render(); }
+async function addShop() { const s = $('#newShop').value.trim(); if (!s) return; const r = await api('/api/competitors', { method: 'POST', body: { shop: s } }); toast('Watching ' + r.shop_name); render(); }
 
 V.Queue = async () => {
   const [q, jobs, skus] = await Promise.all([api('/api/queue'), api('/api/jobs'), api('/api/skus')]);
@@ -329,6 +381,7 @@ const SETTING_GROUPS = {
   'Profit engine': ['profit_window_days','min_units_for_actual'],
   'Print queue': ['overnight_start_hour','overnight_end_hour','long_print_minutes','color_swap_penalty_minutes','paid_order_sla_hours','utilization_target_low','utilization_target_high','timezone'],
   'Restock': ['restock_top_n','restock_min_units','restock_max_units','restock_days_cover'],
+  'Signal engine': ['digest_size','digest_fallback_hour','seed_keywords'],
   'Shop & guardrails': ['shop_name','kill_switch']
 };
 V.Settings = async () => {

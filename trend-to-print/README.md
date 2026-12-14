@@ -75,6 +75,29 @@ node src/cli.js migrate | farm:load | import [--days 90] | profit | profit:csv |
 
 `npm test` runs unit tests (fee math, scheduler rules). `ALLOW_WIPE=1 node --env-file=.env test/integration.mjs` runs the end-to-end check against a mock Etsy API and real Postgres (OAuth/PKCE, token refresh, `keystring:secret` header, pagination past 100, ledger reconciliation, retired-listing stubs, idempotent re-import, slicer parsing, CSV, job lifecycle, filament, learning). **It wipes business tables, so point it at a scratch database.**
 
-## Next (Phase 2, weeks 2–4)
+## Phase 2: signal engine
 
-Tables `signals`, `opportunities`, `pain_points`, `custom_requests` already exist. Build the scouts and the local-LLM scorer once Phase 1's done-when holds on real data.
+**Done when:** a daily Telegram digest delivers 5–10 scored opportunities with pain-point quotes.
+
+| Plan item | Where | Runs |
+|---|---|---|
+| Google Trends, Amazon Movers, MakerWorld, Thingiverse scouts | `trend-radar` repo (already built) | PC, daily (home IP: these block cloud servers) |
+| Release calendar | `trend-radar` launch radar | PC, weekly scan |
+| Reddit pain miner | `trend-radar/src/sources/reddit.js` | PC, daily |
+| Search-gap finder (buyer favorites vs. how crowded and how weak Etsy's results are) | `src/signals/etsy.js` `searchGap` | hub, per opportunity |
+| Pain miner over 1–3★ reviews | `reviewPains` (top Etsy results per keyword) | hub |
+| Competitor watch: daily sales velocity, new listings, price moves, favorite surges | `watchCompetitors` | hub, 3:00 |
+| Custom request logging + clustering (site request form, no personal data) | `src/signals/requests.js` + site `/ops/requests` | hub, 3:00 |
+| Scorer → go / watch / kill | `src/opps/index.js`: local LLM on the PC, else Claude (`ANTHROPIC_API_KEY`), else rule-based | PC after the radar run; hub covers anything unscored |
+| IP validator (licensed characters/teams/celebrities = auto-kill; brands only as "fits …") | `src/signals/text.js` `ipRisk` | runs after every model score |
+| Cards with one-tap Go / Watch / Kill | `sendDigest`; signed links `/d/:id/:verdict` | after the PC radar reports in; fallback 9:00 |
+
+**Morning flow:** the PC radar (7:17) collects signals and Reddit pains, then sends them to the hub (`POST /api/ingest/radar?enrich=1`). The hub checks each keyword on Etsy (gap + 1–3★ reviews), matches custom-request clusters and our own sales, and hands back scoring prompts. The PC scores them with its local model (any OpenAI-compatible server: Ollama, LM Studio, llama.cpp; it picks the largest general model it finds), posts the scores back, then calls `done`, which sends the cards. **Go** creates a design brief (Phase 3 input). **Kill** drops it. **Watch** keeps it in the pool.
+
+**Auth without new secrets:** the PC proves itself with HMAC(Telegram bot token, 'ttp-ingest-v1'). Both sides already have the token. Card buttons are per-action signed links, so tapping one never needs the dashboard password.
+
+**Dashboard → Opportunities:** ranked list, pain quotes, signals, Etsy top results, decisions; add competitor shops; request clusters; "Check it" scores any keyword on demand; "Run scouts now"; "Send cards".
+
+Not covered: **eBay sold data** (eBay's sold-items API is closed to new apps; the radar still counts active eBay listings) and **Printables** (no public API; MakerWorld and Thingiverse cover maker velocity).
+
+Tests: `node --test test/*.test.js` (IP validator, clustering, heuristic, cards) and `ALLOW_WIPE=1 node test/phase2.mjs` (real server + mock Etsy, site, Telegram and local LLM; `RADAR_DIR=../trend-radar` drives it with the radar's own hand-off code).
