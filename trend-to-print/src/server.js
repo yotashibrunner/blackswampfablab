@@ -20,6 +20,7 @@ import { importSkuCsv } from './ingest/skucsv.js';
 import { makeClock } from './queue/planner.js';
 import { ingestRadar, enrich, loadForScoring, scoringPrompt, applyScores, decide, decisionSig, sendDigest, cardText, pickForDigest, publicUrl, scoringTrack } from './opps/index.js';
 import { resetKillSwitchCache } from './etsy/client.js';
+import { proposeDigital, offerCard, digSig, decideOffer, wantedFiles, receiveFile, retryOffer } from './digital/index.js';
 import { analystReport, proposeExits, exitCard, exitSig, decideExit, runPostmortems, outcomesForRadar, scorecard } from './analyst/index.js';
 import { runScouts, ingestKey, finishMorning } from './opps/pipeline.js';
 import { addCompetitor } from './signals/etsy.js';
@@ -37,7 +38,7 @@ const PASS = process.env.DASHBOARD_PASSWORD;
 app.use((req, res, next) => {
   if (!PASS || req.path === '/health' || req.path === '/healthz' || req.path === '/oauth/etsy/callback' || req.path === '/manifest.webmanifest' || req.path === '/sw.js') return next();
   if (req.path === '/telegram/command' && req.get('x-relay-secret') === PASS) return next();
-  if (/^\/(d|b|l|pt|x)\//.test(req.path)) return next();                 // signed one-tap links (checked in each route)                 // signed one-tap decision links (checked in the route)
+  if (/^\/(d|b|l|pt|x|g)\//.test(req.path)) return next();                 // signed one-tap links (checked in each route)                 // signed one-tap decision links (checked in the route)
   if (req.path.startsWith('/api/ingest/')) return next();        // PC radar (checked with the ingest key in the route)
   const [, b64] = (req.get('authorization') || '').split(' ');
   const [, pw] = Buffer.from(b64 || '', 'base64').toString().split(':');
@@ -412,6 +413,33 @@ app.get('/api/models', wrap(async (req, res) => {
   res.json({ calibration: calib, models: list.map(m => ({ ...m, estimate: estimate(m.metrics, { calib }) })) });
 }));
 
+// ---- Phase 5b: STL downloads
+app.get('/g/:id/:action', wrap(async (req, res) => {
+  const id = Number(req.params.id), a = req.params.action, sig = String(req.query.s || ''), want = digSig(id, a);
+  if (sig.length !== want.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return res.status(403).send('Link not valid.');
+  try {
+    const r = await decideOffer(id, a);
+    res.send(okPage(r.already ? 'ℹ️' : { approve: '📦', decline: '✖', publish: '🚀' }[a], `<p>${esc(r.already ? `Already ${r.already}.` : r.result)}</p>`));
+  } catch (e) { res.status(400).send(okPage('⚠️', `<p>${esc(e.message)}</p>`)); }
+}));
+app.get('/api/digital', wrap(async (req, res) => res.json(await rows(`SELECT d.*, p.name, l.title FROM digital_offers d JOIN products p ON p.id=d.product_id LEFT JOIN listings l ON l.id=d.source_listing ORDER BY d.id DESC LIMIT 100`))));
+app.post('/api/digital/:id/:action', wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  try { res.json(req.params.action === 'retry' ? await retryOffer(id) : await decideOffer(id, req.params.action)); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+}));
+app.post('/api/digital/propose', wrap(async (req, res) => {
+  const out = await proposeDigital({ max: 1 });
+  for (const o of out) { const c = offerCard(o); await send(c.text, { buttons: c.buttons }); }
+  res.json({ proposed: out.length });
+}));
+app.get('/api/ingest/models/wanted', ingestAuth, wrap(async (req, res) => res.json({ wanted: await wantedFiles() })));
+app.post('/api/ingest/models/:sha/file', ingestAuth, wrap(async (req, res) => {
+  const buf = Buffer.from(String(req.body.b64 || ''), 'base64');
+  if (!buf.length) return res.status(400).json({ error: 'empty' });
+  res.json(await receiveFile(req.params.sha, buf));
+}));
+
 // ---- Phase 5a: analyst, exit manager, post-mortems
 app.get('/x/:id/:action', wrap(async (req, res) => {
   const id = Number(req.params.id), a = req.params.action, sig = String(req.query.s || ''), want = exitSig(id, a);
@@ -502,6 +530,7 @@ ${p.views} views, ${p.orders} orders in 30 days. Try $${p.to} (now $${p.from}), 
       for (const pm of await runPostmortems().catch(e => (console.error('postmortems', e.message), [])))
         await send(`📓 <b>${pm.checkpoint}-day post-mortem</b>: ${esc(pm.name)}\n${esc(pm.lessons)}`);
       for (const e of await proposeExits().catch(e => (console.error('exits', e.message), []))) { const c = exitCard(e); await send(c.text, { buttons: c.buttons }); }
+      for (const o of await proposeDigital().catch(e => (console.error('digital', e.message), []))) { const c = offerCard(o); await send(c.text, { buttons: c.buttons }); }
     }
     // 48h promise: nudge once per stage when a GO product is within 12h of (or past) its deadline
     for (const b of await stalledBriefs()) {

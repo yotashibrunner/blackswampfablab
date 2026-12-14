@@ -373,8 +373,14 @@ async function exitAct(id, a) {
   if (!confirm(label)) return;
   const r = await api(`/api/exits/${id}/${a}`, { method: 'POST' }); toast(r.result || r.already); render();
 }
+async function digAct(id, a) {
+  const msg = { approve: 'Put this STL on your site and make an Etsy draft?', publish: 'Publish the STL listing on Etsy ($0.20)?', decline: 'Skip this product?', retry: 'Try again?' }[a];
+  if (!confirm(msg)) return;
+  try { const r = await api(`/api/digital/${id}/${a}`, { method: 'POST' }); toast(r.result || (r.already ? `Already ${r.already}` : 'Done')); } catch (e) { toast(e.message); }
+  render();
+}
 V.Analyst = async () => {
-  const d = await api('/api/analyst');
+  const d = await api('/api/analyst'), dig = await api('/api/digital').catch(() => []);
   const counts = d.scorecard.reduce((a, c) => (a[c.grade] = (a[c.grade] || 0) + 1, a), {});
   const list = d.scorecard.filter(c => gradeFilter === 'all' || c.grade === gradeFilter).sort((a, b) => b.net_30 - a.net_30 || b.views_30 - a.views_30);
   const open = d.exits.filter(e => e.status === 'proposed');
@@ -390,6 +396,12 @@ V.Analyst = async () => {
       ${list.map(c => `<tr><td><a href="${esc(c.url || '#')}" target="_blank">${esc(String(c.title || '').slice(0, 70))}</a></td><td><span class="pill ${GRADE[c.grade][0]}">${GRADE[c.grade][1]}</span></td>
         <td class="n">${c.days_live}</td><td class="n">${c.views_7}</td><td class="n">${c.views_prev7}</td><td class="n">${c.orders_30}</td><td class="n">${money(c.net_30)}</td><td class="n">${c.pph == null ? '—' : money(c.pph)}</td></tr>`).join('') || '<tr><td colspan="8" class="note">No active listings yet.</td></tr>'}
     </tbody></table></div>
+    <div class="card" style="margin-top:12px"><div class="row"><b>STL downloads</b><span class="sp"></span><button class="small" onclick="api('/api/digital/propose',{method:'POST',body:{}}).then(r=>{toast(r.proposed?'Card sent to Telegram':'No product ready (needs 3+ sales and a known file)');render()})">Find one now</button></div>
+      <p class="note">Products that sold 3+ printed get offered as an STL. Approve = live on your site + Etsy draft; Publish = live on Etsy. Files come from the brief or your PC (sent on its next run).</p>
+      ${dig.length ? `<table><tr><th>Product</th><th class="n">Price</th><th>Status</th><th>File</th><th></th></tr>${dig.map(o => `<tr><td>${esc(o.title || o.name)}</td><td class="n">${money(o.price)}</td>
+        <td><span class="pill ${o.status === 'live' ? 'ok' : o.status === 'error' ? 'bad' : o.status === 'declined' ? '' : 'warn'}">${o.status.replace('_', ' ')}</span>${o.error ? `<div class="note">${esc(o.error)}</div>` : ''}${o.site_url ? `<div><a href="${esc(o.site_url)}" target="_blank">site page</a></div>` : ''}</td>
+        <td class="note">${esc(o.file_name || '')}</td>
+        <td>${o.status === 'proposed' ? `<button class="small" onclick="digAct(${o.id},'approve')">Approve</button> <button class="small ghost" onclick="digAct(${o.id},'decline')">No</button>` : o.status === 'draft' ? `<button class="small" onclick="digAct(${o.id},'publish')">Publish</button>` : o.status === 'error' ? `<button class="small" onclick="digAct(${o.id},'retry')">Retry</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="note">None yet.</p>'}</div>
     <div class="grid two" style="margin-top:12px">
       <div class="card"><b>Post-mortems</b><p class="note">Written 30 and 90 days after each launch. They feed the scorer.</p>
         ${d.postmortems.map(p => `<div style="padding:6px 0;border-top:1px solid var(--line)"><b>${esc(p.name)}</b> · ${p.checkpoint}d · <span class="pill ${p.outcome === 'winner' ? 'ok' : p.outcome === 'miss' ? 'bad' : ''}">${p.outcome}</span><div class="note">${esc(p.lessons || '')}</div></div>`).join('') || '<p class="note">First ones arrive 30 days after the first Phase 4 launch.</p>'}</div>

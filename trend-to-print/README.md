@@ -154,3 +154,12 @@ Tests: `node --test test/*.test.js` and `ALLOW_WIPE=1 node test/phase5.mjs` (`RA
 - **Profit tab:** drop any STL/3MF for an instant estimate with filament cost; "Models on your PC" lists what was found, the numbers, and the matched SKU.
 
 Tests: `node --test test/*.test.js`, `ALLOW_WIPE=1 RADAR_DIR=../trend-radar node test/estimates.mjs`.
+
+## Phase 5b: STL downloads
+
+- **Offer.** 5:00 daily (or Analyst tab → Find one now): one product that sold 3+ printed (`digital_min_sales`) and whose file is known, from its brief or from a file the PC found, gets a Telegram card with the file path and a price (~30% of printed, $3.99–$12.99). Approve only your own designs.
+- **Approve** → the STL goes on the site as a download (existing product matched by title, else a new download-only product with the Etsy photos) and an Etsy **digital draft** is made (same category, photos copied, the file attached, copy with your real print settings and a personal-use license). If the file is on the PC, the PC uploads just that file on its next run (≤2h, max 20 MB).
+- **Publish** → live on Etsy (second tap, $0.20). Download SKUs are marked digital: their sales never create print jobs or restocks.
+- Kill switch blocks the whole thing (site and Etsy). Settings: `digital_offers`, `digital_min_sales`, `digital_price_pct`.
+
+Tests: `ALLOW_WIPE=1 RADAR_DIR=../trend-radar node test/digital.mjs` (boots the real site on a temp data dir).

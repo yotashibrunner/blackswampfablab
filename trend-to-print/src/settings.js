@@ -39,7 +39,10 @@ export const DEFAULT_SETTINGS = {
   digest_fallback_hour: 9,           // send cards by this hour even if the PC radar didn't report in
   judge_days: 30,                    // analyst: a listing is graded only after this many days live
   exit_days: 60,                     // exit review if no sales after this many days
-  min_pph: 4,                        // exit review if profit per print hour stays under this ($)
+  min_pph: 4,
+  digital_offers: true,              // propose STL downloads of proven products (each needs your tap)
+  digital_min_sales: 3,              // sold at least this many printed before offering the STL
+  digital_price_pct: 0.3,            // STL price as a share of the printed price ($3.99-$12.99)                        // exit review if profit per print hour stays under this ($)
   seed_keywords: [],
   competitor_auto_max: 10,           // auto-watch up to this many shops that rank page one for our searches
   competitor_names: [],              // extra Etsy shop names to always watch                 // always-watched searches, e.g. ["rav4 accessories","gridfinity bins"]
