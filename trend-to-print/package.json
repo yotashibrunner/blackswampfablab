@@ -4,7 +4,9 @@
   "description": "Black Swamp Fab Lab Trend-to-Print system - Phase 1: profit engine, Etsy import, print queue, listing audit",
   "type": "module",
   "main": "src/server.js",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node src/server.js",
     "migrate": "node src/cli.js migrate",
@@ -19,6 +21,8 @@
   "dependencies": {
     "adm-zip": "^0.5.16",
     "express": "^4.21.2",
-    "pg": "^8.13.1"
+    "pdfkit": "^0.15.2",
+    "pg": "^8.13.1",
+    "qrcode": "1.5"
   }
 }
