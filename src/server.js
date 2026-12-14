@@ -44,7 +44,8 @@ app.post('/webhook/etsy', express.raw({ type: '*/*', limit: '100kb' }), (req, re
   jobs.handleWebhook(body).catch(e => console.error('etsy webhook', e.message));
 });
 
-app.use(express.json({ limit: '200kb' }));
+const smallJson = express.json({ limit: '200kb' });
+app.use((req, res, next) => (req.path === '/ops/digital' ? next() : smallJson(req, res, next))); // /ops/digital takes files (own 45mb parser)
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
@@ -346,6 +347,43 @@ app.get('/ops/requests', (req, res) => {
   const days = Math.min(730, Math.max(1, parseInt(req.query.days, 10) || 365));
   res.set('Cache-Control', 'no-store').json({ requests: db.prepare(`SELECT id, type, status, title, details, vehicle, dimensions, material, quantity, quote_price, created_at
     FROM requests WHERE created_at >= datetime('now', ?) ORDER BY id DESC LIMIT 2000`).all(`-${days} days`) });
+});
+
+// Trend-to-Print Phase 5b: put an STL download on a product (only after Eric taps Approve on the hub).
+// Matches an existing product by slug or title, else creates one (digital only). Auth: HMAC(secret, 'digital-v1').
+app.post('/ops/digital', express.json({ limit: '45mb' }), (req, res) => {
+  const crypto = require('crypto');
+  const key = process.env.ETSY_TOKEN_SHARE_KEY || process.env.ETSY_SHARED_SECRET;
+  if (!key) return res.sendStatus(404);
+  const want = crypto.createHmac('sha256', key.trim()).update('digital-v1').digest();
+  const got = Buffer.from(String(req.get('x-ops-token') || ''), 'hex');
+  if (got.length !== want.length || !crypto.timingSafeEqual(got, want)) return res.sendStatus(401);
+  const { db, FILE_DIR, UPLOAD_DIR, slugify, token } = require('./db');
+  const b = req.body || {};
+  const title = String(b.title || '').trim().slice(0, 140), price = Math.round(Number(b.price) * 100);
+  const file = b.file_b64 ? Buffer.from(b.file_b64, 'base64') : null;
+  if (!title || !(price > 0) || !file?.length) return res.status(400).json({ error: 'title, price and file are required' });
+  const ext = (String(b.file_name || '').match(/\.(stl|3mf|zip)$/i) || ['.stl'])[0].toLowerCase();
+  const stored = `${token(12)}${ext}`;
+  fs.writeFileSync(path.join(FILE_DIR, stored), file);
+  const stl_name = String(b.file_name || `${slugify(title)}${ext}`).replace(/[^\w.\- ]/g, '_');
+  let p = (b.slug && db.prepare('SELECT * FROM products WHERE slug = ?').get(b.slug)) || db.prepare('SELECT * FROM products WHERE lower(title) = lower(?)').get(title);
+  if (p) {
+    if (p.stl_path) { const inUse = db.prepare('SELECT 1 FROM downloads WHERE product_id = ? AND expires_at > ?').get(p.id, new Date().toISOString()); if (!inUse) fs.unlink(path.join(FILE_DIR, path.basename(p.stl_path)), () => {}); }
+    db.prepare('UPDATE products SET digital_enabled = 1, digital_price = ?, stl_path = ?, stl_name = ? WHERE id = ?').run(price, stored, stl_name, p.id);
+  } else {
+    const images = (Array.isArray(b.images) ? b.images : []).slice(0, 4).map((im, i) => {
+      const name = `${token(10)}.${/png/.test(im.mime || '') ? 'png' : 'jpg'}`;
+      fs.writeFileSync(path.join(UPLOAD_DIR, name), Buffer.from(im.b64, 'base64')); return '/uploads/' + name;
+    });
+    let slug = slugify(title), i = 1;
+    while (db.prepare('SELECT 1 FROM products WHERE slug = ?').get(slug)) slug = `${slugify(title)}-${++i}`;
+    db.prepare(`INSERT INTO products (slug, title, category, description, images, physical_enabled, physical_price, digital_enabled, digital_price, stl_path, stl_name, active)
+                VALUES (?, ?, ?, ?, ?, 0, 0, 1, ?, ?, ?, 1)`).run(slug, title, String(b.category || 'misc'), String(b.description || ''), JSON.stringify(images), price, stored, stl_name);
+    p = db.prepare('SELECT * FROM products WHERE slug = ?').get(slug);
+  }
+  const base = (process.env.SITE_URL || process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+  res.json({ ok: true, product_id: p.id, slug: p.slug, url: `${base}/p/${p.slug}`, created: p.physical_enabled === 0 && p.title === title });
 });
 
 app.get('/ops/etsy-token', async (req, res) => {

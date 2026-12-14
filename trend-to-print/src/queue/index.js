@@ -24,9 +24,12 @@ export async function syncPaidOrderJobs() {
     SELECT o.id, o.sku_id, o.qty, o.ordered_at, o.external_order_id
     FROM orders o WHERE o.status='paid' AND o.fulfillment IS NULL AND o.sku_id IS NOT NULL
     ORDER BY o.ordered_at`);
+  // STL downloads are delivered by Etsy/the site: nothing to print
+  await q(`UPDATE orders o SET fulfillment='digital' FROM skus s WHERE s.id=o.sku_id AND s.digital AND o.fulfillment IS NULL`);
   let shelf = 0, printed = 0;
   for (const o of open) {
     const sku = await skuInfo(o.sku_id);
+    if (sku.digital) continue;
     const committed = (await one(`SELECT COALESCE(sum(qty),0) AS n FROM orders WHERE sku_id=$1 AND status='paid' AND fulfillment='shelf'`, [o.sku_id])).n;
     if (sku.shelf_qty - committed >= o.qty) {
       await q(`UPDATE orders SET fulfillment='shelf' WHERE id=$1`, [o.id]);
@@ -59,7 +62,7 @@ export async function restockTargets() {
            COALESCE((SELECT sum(CASE WHEN j.tier=1 THEN j.shelf_extra ELSE j.qty END) FROM print_jobs j WHERE j.sku_id=s.id AND j.status IN ('queued','assigned','printing')),0) AS in_queue,
            COALESCE((SELECT sum(qty) FROM orders o WHERE o.sku_id=s.id AND o.status='paid' AND o.fulfillment='shelf'),0) AS committed
     FROM skus s JOIN sku_velocity v ON v.sku_id=s.id LEFT JOIN products p ON p.id=s.product_id
-    WHERE s.active AND NOT s.made_to_order AND (v.units_90d > 0 OR p.evergreen OR s.restock_min IS NOT NULL)
+    WHERE s.active AND NOT s.made_to_order AND NOT s.digital AND (v.units_90d > 0 OR p.evergreen OR s.restock_min IS NOT NULL)
     ORDER BY p.evergreen DESC NULLS LAST, (0.6*v.v30 + 0.4*v.v90) DESC`);
   const top = [];
   for (const r of cand) {
@@ -97,7 +100,7 @@ export async function generateFiller(maxJobs = 3) {
   const cands = await rows(`
     SELECT s.id, s.material, s.color, s.units_per_plate, s.shelf_qty, COALESCE(s.restock_max, $1) AS cap, pp.pph
     FROM skus s JOIN products p ON p.id=s.product_id JOIN profit_per_print_hour pp ON pp.sku_id=s.id
-    WHERE s.active AND p.evergreen AND NOT s.made_to_order AND s.print_minutes IS NOT NULL AND s.grams IS NOT NULL AND pp.pph > 0
+    WHERE s.active AND p.evergreen AND NOT s.made_to_order AND NOT s.digital AND s.print_minutes IS NOT NULL AND s.grams IS NOT NULL AND pp.pph > 0
       AND NOT EXISTS (SELECT 1 FROM print_jobs j WHERE j.sku_id=s.id AND j.tier=4 AND j.status IN ('queued','assigned','printing'))
       AND s.shelf_qty < COALESCE(s.restock_max, $1) * 1.5
     ORDER BY pp.pph DESC LIMIT $2`, [s.restock_max_units, maxJobs]);

@@ -67,6 +67,8 @@ export async function upsertEtsyListing(L) {
       firstSku ??= skuId;
     }
     await c.query('UPDATE listings SET sku_id = COALESCE(sku_id, $2) WHERE id=$1', [lrow.id, firstSku]);
+    // STL download listings: sales never become print jobs
+    if (L.listing_type === 'download') await c.query(`UPDATE skus SET digital=true, made_to_order=false WHERE id IN (SELECT sku_id FROM listing_skus WHERE listing_id=$1)`, [lrow.id]);
 
     // daily stats snapshot (Etsy only exposes lifetime counters; we store the daily delta)
     const prev = (await c.query(`SELECT views_total FROM listing_stats WHERE listing_id=$1 AND date < current_date AND views_total > 0 ORDER BY date DESC LIMIT 1`, [lrow.id])).rows[0];
@@ -140,6 +142,7 @@ export async function upsertEtsyReceipt(R, settings) {
     for (let i = 0; i < T.length; i++) {
       const t = T[i];
       const { listingId, skuId } = await resolveSku(c, t);
+      if (t.is_digital && skuId) await c.query(`UPDATE skus SET digital=true, made_to_order=false WHERE id=$1`, [skuId]);
       const existing = (await c.query(`SELECT id, fee_source, status, fulfillment, sku_id, qty FROM orders WHERE channel='etsy' AND external_line_id=$1`, [String(t.transaction_id)])).rows[0];
       const keepLedger = existing?.fee_source === 'ledger';
       const label = lines[i].shipping; // assume label ~= shipping charged until ledger says otherwise
