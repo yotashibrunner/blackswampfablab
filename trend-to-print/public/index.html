@@ -91,7 +91,7 @@ svg.spark{width:100%;height:110px;display:block}
   <div class="bar">
     <div class="brand">
       <svg viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="7" fill="#c8e04a"/><path d="M16 26V11M16 11c0-3 1.4-5 1.4-5s1.4 2 1.4 5-1.4 4-1.4 4M12 26c0-5-3-8-3-8M20 26c0-5 3-8 3-8" stroke="#151806" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="17.4" cy="9.5" rx="1.6" ry="4" fill="#151806"/></svg>
-      <div><span id="shop">Black Swamp Fab Lab</span><small>Trend-to-Print · Phase 1</small></div>
+      <div><span id="shop">Black Swamp Fab Lab</span><small>Trend-to-Print · Phases 1–3</small></div>
     </div>
     <span id="etsyPill" class="pill">…</span>
     <span id="demoPill" class="pill warn hide">demo data</span>
@@ -106,7 +106,7 @@ svg.spark{width:100%;height:110px;display:block}
 <div class="toast" id="toast"></div>
 
 <script>
-const TABS = ['Overview','Opportunities','Queue','Profit','Audit','Farm','Settings','Log'];
+const TABS = ['Overview','Opportunities','Pipeline','Queue','Profit','Audit','Farm','Settings','Log'];
 let tab = location.hash.slice(1) || 'Overview';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -239,6 +239,52 @@ async function openOpp(id, keep) {
 async function decideOpp(id, v) { await api(`/api/opportunities/${id}/decide`, { method: 'POST', body: { verdict: v } }); toast(v === 'go' ? 'GO: brief created' : v); render(); }
 async function addOpp() { const k = $('#newKw').value.trim(); if (!k) return; toast('Checking Etsy…'); await api('/api/opportunities', { method: 'POST', body: { keyword: k } }); render(); }
 async function addShop() { const s = $('#newShop').value.trim(); if (!s) return; const r = await api('/api/competitors', { method: 'POST', body: { shop: s } }); toast('Watching ' + r.shop_name); render(); }
+
+
+V.Pipeline = async () => {
+  const [briefs, scans] = await Promise.all([api('/api/briefs'), api('/api/scans')]);
+  const cols = [['brief','📝 Brief'],['designing','🛠 Designing'],['printing','🖨 Prototype'],['printed','📸 Photos'],['photographed','✅ Ready to list']];
+  const left = b => b.due_at ? Math.round((new Date(b.due_at) - Date.now()) / 36e5) : null;
+  const clock = b => { if (['photographed','listed','rejected'].includes(b.stage)) return ''; const h = left(b); return `<span class="chip" style="${h < 0 ? 'color:var(--bad)' : h < 12 ? 'color:var(--warn)' : ''}">${h < 0 ? -h + 'h late' : h + 'h left'}</span>`; };
+  const card = b => { const sp = b.spec || {}, d = b.design || {}; return `<div class="job t3">
+    ${b.has_png ? `<img src="/api/briefs/${b.id}/png" style="width:100%;border-radius:6px;background:#fff;margin-bottom:6px">` : ''}
+    <div class="top">#${b.id} ${clock(b)} ${d.scores ? `<span class="chip">${d.scores.overall}/10</span>` : ''}</div>
+    <div class="lbl">${esc(sp.product_name || b.idea || b.keyword)}</div>
+    <div class="note">${esc(b.keyword)}${sp.est_print_hours ? ` · ${sp.est_print_hours}h · ${sp.est_grams}g` : ''}${sp.price_usd ? ` · $${sp.price_usd}` : ''}${d.size ? ` · ${d.size.join('×')}mm` : ''}${d.base ? ` · base: ${esc(d.base)}` : ''}</div>
+    ${b.stage === 'printed' || b.stage === 'photographed' ? `<div style="margin-top:6px">${(b.shot_list || []).map((x, i) => `<label class="note" style="display:block"><input type="checkbox" ${x.done ? 'checked' : ''} onchange="shot(${b.id},${i},this.checked)"> ${esc(x.shot)}</label>`).join('')}</div>` : ''}
+    <div class="acts" style="flex-wrap:wrap">
+      ${b.has_stl ? `<a class="btn small" href="/api/briefs/${b.id}/stl">STL</a>` : ''}${b.has_scad ? `<a class="btn small ghost" href="/api/briefs/${b.id}/scad">SCAD</a>` : ''}
+      ${b.stage === 'printing' ? `<button class="small primary" onclick="stage(${b.id},'printed')">Printed</button>` : ''}
+      ${b.stage === 'printed' ? `<button class="small primary" onclick="stage(${b.id},'photographed')">Photographed</button>` : ''}
+      ${['brief','designing'].includes(b.stage) ? `<span class="note">${b.attempts ? `attempt ${b.attempts}/3 · ` : ''}designs on the next PC radar run</span>` : ''}
+    </div></div>`; };
+  const rejected = briefs.filter(b => b.stage === 'rejected');
+  $('#main').innerHTML = `
+    <p class="note">Every GO becomes a product here within 48 hours: the PC radar writes the spec and designs it (starting from a parametric base when one fits), Trend-to-Print queues 2 prototypes, you test-fit and shoot the photo list. Telegram links mark each step.</p>
+    <div class="lanes" style="grid-template-columns:repeat(5,minmax(220px,1fr))">${cols.map(([k, l]) => {
+      const list = briefs.filter(b => k === 'designing' ? ['designing','designed'].includes(b.stage) : b.stage === k);
+      return `<div class="card lane"><h3>${l} <span class="chip">${list.length}</span></h3>${list.map(card).join('') || '<div class="note">—</div>'}</div>`; }).join('')}</div>
+    ${rejected.length ? `<h2>Rejected by the designer</h2>${rejected.map(b => `<div class="alert">#${b.id} <b>${esc(b.keyword)}</b>: ${esc(b.reject_reason || '')} <button class="small" onclick="stage(${b.id},'brief')">Try again</button></div>`).join('')}` : ''}
+    <div class="grid two" style="margin-top:14px">
+      <div class="card"><div class="row"><b>Scan library</b><span class="note">most-needed exact-fit scans (from requests, opportunities and briefs)</span><span class="sp"></span><button class="small" onclick="act('/api/scans/refresh','Scan list refreshed')">Refresh</button></div>
+        <table><tr><th>Subject</th><th class="n">Demand</th><th>Status</th><th>Areas / file</th></tr>
+        ${scans.slice(0, 20).map(x => `<tr><td><b>${esc(x.subject)}</b><br><span class="note">${esc(x.kind)}${x.pinned ? ' · pinned' : ''}</span></td><td class="n">${x.demand}</td>
+          <td><select onchange="scan(${x.id},{status:this.value})">${['wanted','scheduled','scanned','modeled'].map(st => `<option ${st === x.status ? 'selected' : ''}>${st}</option>`).join('')}</select></td>
+          <td><input value="${esc(x.areas || '')}" placeholder="areas to scan" style="width:160px" onchange="scan(${x.id},{areas:this.value})"><br><input value="${esc(x.file_path || '')}" placeholder="file path" style="width:160px;margin-top:3px" onchange="scan(${x.id},{file_path:this.value})"></td></tr>`).join('') || '<tr><td class="note">Fills in after the 3am run.</td></tr>'}</table>
+        <div class="row" style="margin-top:8px"><input id="newScan" placeholder="add: 2024 Tacoma, Milwaukee M18 battery…"><button class="small" onclick="api('/api/scans',{method:'POST',body:{subject:$('#newScan').value}}).then(render)">Add</button></div></div>
+      <div class="card"><b>Photo station</b> <span class="note">under 10 minutes per product</span>
+        <ol class="note" style="line-height:1.7;padding-left:18px">
+          <li><b>Fixed setup, never moved:</b> white (or light gray) paper sweep taped to the wall and table, two 5000K LED panels at 45° left and right, one above-and-behind for rim light.</li>
+          <li>Phone on a tripod at one marked spot, 1× lens, exposure locked, grid on. Same height for every product.</li>
+          <li>Mark the hero spot on the sweep with tape so every listing looks like a set.</li>
+          <li>Shoot the card's shot list in order (hero, front/side, in use, scale, detail, variants, what's in the box).</li>
+          <li>Phone photos land in the shared album; the listing step (Phase 4) picks them up. Tick the list here or tap "Photographed" in Telegram.</li>
+        </ol></div>
+    </div>`;
+};
+async function stage(id, st) { await api(`/api/briefs/${id}/stage`, { method: 'POST', body: { stage: st } }); toast('Marked ' + st); render(); }
+async function shot(id, i, done) { await api(`/api/briefs/${id}/shot`, { method: 'POST', body: { i, done } }); render(); }
+async function scan(id, body) { await api(`/api/scans/${id}`, { method: 'PATCH', body }); toast('Saved'); }
 
 V.Queue = async () => {
   const [q, jobs, skus] = await Promise.all([api('/api/queue'), api('/api/jobs'), api('/api/skus')]);

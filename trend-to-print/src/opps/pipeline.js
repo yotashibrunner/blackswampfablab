@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { logAction, one } from '../db.js';
 import { watchCompetitors, discoverCompetitors, addCompetitor } from '../signals/etsy.js';
 import { getSettings } from '../settings.js';
+import { refreshScans } from '../product/index.js';
 import { rows } from '../db.js';
 import { pullSiteRequests, clusterRequests } from '../signals/requests.js';
 import { addSignal, harvestInternalCandidates, enrich, scorePending, sendDigest } from './index.js';
@@ -24,6 +25,7 @@ export async function runScouts({ enrichLimit = 40 } = {}) {
   await step('candidates2', harvestInternalCandidates); // pick up today's competitor moves
   await step('enrich', () => enrich({ limit: enrichLimit }));
   await step('score', () => scorePending({ limit: 60 }));
+  await step('scans', async () => (await refreshScans()).length);
   await logAction('scout', 'nightly_run', out);
   return out;
 }

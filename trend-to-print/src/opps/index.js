@@ -277,8 +277,8 @@ export async function decide(id, verdict, actor = 'eric') {
     if (!o) throw new Error('not found');
     if (verdict === 'go' && !(await c.query('SELECT 1 FROM briefs WHERE opportunity_id=$1', [id])).rowCount) {
       const pains = (await c.query(`SELECT quote FROM pain_points WHERE opportunity_id=$1 ORDER BY frequency DESC LIMIT 5`, [id])).rows.map(p => p.quote);
-      await c.query(`INSERT INTO briefs(opportunity_id, problem, must_haves, price_target, print_limits)
-                     VALUES ($1,$2,$3,$4,$5)`, [id, o.idea || o.keyword, JSON.stringify(pains),
+      await c.query(`INSERT INTO briefs(opportunity_id, problem, must_haves, price_target, print_limits, due_at, stage_at)
+                     VALUES ($1,$2,$3,$4,$5, now() + interval '48 hours', jsonb_build_object('brief', now()))`, [id, o.idea || o.keyword, JSON.stringify(pains),
         o.features?.est_price ?? o.features?.etsy?.price_median ?? null, JSON.stringify({ max_hours: 6, max_grams: 250 })]);
     }
     await c.query(`INSERT INTO action_log(actor, action, detail) VALUES ($1,'opportunity_decided',$2)`, [actor, { id, keyword: o.keyword, verdict }]);
