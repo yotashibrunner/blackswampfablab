@@ -40,7 +40,7 @@ export async function upsertOpportunity({ keyword, idea, source, category, featu
     VALUES ($1,$1,$2,$3,ARRAY[$4]::text[],$5,$6,$7,true,now())
     ON CONFLICT (keyword) DO UPDATE SET
       idea = COALESCE(NULLIF(EXCLUDED.idea,''), opportunities.idea),
-      category = COALESCE(opportunities.category, EXCLUDED.category),
+      category = COALESCE(EXCLUDED.category, opportunities.category),
       sources = (SELECT array_agg(DISTINCT x) FROM unnest(opportunities.sources || EXCLUDED.sources) x),
       features = opportunities.features || EXCLUDED.features,
       ip_risk = CASE WHEN EXCLUDED.ip_risk='high' OR opportunities.ip_risk='high' THEN 'high'
@@ -75,7 +75,7 @@ export async function ingestRadar(payload, origin = 'radar') {
     if (!c.keyword || c.makeable === false) continue;
     for (const k of c.keys || []) { await addSignal({ source: `${origin}:${k}`, entity: norm(c.keyword), metric: 'seen', value: c.score ?? null, url: c.links?.[0], raw: { signals: c.signals } }); sig++; }
     const o = await upsertOpportunity({
-      keyword: c.keyword, idea: c.idea, source: origin, ip: c.ip_risk === 'high' ? 'high' : undefined,
+      keyword: c.keyword, idea: c.idea, source: origin, ip: c.ip_risk === 'high' ? 'high' : undefined, category: c.category || null,
       features: { radar: { score: c.score ?? null, fit: c.fit ?? null, keys: c.keys || [], signals: c.signals || [], competition: c.competition || null, trends: c.trends || null, at: new Date().toISOString() } }
     });
     if (o) opps++;
@@ -186,11 +186,14 @@ export function heuristicScore(o, painCount = 0, learned = {}) {
   return { score, verdict, window_weeks, keys: [...keys] };
 }
 
-const SYSTEM = `You score product opportunities for Black Swamp Fab Lab: a one-person 3D-print shop in Toledo, Ohio
-(Bambu X2D, H2S and X1C printers; PLA/PETG/ASA/TPU; a 3D scanner for exact-fit car and tool parts; sells on Etsy, its own site, Facebook groups).
-Wins: functional accessories, mounts, organizers, Gridfinity, exact-fit replacement/upgrade parts (especially Toyota RAV4 and trucks),
-launch-day accessories for new devices and vehicles, personalized items. Target $15-60, 3x+ margin over filament, prints under ~6h, ships small.
-Never: licensed characters, logos, team or celebrity names, copies of someone else's design. Brand names are OK only as fitment ("for RAV4").
+const SYSTEM = `You score product opportunities for Black Swamp Fab Lab: a one-person 3D-print farm in Toledo, Ohio
+(Bambu X2D, H2S and X1C printers, multicolor; PLA/PETG/ASA/TPU; a 3D scanner; sells on Etsy, its own site, TikTok Shop, Facebook).
+The only goal is money. Every category is fair game: toys, fidgets, flexi/articulated figures, party favors and classroom packs,
+desk buddies, personalized name items, home decor, kitchen, pets, gaming, seasonal, car and truck parts, organizers.
+Rank by expected profit: demand x sales volume x margin per print hour x how fast it can launch. Cheap fast prints that sell by the
+hundreds (multipacks, personalized $5-15 impulse items) beat slow $40 items. Seasonal spikes count if there is time to launch before them.
+Etsy only allows the shop's OWN designs, so the idea must be an original take (never a copy of a known model).
+Never: licensed characters, logos, team or celebrity names. Brand names are OK only as fitment ("for RAV4").
 For each opportunity decide GO (design it this week), WATCH (promising, check again), or KILL. Be decisive and skeptical:
 at most a third should be GO. Use the evidence given; don't invent numbers.
 Reply ONLY with a JSON array: [{"id":<id>,"score":0-100,"verdict":"go|watch|kill","window_weeks":<int weeks the trend will sell>,
