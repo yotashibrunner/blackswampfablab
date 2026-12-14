@@ -215,8 +215,8 @@ V.Opportunities = async () => {
       <div class="card"><b>Competitor watch</b> <span class="note">daily sales velocity, new listings, price moves, favorite surges</span>
         <div class="row" style="margin:8px 0"><input id="newShop" placeholder="Etsy shop name"><button onclick="addShop()">Add</button></div>
         <table>${comps.map(c => `<tr><td><a href="https://www.etsy.com/shop/${esc(c.shop_name)}" target="_blank">${esc(c.shop_name)}</a>${c.active ? '' : ' <span class="note">(off)</span>'}</td>
-          <td class="n">${c.sold_total ?? '—'} sold</td><td class="n">${c.sales_per_day_7d ?? '—'}/day</td><td class="n">${c.active_count ?? '—'} listings</td>
-          <td>${c.active ? `<button class="small ghost" onclick="api('/api/competitors/${c.shop_id}',{method:'DELETE'}).then(render)">✕</button>` : ''}</td></tr>`).join('') || '<tr><td class="note">Add the 5-10 shops you compete with.</td></tr>'}</table></div>
+          <td class="n">${c.sold_total ?? '—'} sold${c.note ? `<br><span class="note">${esc(c.note.slice(0, 60))}</span>` : ''}</td><td class="n">${c.sales_per_day_7d ?? '—'}/day</td><td class="n">${c.active_count ?? '—'} listings</td>
+          <td>${c.active ? `<button class="small ghost" onclick="api('/api/competitors/${c.shop_id}',{method:'DELETE'}).then(render)">✕</button>` : ''}</td></tr>`).join('') || '<tr><td class="note">Found automatically each night: shops that rank on page one for your searches. Add any others here.</td></tr>'}</table></div>
       <div class="card"><b>Custom request clusters</b> <span class="note">from the site's request form; 2+ similar asks become an opportunity</span>
         <table>${clusters.slice(0, 15).map(c => `<tr><td class="n"><b>${c.size}×</b></td><td>${esc(c.label)}<br><span class="note">${esc((c.examples || [])[0] || '').slice(0, 120)}</span></td></tr>`).join('') || '<tr><td class="note">No requests pulled yet.</td></tr>'}</table></div>
     </div>`;
@@ -381,7 +381,7 @@ const SETTING_GROUPS = {
   'Profit engine': ['profit_window_days','min_units_for_actual'],
   'Print queue': ['overnight_start_hour','overnight_end_hour','long_print_minutes','color_swap_penalty_minutes','paid_order_sla_hours','utilization_target_low','utilization_target_high','timezone'],
   'Restock': ['restock_top_n','restock_min_units','restock_max_units','restock_days_cover'],
-  'Signal engine': ['digest_size','digest_fallback_hour','seed_keywords'],
+  'Signal engine': ['digest_size','digest_fallback_hour','seed_keywords','competitor_auto_max','competitor_names'],
   'Shop & guardrails': ['shop_name','kill_switch']
 };
 V.Settings = async () => {

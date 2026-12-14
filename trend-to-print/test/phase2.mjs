@@ -26,12 +26,14 @@ const etsy = http.createServer((req, res) => {
     const hot = /cupholder/.test(kw);
     return json(res, { count: hot ? 312 : 48000, results: Array.from({ length: 25 }, (_, i) => ({
       listing_id: (hot ? 5000 : 6000) + i, title: hot && i % 2 ? 'Vintage sticker bundle' : `${kw} premium`, url: `https://etsy.test/l/${i}`,
-      num_favorers: hot ? 40 + i : 5, price: M(hot ? 22 : 9), shop_id: 1, created_timestamp: now - 900 * 86400 })) });
+      num_favorers: hot ? 40 + i : 5, price: M(hot ? 22 : 9), shop_id: [456, 101, 102, 103][i % 4], created_timestamp: now - 900 * 86400 })) });
   }
   const rv = u.pathname.match(/^\/application\/listings\/(\d+)\/reviews$/);
   if (rv) return json(res, { results: [
     { rating: 2, review: 'Looked fine. The tabs snapped the first week and it rattles over every bump.' },
     { rating: 5, review: 'Love it!' }, { rating: 3, review: `Doesn't fit the 2-door model, too loose. (${rv[1]})` }] });
+  const disc = u.pathname.match(/^\/application\/shops\/(101|102|103)$/);
+  if (disc) return json(res, { shop_id: Number(disc[1]), shop_name: `AutoShop${disc[1]}`, transaction_sold_count: 500 });
   if (u.pathname === '/application/shops') return json(res, { results: [{ shop_id: 999, shop_name: 'RivalPrints' }] });
   if (u.pathname === '/application/shops/999') return json(res, { shop_id: 999, shop_name: 'RivalPrints', transaction_sold_count: 1000 + 20 * shopCalls++, listing_active_count: 40, num_favorers: 500 });
   if (u.pathname === '/application/shops/999/listings/active') return json(res, { results: [
@@ -112,6 +114,10 @@ try {
   assert.ok(sig.some(s => s.metric === 'new_listing' && /Spice Rack/.test(s.entity)));
   assert.ok(sig.some(s => s.metric === 'fav_gain' && Number(s.value) === 30));
   assert.ok(sig.some(s => s.metric === 'price_change'));
+  const shops = (await db.query(`SELECT shop_id, note FROM competitor_shops ORDER BY shop_id`)).rows;
+  assert.ok(['101', '102', '103'].every(id => shops.some(s => s.shop_id === id)), 'auto-discovered page-one shops: ' + JSON.stringify(shops));
+  assert.ok(!shops.some(s => s.shop_id === '456'), 'never watches our own shop');
+  assert.ok(shops.find(s => s.shop_id === '101').note.startsWith('auto:'));
   const clusters = (await db.query(`SELECT label, size FROM request_clusters ORDER BY size DESC`)).rows;
   assert.equal(clusters[0].size, 3, JSON.stringify(clusters));
   const reqText = (await db.query(`SELECT text FROM custom_requests`)).rows.map(r => r.text).join(' ');
