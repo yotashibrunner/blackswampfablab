@@ -95,3 +95,4 @@ The goal is 10 new Etsy listings a day (sized for 2 printers; go to 20/day once 
 Live: lacrosse (BSFL-LAX), cornhole (BSFL-CORNHOLE), ratchet (BSFL-RATCHET), hydrant (BSFL-HYDRANT), shotgun shell (BSFL-SHELL) — all $16.99 ornament / $14.99 keychain;
 grill spatula (BSFL-GRILL) $17.99 magnet / $14.99 keychain; cheer bag tag (BSFL-CHEER) $15.99; deer camp sign (BSFL-HUNTCAMP) $21.99 desk / $29.99 9x4.5 / $37.99 12x6.
 Not listed yet: rad tech badge + shift knob (bad prints, reprinting on X1C hall kit plate 3), coach clipboard (needs photo).
+2026-12-13: CLEAN SLATE. Dropped unprinted items: rad tech badge reprint, shift knob reprint, coach clipboard (BSFL-COACH) - not listing them. Queue = banquet kit (white/gold) + open orders only. Next: higher-quality products.
