@@ -225,6 +225,8 @@ export async function publish(id) {
   await q(`UPDATE briefs SET stage='listed', stage_at = stage_at || jsonb_build_object('listed', now()), updated_at=now() WHERE id=$1`, [d.brief_id]);
   await startPhotoTest(id).catch(e => console.error('photo test', e.message));
   await logAction('eric', 'listing_published', { draft: id, listing: d.etsy_listing_id });
+  const live = await one(`SELECT id FROM listings WHERE channel='etsy' AND external_id=$1`, [String(d.etsy_listing_id)]);
+  if (live) await import('../club/index.js').then(c => c.proposeLaunchEmail(live.id)).catch(e => console.error('launch email', e.message));
   return { listing_id: d.etsy_listing_id, url: `https://www.etsy.com/listing/${d.etsy_listing_id}` };
 }
 

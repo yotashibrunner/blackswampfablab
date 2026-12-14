@@ -81,6 +81,21 @@ CREATE TABLE IF NOT EXISTS requests (
   quoted_at TEXT
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS subscribers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT UNIQUE NOT NULL,
+  interests TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',   -- pending | active | unsubscribed
+  token TEXT NOT NULL,
+  source TEXT DEFAULT '',
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  confirmed_at TEXT, unsubscribed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS broadcasts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  subject TEXT NOT NULL, interest TEXT, sent INTEGER DEFAULT 0, failed INTEGER DEFAULT 0,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP, finished_at TEXT
+);
 `);
 
 // migrations for columns added after first release

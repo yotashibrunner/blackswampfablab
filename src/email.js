@@ -5,13 +5,13 @@ const money = c => '$' + (Number(c || 0) / 100).toFixed(2);
 const base = () => (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-async function send(to, subject, html) {
+async function send(to, subject, html, headers) {
   if (!to) return;
   if (!process.env.RESEND_API_KEY) { console.log(`[email skipped — no RESEND_API_KEY] to=${to} subject="${subject}"`); return; }
-  const res = await fetch('https://api.resend.com/emails', {
+  const res = await fetch(`${process.env.RESEND_API_BASE || 'https://api.resend.com'}/emails`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: process.env.EMAIL_FROM || 'Black Swamp Fab Lab <orders@blackswampfablab.com>', to, subject, html, reply_to: process.env.ADMIN_EMAIL || undefined }),
+    body: JSON.stringify({ from: process.env.EMAIL_FROM || 'Black Swamp Fab Lab <orders@blackswampfablab.com>', to, subject, html, reply_to: process.env.ADMIN_EMAIL || undefined, headers: headers || undefined }),
   });
   if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
 }
@@ -20,7 +20,7 @@ function wrap(body) {
   return `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#1d1a16">
   <div style="height:4px;background:#24453a"></div>
   <h2 style="margin:18px 0 6px">${esc(getSetting('store_name'))}</h2>${body}
-  <p style="color:#777;font-size:12px;margin-top:30px">Questions? Just reply to this email.</p></div>`;
+  <p style="color:#777;font-size:12px;margin-top:30px">Questions? Just reply to this email. Want first dibs on new parts? <a href="${base()}/club?src=order">Join the list</a>.</p></div>`;
 }
 
 function itemsTable(order) {
