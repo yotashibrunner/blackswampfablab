@@ -34,6 +34,10 @@ export const DEFAULT_SETTINGS = {
   timezone: 'America/New_York',
   // --- guardrails
   kill_switch: false,                // true = no outbound messages or writes to channels
+  // --- signal engine (phase 2)
+  digest_size: 8,                    // opportunity cards per morning (plan: 5-10)
+  digest_fallback_hour: 9,           // send cards by this hour even if the PC radar didn't report in
+  seed_keywords: [],                 // always-watched searches, e.g. ["rav4 accessories","gridfinity bins"]
   // --- shop
   shop_name: 'Black Swamp Fab Lab'
 };

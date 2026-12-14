@@ -18,16 +18,21 @@ import { handleCommand } from './commands.js';
 import { ingestSlicedFile } from './ingest/slicer.js';
 import { importSkuCsv } from './ingest/skucsv.js';
 import { makeClock } from './queue/planner.js';
+import { ingestRadar, enrich, loadForScoring, scoringPrompt, applyScores, decide, decisionSig, sendDigest, cardText, pickForDigest } from './opps/index.js';
+import { runScouts, ingestKey, finishMorning } from './opps/pipeline.js';
+import { addCompetitor } from './signals/etsy.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '5mb' }));
 
 // ---------- auth: HTTP basic on everything except health + OAuth callback + telegram relay
 const PASS = process.env.DASHBOARD_PASSWORD;
 app.use((req, res, next) => {
   if (!PASS || req.path === '/health' || req.path === '/healthz' || req.path === '/oauth/etsy/callback' || req.path === '/manifest.webmanifest' || req.path === '/sw.js') return next();
   if (req.path === '/telegram/command' && req.get('x-relay-secret') === PASS) return next();
+  if (req.path.startsWith('/d/')) return next();                 // signed one-tap decision links (checked in the route)
+  if (req.path.startsWith('/api/ingest/')) return next();        // PC radar (checked with the ingest key in the route)
   const [, b64] = (req.get('authorization') || '').split(' ');
   const [, pw] = Buffer.from(b64 || '', 'base64').toString().split(':');
   if (pw && crypto.timingSafeEqual(crypto.createHash('sha256').update(pw).digest(), crypto.createHash('sha256').update(PASS).digest())) return next();
@@ -170,6 +175,82 @@ app.post('/api/demo', wrap(async (req, res) => { const { seedDemo } = await impo
 app.post('/api/demo/clear', wrap(async (req, res) => { const { clearAll } = await import('./demo/seed.js'); await clearAll(); res.json({ ok: true }); }));
 app.post('/telegram/command', wrap(async (req, res) => res.json({ reply: await handleCommand(req.body.text) })));
 
+
+// ---------- phase 2: signal engine
+const ingestAuth = (req, res, next) => {
+  const want = ingestKey(), got = String(req.get('x-ingest-key') || '');
+  if (!want || got.length !== want.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want))) return res.status(401).json({ error: 'bad ingest key' });
+  next();
+};
+app.post('/api/ingest/radar', ingestAuth, wrap(async (req, res) => {
+  const r = await ingestRadar(req.body, req.body.origin || 'radar');
+  if (req.query.enrich === '1') r.enrich = await enrich({ limit: 40 }); // PC waits so it can score with fresh Etsy data
+  res.json(r);
+}));
+app.get('/api/ingest/unscored', ingestAuth, wrap(async (req, res) => {
+  const list = await loadForScoring({ limit: Number(req.query.limit || 30) });
+  const batches = [];
+  for (let i = 0; i < list.length; i += 10) batches.push({ ids: list.slice(i, i + 10).map(o => o.id), prompt: scoringPrompt(list.slice(i, i + 10)) });
+  res.json({ count: list.length, batches });
+}));
+app.post('/api/ingest/scores', ingestAuth, wrap(async (req, res) => res.json({ applied: await applyScores(req.body.results || [], String(req.body.scorer || 'local').slice(0, 60)) })));
+app.post('/api/ingest/done', ingestAuth, wrap(async (req, res) => {
+  await logAction('radar', 'radar_done', req.body || {});
+  // The home PC run (Amazon/Google + local LLM) sends the cards. A cloud radar run only feeds signals;
+  // the 9am fallback covers mornings when the PC is off.
+  if (req.body?.origin === 'cloud' && !req.body?.scored_local) return res.json({ sent: 0, skipped: 'cloud run: waiting for the PC run or the fallback hour' });
+  res.json(await finishMorning(send));
+}));
+
+// one-tap decisions from Telegram cards
+app.get('/d/:id/:verdict', wrap(async (req, res) => {
+  const { id, verdict } = req.params;
+  const sig = String(req.query.s || '');
+  const want = decisionSig(Number(id), verdict);
+  if (sig.length !== want.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return res.status(403).send('Link not valid.');
+  const o = await decide(Number(id), verdict);
+  const label = { go: '✅ GO: design brief created', watch: '👀 Watching', kill: '🗑 Killed' }[verdict];
+  res.send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:18px system-ui;background:#12140f;color:#e9ecdf;display:grid;place-items:center;height:90vh;text-align:center">
+    <div><div style="font-size:42px">${label.split(' ')[0]}</div><p><b>${esc(o.keyword)}</b></p><p>${esc(label.slice(2))}</p><p style="color:#9aa18b;font-size:14px">You can close this tab.</p></div>`);
+}));
+
+app.get('/api/opportunities', wrap(async (req, res) => {
+  const st = String(req.query.status || 'open');
+  const where = st === 'open' ? `status IN ('new','watch','go')` : `status = $1`;
+  const list = await rows(`SELECT o.*, (SELECT count(*) FROM pain_points p WHERE p.opportunity_id=o.id) AS pain_count
+                           FROM opportunities o WHERE ${where} ORDER BY (status='go') DESC, score DESC NULLS LAST, updated_at DESC LIMIT 300`, st === 'open' ? [] : [st]);
+  res.json(list);
+}));
+app.get('/api/opportunities/:id', wrap(async (req, res) => {
+  const o = await one('SELECT * FROM opportunities WHERE id=$1', [req.params.id]);
+  if (!o) return res.status(404).json({ error: 'not found' });
+  o.pains = await rows('SELECT * FROM pain_points WHERE opportunity_id=$1 ORDER BY frequency DESC, id', [o.id]);
+  o.signals = await rows(`SELECT source, metric, value, url, seen_at FROM signals WHERE entity=$1 ORDER BY seen_at DESC LIMIT 50`, [o.keyword]);
+  o.brief = await one('SELECT * FROM briefs WHERE opportunity_id=$1', [o.id]);
+  res.json(o);
+}));
+app.post('/api/opportunities/:id/decide', wrap(async (req, res) => res.json(await decide(Number(req.params.id), req.body.verdict))));
+app.post('/api/opportunities', wrap(async (req, res) => {
+  const { upsertOpportunity } = await import('./opps/index.js');
+  const o = await upsertOpportunity({ keyword: req.body.keyword, idea: req.body.idea, source: 'manual', features: {} });
+  if (o) await enrich({ ids: [o.id] });
+  res.json(o);
+}));
+app.post('/api/scouts/run', wrap(async (req, res) => { runScouts().catch(e => console.error(e)); res.json({ started: true }); }));
+app.post('/api/opportunities/digest', wrap(async (req, res) => res.json(await sendDigest(send, { force: true }))));
+app.get('/api/competitors', wrap(async (req, res) => res.json(await rows(`
+  SELECT c.*, s.sold_total, s.active_count, s.date AS snap_date,
+         (SELECT round((s.sold_total - p.sold_total)::numeric / GREATEST(1, s.date - p.date), 1) FROM competitor_snapshots p
+           WHERE p.shop_id=c.shop_id AND p.date <= s.date - 7 ORDER BY p.date DESC LIMIT 1) AS sales_per_day_7d
+  FROM competitor_shops c LEFT JOIN LATERAL (SELECT * FROM competitor_snapshots x WHERE x.shop_id=c.shop_id ORDER BY date DESC LIMIT 1) s ON true
+  ORDER BY c.active DESC, c.shop_name`))));
+app.post('/api/competitors', wrap(async (req, res) => res.json(await addCompetitor(String(req.body.shop || '').trim()))));
+app.delete('/api/competitors/:id', wrap(async (req, res) => { await q('UPDATE competitor_shops SET active=false WHERE shop_id=$1', [req.params.id]); res.json({ ok: true }); }));
+app.get('/api/requests/clusters', wrap(async (req, res) => res.json(await rows(`
+  SELECT c.*, (SELECT json_agg(r.text ORDER BY r.id DESC) FROM (SELECT text, id FROM custom_requests WHERE cluster_id=c.id ORDER BY id DESC LIMIT 5) r) AS examples
+  FROM request_clusters c ORDER BY size DESC, id LIMIT 100`))));
+app.get('/api/ingest/key-check', wrap(async (req, res) => res.json({ configured: Boolean(ingestKey()) })));
+
 app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['html'] }));
 
 // ---------- background schedules
@@ -199,6 +280,12 @@ async function tick() {
     if (connected && now.getMinutes() % 30 === 0) await runImport('quick');
     // 2:00 nightly full import (listings snapshot, 90d orders, ledger fees)
     if (connected && h >= 2 && h < 3) { const k = `import:${day}`; if (await one('INSERT INTO alerts_sent(dedupe_key) VALUES ($1) ON CONFLICT DO NOTHING RETURNING 1', [k])) await runImport('nightly'); }
+    // 3:00 signal engine (competitors, requests, Etsy gaps, review pains, scoring)
+    if (h >= 3 && h < 4 && await one('INSERT INTO alerts_sent(dedupe_key) VALUES ($1) ON CONFLICT DO NOTHING RETURNING 1', [`scouts:${day}`])) {
+      runScouts().catch(e => console.error('scouts', e.message));
+    }
+    // opportunity cards: normally sent when the PC radar reports in; this is the fallback
+    if (h >= (s.digest_fallback_hour ?? 9) && h < 12) await finishMorning(send, { fallback: true }).catch(e => console.error('digest', e.message));
     // 7:00 morning brief
     if (h >= 7 && h < 8) {
       const k = `digest:${day}`;
