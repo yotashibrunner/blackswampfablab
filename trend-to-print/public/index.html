@@ -407,9 +407,10 @@ V.Profit = async () => {
   const cell = (id, k, v) => `<input class="cell" value="${v ?? ''}" onchange="patchSku(${id},'${k}',this.value)">`;
   $('#main').innerHTML = `
     <div class="grid two">
-      <div class="card"><b>Print data from sliced files</b>
+      <div class="card"><b>Print data from files</b>
         <p class="note">Drop Bambu Studio <code>.gcode.3mf</code> (File → Export plate sliced file) or <code>.gcode</code>. Print time, grams, material and parts-per-plate are read automatically and matched to the SKU by file name (name the file after the SKU code for an exact match).</p>
-        <div class="drop" id="drop">Drop sliced files here or <label style="color:var(--acc);cursor:pointer"><input type="file" id="file" multiple accept=".3mf,.gcode" class="hide">browse</label></div>
+        <p class="note">Or drop a plain <code>.stl</code>/<code>.3mf</code> for an instant grams + time estimate. You don't have to: the PC finds your STLs and sliced files where they are and fills SKUs that have no numbers (see "Models on your PC" below).</p>
+        <div class="drop" id="drop">Drop files here or <label style="color:var(--acc);cursor:pointer"><input type="file" id="file" multiple accept=".3mf,.gcode,.stl" class="hide">browse</label></div>
         <div id="dropOut" class="note" style="margin-top:8px"></div></div>
       <div class="card"><b>How profit is counted</b>
         <p class="note">Net revenue (item + shipping charged − discounts − Etsy transaction, processing, listing and offsite-ad fees − label cost) minus filament (grams × $/g × waste), electricity (print hours × farm avg watts × $/kWh), packaging and per-unit hardware, divided by print hours. Fees come from your Etsy payment ledger where available, otherwise from published rates. SKUs with fewer than 3 sales use expected unit economics at list price.</p>
@@ -425,10 +426,22 @@ V.Profit = async () => {
         <td class="n">${cell(r.sku_id, 'print_minutes', r.print_minutes)}</td><td class="n">${cell(r.sku_id, 'grams', r.grams)}</td>
         <td class="n">${cell(r.sku_id, 'units_per_plate', s.units_per_plate)}</td><td class="n">${cell(r.sku_id, 'extra_cost', s.extra_cost)}</td><td class="n">${cell(r.sku_id, 'shelf_qty', s.shelf_qty)}</td>
         <td><input type="checkbox" ${s.evergreen ? 'checked' : ''} onchange="api('/api/products/${r.product_id}/evergreen',{method:'POST',body:{evergreen:this.checked}}).then(()=>toast('Saved'))"></td></tr>`; }).join('') || '<tr><td colspan=14 class="empty">No SKUs yet. Connect Etsy or load the demo shop.</td></tr>'}
-    </table></div>`;
+    </table></div>
+    <h2>Models on your PC <small id="calib"></small></h2><div id="models" class="note">Loading…</div>`;
+  api('/api/models').then(({ calibration: c, models }) => {
+    $('#calib').textContent = c.samples ? `time & grams calibrated from ${c.samples} sliced file${c.samples > 1 ? 's' : ''} (typical error ±${Math.round(c.time_err * 100)}% time, ±${Math.round(c.grams_err * 100)}% g)` : 'estimates are rough until the PC finds 3 sliced .gcode.3mf files';
+    $('#models').innerHTML = models.length ? `<div class="tablewrap"><table><tr><th>File</th><th>Folder</th><th class="n">Size mm</th><th class="n">g</th><th class="n">Time</th><th>Basis</th><th>SKU</th></tr>${models.map(m => `<tr><td>${esc(m.name)}</td><td class="note">${esc(String(m.path || '').split(/[\\/]/).slice(-3, -1).join('/'))}</td><td class="n">${m.metrics?.bbox_mm?.map(Math.round).join('×') || ''}</td>
+      <td class="n">${m.sliced ? m.sliced.grams.toFixed(1) : m.estimate?.grams ?? '—'}</td><td class="n">${m.sliced ? hm(m.sliced.seconds / 60) : m.estimate ? hm(m.estimate.minutes) : '—'}</td><td>${m.sliced ? 'Bambu' : m.estimate?.confidence || ''}</td><td>${esc((m.sku_codes || []).join(', ')) || '<span class="note">no match</span>'}</td></tr>`).join('')}</table></div>`
+      : 'None yet. The PC scans Documents, Downloads, Desktop and your scan exports every 2 hours (set MODEL_DIRS in the radar .env to change).';
+  }).catch(() => {});
   const drop = $('#drop'), out = $('#dropOut');
-  const upload = async files => { for (const f of files) { const r = await fetch(`/api/slicer?name=${encodeURIComponent(f.name)}`, { method: 'POST', body: await f.arrayBuffer() }).then(r => r.json());
-    out.innerHTML += `<div>${r.ok ? '✅' : '⚠️'} ${esc(f.name)}: ${r.ok ? `${esc(r.sku)} → ${r.print_minutes} min, ${r.grams} g/unit, ${r.units_per_plate}/plate` : esc(r.reason || r.error)}</div>`; } toast('Print data updated'); };
+  const estLine = (name, e) => `<div>📐 ${esc(name)}: ~${e.estimate.grams} g · ~${hm(e.estimate.minutes)} · filament ${money(e.estimate.grams * (window._filKg || 20) / 1000)} <span class="note">(${e.estimate.confidence}, ±${e.estimate.range_pct.grams}% g / ±${e.estimate.range_pct.minutes}% time · ${e.metrics.bbox_mm.join('×')} mm)</span></div>`;
+  const upload = async files => { for (const f of files) {
+    const buf = await f.arrayBuffer();
+    if (/\.stl$/i.test(f.name)) { const e = await fetch(`/api/estimate?name=${encodeURIComponent(f.name)}`, { method: 'POST', body: buf }).then(r => r.json()); out.innerHTML += e.error ? `<div>⚠️ ${esc(f.name)}: ${esc(e.error)}</div>` : estLine(f.name, e); continue; }
+    const r = await fetch(`/api/slicer?name=${encodeURIComponent(f.name)}`, { method: 'POST', body: buf }).then(r => r.json());
+    if (!r.ok && /\.3mf$/i.test(f.name) && /no print time/.test(r.reason || '')) { const e = await fetch(`/api/estimate?name=${encodeURIComponent(f.name)}`, { method: 'POST', body: buf }).then(r => r.json()); if (!e.error) { out.innerHTML += estLine(f.name, e); continue; } }
+    out.innerHTML += `<div>${r.ok ? '✅' : '⚠️'} ${esc(f.name)}: ${r.ok ? `${esc(r.sku)} → ${r.print_minutes} min, ${r.grams} g/unit, ${r.units_per_plate}/plate` : esc(r.reason || r.error)}</div>`; } toast('Done'); };
   drop.ondragover = e => { e.preventDefault(); drop.classList.add('on'); };
   drop.ondragleave = () => drop.classList.remove('on');
   drop.ondrop = e => { e.preventDefault(); drop.classList.remove('on'); upload([...e.dataTransfer.files]); };
