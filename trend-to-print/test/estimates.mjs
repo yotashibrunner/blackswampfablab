@@ -85,10 +85,12 @@ try {
   const o = (await db.query(`INSERT INTO opportunities(keyword,name,status) VALUES ('rav4 cup','rav4 cup','go') RETURNING id`)).rows[0].id;
   const b = (await db.query(`INSERT INTO briefs(opportunity_id, problem, stage) VALUES ($1,'cup','brief') RETURNING id`, [o])).rows[0].id;
   const ING = { 'x-ingest-key': crypto.createHmac('sha256', BOT).update('ttp-ingest-v1').digest('hex'), 'content-type': 'application/json' };
-  const res = await fetch(`${base}/api/ingest/briefs/${b}/result`, { method: 'POST', headers: ING, body: JSON.stringify({ ok: true, scad: 'x', stl_b64: fx('cup.stl').toString('base64'), brief: { product_name: 'Cup Insert', material: 'PLA', est_print_hours: 9, est_grams: 400 } }) });
+  const res = await fetch(`${base}/api/ingest/briefs/${b}/result`, { method: 'POST', headers: ING, body: JSON.stringify({ ok: true, scad: 'x', stl_b64: fx('cup.stl').toString('base64'), brief: { product_name: 'Cup Insert', material: 'PLA', est_print_hours: 9, est_grams: 400 }, route: 'sculpt', concept_b64: Buffer.from('concept-png').toString('base64') }) });
   assert.equal(res.status, 200, await res.text());
   const proto = (await db.query(`SELECT s.print_minutes::float m, s.grams::float g, s.data_source FROM skus s JOIN briefs b ON b.sku_id=s.id WHERE b.id=$1`, [b])).rows[0];
-  assert.equal(proto.data_source, 'estimate'); assert.ok(proto.g < 80 && proto.m < 300, JSON.stringify(proto));
+  assert.equal(proto.data_source, 'estimate');
+  const br = (await db.query(`SELECT concept_png, design FROM briefs WHERE id=$1`, [b])).rows[0];
+  assert.equal(br.concept_png.toString(), 'concept-png'); assert.equal(br.design.route, 'sculpt'); assert.ok(proto.g < 80 && proto.m < 300, JSON.stringify(proto));
   console.log('ESTIMATE CHECKS PASSED', JSON.stringify({ calibration: cal, bin, proto }));
 } finally {
   srv.kill(); await db.end(); fs.rmSync(root, { recursive: true, force: true });

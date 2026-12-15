@@ -88,7 +88,7 @@ export async function acceptDesign(id, r) {
     await c.query(`UPDATE briefs SET spec=$2, design=$3, stl=$4, scad=$5, preview_png=$6, product_id=$7, sku_id=$8, shot_list=$9,
                      stage='printing', stage_at = stage_at || jsonb_build_object('designed', now(), 'printing', now()), updated_at=now()
                    WHERE id=$1`,
-      [id, JSON.stringify(spec), JSON.stringify({ scores: r.scores || null, size: r.size || null, issues: r.issues || null, base: r.base || null, file: r.file || null }),
+      [id, JSON.stringify(spec), JSON.stringify({ scores: r.scores || null, size: r.size || null, issues: r.issues || null, base: r.base || null, file: r.file || null, route: r.route || 'cad', print_report: r.print_report || null }),
        stl, r.scad || null, png, productId, skuId, JSON.stringify(shotList(spec))]);
     await c.query(`INSERT INTO action_log(actor, action, detail) VALUES ('product','design_accepted',$1)`, [{ id, product: name, job }]);
     return { productId, skuId, job, name };
