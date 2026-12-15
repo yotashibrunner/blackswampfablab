@@ -409,6 +409,12 @@ app.post('/api/estimate', express.raw({ type: '*/*', limit: '200mb' }), wrap(asy
   try { res.json(await estimateBuffer(req.body, String(req.query.name || 'model.stl'), String(req.query.material || 'PLA'))); }
   catch (e) { res.status(400).json({ error: e.message }); }
 }));
+app.post('/api/models/:id/link', wrap(async (req, res) => {
+  const { linkModel } = await import('./estimate/index.js');
+  try { res.json(await linkModel(Number(req.params.id), Number(req.body.product_id))); } catch (e) { res.status(400).json({ error: e.message }); }
+}));
+app.post('/api/models/rematch', wrap(async (req, res) => { const { rematchModels } = await import('./estimate/index.js'); res.json(await rematchModels()); }));
+app.get('/api/products-lite', wrap(async (req, res) => res.json(await rows(`SELECT p.id, p.name FROM products p WHERE EXISTS (SELECT 1 FROM skus s WHERE s.product_id=p.id AND s.active AND NOT s.digital) ORDER BY p.name`))));
 app.get('/api/models', wrap(async (req, res) => {
   const { getCalib, estimate } = await import('./estimate/index.js');
   const calib = await getCalib();
@@ -552,6 +558,7 @@ ${p.views} views, ${p.orders} orders in 30 days. Try $${p.to} (now $${p.from}), 
       for (const pm of await runPostmortems().catch(e => (console.error('postmortems', e.message), [])))
         await send(`📓 <b>${pm.checkpoint}-day post-mortem</b>: ${esc(pm.name)}\n${esc(pm.lessons)}`);
       for (const e of await proposeExits().catch(e => (console.error('exits', e.message), []))) { const c = exitCard(e); await send(c.text, { buttons: c.buttons }); }
+      await import('./estimate/index.js').then(m => m.rematchModels()).then(r => r.matched.length && logAction('estimator', 'models_rematched', { matched: r.matched.length, filled: r.filled.length })).catch(e => console.error('rematch', e.message));
       for (const o of await proposeDigital().catch(e => (console.error('digital', e.message), []))) { const c = offerCard(o); await send(c.text, { buttons: c.buttons }); }
     }
     // 48h promise: nudge once per stage when a GO product is within 12h of (or past) its deadline
@@ -586,4 +593,6 @@ await seedDefaults();
 if (!(await one('SELECT 1 FROM printers LIMIT 1'))) await loadFarm();
 app.listen(port, () => console.log(`Trend-to-Print on :${port}`));
 setInterval(tick, 60_000);
+// once after each deploy: re-match stored model files with the current matcher and links
+setTimeout(() => import('./estimate/index.js').then(m => m.rematchModels()).then(r => r.matched.length && console.log(`[models] re-matched ${r.matched.length} of ${r.checked}`)).catch(e => console.error('rematch', e.message)), 90_000);
 startPolling(handleCommand);

@@ -6,6 +6,8 @@ import { q, one, rows, logAction } from '../db.js';
 import { measureFile } from './mesh.js';
 import { matchSku } from '../ingest/slicer.js';
 
+const nameNorm = n => String(n || '').toLowerCase().replace(/\.gcode|\.3mf|\.stl/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
 export const DENSITY = { PLA: 1.24, PETG: 1.27, ABS: 1.04, ASA: 1.07, TPU: 1.21, PC: 1.2, PA: 1.14 };
 export const BASE = { shell_mm: 0.86, infill: 0.155, time: [-4.79, 2.612, 0.276, 0.324], speed: 0.45 }; // speed: Bambu vs the fit profile, before calibration
 
@@ -78,22 +80,52 @@ export async function ingestModels(list) {
   const calib = await getCalib();
   // match + fill, newest files first so the latest version of a part wins
   for (const md of await rows(`SELECT * FROM models WHERE seen_at > now() - interval '10 minutes' ORDER BY mtime DESC NULLS LAST`)) {
-    const { skus } = await matchSku(md.name.replace(/\.(gcode\.)?3mf$|\.stl$/i, ''));
-    if (!skus.length) continue;
-    await q(`UPDATE models SET sku_ids=$2 WHERE id=$1`, [md.id, skus.map(s => s.id)]);
+    const { skus, best } = await matchSku(md.name.replace(/\.(gcode\.)?3mf$|\.stl$/i, ''));
+    if (!skus.length) { out.unmatched = (out.unmatched || 0) + 1; continue; }
     out.matched.push(md.name);
-    let per, source;
-    if (md.sliced?.seconds) {
-      const n = Math.max(1, Number(md.sliced.objects) || 1);
-      per = { minutes: Math.round(md.sliced.seconds / 60 / n * 10) / 10, grams: Math.round(md.sliced.grams / n * 10) / 10, units: n }; source = 'slicer';
-    } else {
-      const mat = (await one(`SELECT material FROM skus WHERE id=$1`, [skus[0].id]))?.material;
-      const e = estimate(md.metrics, { material: mat, calib }); per = { minutes: e.minutes, grams: e.grams }; source = 'estimate';
-    }
-    const filled = await applyToSkus(skus, per, source);
-    if (filled.length) { out.filled.push(...filled); await logAction('estimator', 'sku_print_data', { file: md.name, source, ...per, skus: filled }); }
+    out.filled.push(...await applyModel(md, skus, calib));
   }
   return out;
+}
+
+async function applyModel(md, skus, calib) {
+  await q(`UPDATE models SET sku_ids=$2 WHERE id=$1`, [md.id, skus.map(s => s.id)]);
+  let per, source;
+  if (md.sliced?.seconds) {
+    const n = Math.max(1, Number(md.sliced.objects) || 1);
+    per = { minutes: Math.round(md.sliced.seconds / 60 / n * 10) / 10, grams: Math.round(md.sliced.grams / n * 10) / 10, units: n }; source = 'slicer';
+  } else {
+    const mat = (await one(`SELECT material FROM skus WHERE id=$1`, [skus[0].id]))?.material;
+    const e = estimate(md.metrics, { material: mat, calib }); per = { minutes: e.minutes, grams: e.grams }; source = 'estimate';
+  }
+  const filled = await applyToSkus(skus, per, source);
+  if (filled.length) await logAction('estimator', 'sku_print_data', { file: md.name, source, ...per, skus: filled });
+  return filled;
+}
+
+/** Try again on every stored file that has no SKU yet (new listings, smarter matching, links Eric made). */
+export async function rematchModels() {
+  const calib = await getCalib(), out = { checked: 0, matched: [], filled: [] };
+  for (const md of await rows(`SELECT * FROM models WHERE sku_ids IS NULL OR cardinality(sku_ids)=0 ORDER BY mtime DESC NULLS LAST LIMIT 2000`)) {
+    out.checked++;
+    const { skus } = await matchSku(md.name.replace(/\.(gcode\.)?3mf$|\.stl$/i, ''));
+    if (!skus.length) continue;
+    out.matched.push(md.name);
+    out.filled.push(...await applyModel(md, skus, calib));
+  }
+  return out;
+}
+
+/** Eric links a file to a product once; same-named files match automatically after that. */
+export async function linkModel(modelId, productId) {
+  const md = await one(`SELECT * FROM models WHERE id=$1`, [modelId]);
+  if (!md) throw new Error('model not found');
+  const skus = await rows(`SELECT id, sku_code FROM skus WHERE product_id=$1 AND active AND NOT digital`, [productId]);
+  if (!skus.length) throw new Error('that product has no active printed SKU');
+  await q(`INSERT INTO model_aliases(name_norm, product_id) VALUES ($1,$2) ON CONFLICT (name_norm) DO UPDATE SET product_id=EXCLUDED.product_id`, [nameNorm(md.name.replace(/\.(gcode\.)?3mf$|\.stl$/i, '')), productId]);
+  const filled = await applyModel(md, skus, await getCalib());
+  await logAction('eric', 'model_linked', { model: md.name, product: productId, filled });
+  return { linked: md.name, skus: skus.map(s => s.sku_code), filled };
 }
 
 /** One-off estimate for an uploaded STL/3MF (dashboard, quotes). */
