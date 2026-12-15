@@ -32,7 +32,7 @@ import { insertCardPdf } from './launch/insert.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-app.use(express.json({ limit: '40mb' })); // STL uploads from the PC radar
+app.use(express.json({ limit: '120mb' })); // STL uploads from the PC radar (sculpted meshes run larger)
 
 // ---------- auth: HTTP basic on everything except health + OAuth callback + telegram relay
 const PASS = process.env.DASHBOARD_PASSWORD;
@@ -267,11 +267,14 @@ app.get('/api/ingest/briefs/pending', ingestAuth, wrap(async (req, res) => res.j
 app.post('/api/ingest/briefs/:id/result', ingestAuth, wrap(async (req, res) => {
   const id = Number(req.params.id);
   const r = await acceptDesign(id, req.body || {});
+  if (!r.rejected && req.body?.concept_b64) await q(`UPDATE briefs SET concept_png=$2 WHERE id=$1`, [id, Buffer.from(req.body.concept_b64, 'base64')]);
   const b = await one(`SELECT b.*, o.keyword FROM briefs b JOIN opportunities o ON o.id=b.opportunity_id WHERE b.id=$1`, [id]);
   if (r.rejected) await send(`🚫 <b>${esc(b.keyword)}</b>: no design. ${esc(b.reject_reason)}\nReopen it from the Pipeline tab if you disagree.`);
   else {
     const sc = b.design?.scores;
-    const cap = `🛠 <b>Design ready: ${esc(r.name)}</b>${sc ? ` · score ${sc.overall}/10` : ''}${b.design?.size ? ` · ${b.design.size.join('×')} mm` : ''}\n` +
+    const route = req.body?.route === 'sculpt' ? ' · sculpted (ComfyUI)' : '';
+    if (b.concept_png) await sendPhoto(b.concept_png, `🎨 Concept for ${esc(r.name)}`).catch(() => {});
+    const cap = `🛠 <b>Design ready: ${esc(r.name)}</b>${sc ? ` · score ${sc.overall}/10` : ''}${b.design?.size ? ` · ${b.design.size.join('×')} mm` : ''}${route}\n` +
       `${b.spec?.est_print_hours ? `~${b.spec.est_print_hours}h · ${b.spec.est_grams}g · ` : ''}${b.spec?.price_usd ? `$${b.spec.price_usd}` : ''}\n` +
       `Prototype queued (job #${r.job}). ${hoursLeft(b)}h left on the 48h clock.`;
     const buttons = [[{ text: '⬇️ STL', url: `${publicUrl()}/b/${id}/stl?s=${briefSig(id, 'stl')}` }, { text: '🖨 Printed', url: briefUrl(id, 'printed') }]];
