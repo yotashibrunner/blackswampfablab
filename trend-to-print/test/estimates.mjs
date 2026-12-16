@@ -21,7 +21,7 @@ const ENV = { PORT: String(port), DASHBOARD_PASSWORD: PW, TELEGRAM_BOT_TOKEN: BO
 const srv = spawn(process.execPath, ['src/server.js'], { cwd: new URL('..', import.meta.url).pathname, env: { ...process.env, ...ENV } });
 let log = ''; srv.stdout.on('data', d => log += d); srv.stderr.on('data', d => log += d);
 for (let i = 0; i < 50 && !log.includes('Trend-to-Print on'); i++) await sleep(200);
-await db.query(`TRUNCATE models, briefs, opportunities, print_jobs, listing_skus, listings, skus, products RESTART IDENTITY CASCADE; DELETE FROM settings WHERE key='estimate_calibration'; DELETE FROM action_log`);
+await db.query(`TRUNCATE model_aliases, models, briefs, opportunities, print_jobs, listing_skus, listings, skus, products RESTART IDENTITY CASCADE; DELETE FROM settings WHERE key='estimate_calibration'; DELETE FROM action_log`);
 
 // SKUs: one with no data, one Eric typed by hand, one to be set by a sliced file
 const prod = async (name, code, src, min = null, g = null) => { const p = (await db.query(`INSERT INTO products(name,status) VALUES ($1,'active') RETURNING id`, [name])).rows[0].id;
@@ -80,6 +80,28 @@ try {
   assert.equal(one.estimate.confidence, 'calibrated'); assert.ok(one.estimate.grams > 3.5 && one.estimate.grams < 5);
   assert.equal((await fetch(`${base}/api/estimate?name=x.stl`, { method: 'POST', headers: { ...AUTH, 'content-type': 'application/octet-stream' }, body: Buffer.from('nope') })).status, 400);
   assert.equal((await fetch(`${base}/api/ingest/models`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"models":[]}' })).status, 401);
+
+  // unmatched file -> one-tap link -> remembered; rematch picks up files once a listing exists
+  fs.writeFileSync(path.join(docs, 'LF_MIRROR_TRIM_tweeter_v16.stl'), fx('cube20.stl'));
+  { const b = Buffer.from(fx('bin1.stl')); b.write('hex bit holder (own file)', 0); fs.writeFileSync(path.join(docs, 'hex bit holder deluxe.stl'), b); } // same shape, different file
+  await syncModels();
+  const lm = (await fetch(`${base}/api/models`, { headers: AUTH }).then(r => r.json())).models;
+  const mirror = lm.find(m => m.name === 'LF_MIRROR_TRIM_tweeter_v16.stl');
+  assert.equal(mirror.sku_codes, null, 'not guessed');
+  await prod('Corner Trim Panel', 'TRIM-1', 'unset');
+  const tp = (await db.query(`SELECT id FROM products WHERE name='Corner Trim Panel'`)).rows[0].id;
+  const prods = await fetch(`${base}/api/products-lite`, { headers: AUTH }).then(r => r.json());
+  assert.ok(prods.some(p => p.id === tp));
+  const lk = await fetch(`${base}/api/models/${mirror.id}/link`, { method: 'POST', headers: { ...AUTH, 'content-type': 'application/json' }, body: JSON.stringify({ product_id: tp }) }).then(r => r.json());
+  assert.deepEqual(lk.skus, ['TRIM-1']); assert.deepEqual(lk.filled, ['TRIM-1']);
+  assert.equal((await sku('TRIM-1')).data_source, 'estimate');
+  // same name again (new version of the file) matches through the remembered link
+  fs.writeFileSync(path.join(docs, 'LF_MIRROR_TRIM_tweeter_v16.stl'), fx('cup.stl'));
+  const again = await syncModels(); assert.ok(again.matched >= 1, JSON.stringify(again));
+  // a listing created later: rematch finds the old file
+  await prod('Hex Bit Holder Deluxe Organizer', 'HEX-1', 'unset');
+  const rm = await fetch(`${base}/api/models/rematch`, { method: 'POST', headers: { ...AUTH, 'content-type': 'application/json' }, body: '{}' }).then(r => r.json());
+  assert.ok(rm.matched.includes('hex bit holder deluxe.stl'), JSON.stringify(rm)); assert.equal((await sku('HEX-1')).data_source, 'estimate');
 
   // brief design: prototype SKU measured from the STL, not the designer's guess
   const o = (await db.query(`INSERT INTO opportunities(keyword,name,status) VALUES ('rav4 cup','rav4 cup','go') RETURNING id`)).rows[0].id;

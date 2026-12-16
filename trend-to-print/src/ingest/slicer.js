@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
-import { rows, q, logAction } from '../db.js';
+import { rows, q, one, logAction } from '../db.js';
 
 function parseDuration(s) {
   // "1d 2h 3m 4s" | "2h 3m" | "45m 10s"
@@ -61,23 +61,55 @@ export function parseSlicedFile(file) {
   return [{ index: 1, ...parseGcodeHeader(buf.toString('utf8')), objects: 1, object_names: [] }];
 }
 
-const norm = s => String(s || '').toLowerCase().replace(/\.gcode|\.3mf|\.gcode\.3mf/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const norm = s => String(s || '').toLowerCase().replace(/\.gcode|\.3mf|\.stl/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+// file-name noise that says nothing about which product it is
+const NOISE = new Set(['stl', 'print', 'printed', 'final', 'copy', 'new', 'old', 'rev', 'the', 'for', 'and', 'with', 'plate', 'model', 'part', 'test', 'fixed', 'smooth']);
+/** Pure (tested): product words from a file name or title, with plurals folded and adjacent pairs joined (cup holder = cupholder). */
+export function tokens(s) {
+  const raw = String(s || '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/\.(gcode\.3mf|3mf|stl|gcode|obj)$/g, '')
+    .split(/[^a-z0-9]+/).filter(Boolean)
+    .filter(w => !NOISE.has(w) && !/^v\d+$/.test(w) && !/^\d{1,2}$/.test(w) && !/^\d+(mm|in)$/.test(w))
+    .map(w => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
+  const set = new Set(raw.filter(w => w.length > 2 || /^\d{4}$/.test(w)));
+  for (let i = 0; i + 1 < raw.length; i++) set.add(raw[i] + raw[i + 1]);
+  return set;
+}
+
+// vehicle/fitment words say which vehicle, not which product: they only count alongside a product word
+const FITMENT = new Set(['toyota', 'rav4', 'rav', 'tacoma', '4runner', 'mr2', 'tundra', 'gen', 'honda', 'ford', 'jeep', 'chevy', 'dodge', 'nissan', 'subaru', 'truck', 'car', 'door', 'dr', 'front', 'rear', 'left', 'right', 'lh', 'rh', 'lf', 'rf', 'driver', 'passenger', 'xa10']);
+const isContext = w => /^\d{4}$/.test(w) || FITMENT.has(w) || [...FITMENT].some(f => w.startsWith(f) && FITMENT.has(w.slice(f.length))) || /^\d{4}(toyota|rav4|rav)$/.test(w);
+
+/** Pure (tested): share of the file's product words found in a product title (0-1) and how many hits. */
+export function matchScore(fileTokens, nameTokens) {
+  const ident = [...fileTokens].filter(w => !isContext(w));
+  const identHits = ident.filter(w => nameTokens.has(w));
+  const ctxHits = [...fileTokens].filter(w => isContext(w) && nameTokens.has(w));
+  // the file's own product words (pair tokens like "rearcupholder" are matching aids, not extra words)
+  const singleWords = ident.filter(w => ![...fileTokens].some(a => a !== w && w.startsWith(a) && fileTokens.has(w.slice(a.length))));
+  if (!identHits.length) return { score: 0, hits: 0 };
+  const covered = singleWords.filter(w => nameTokens.has(w) || identHits.some(h => h.includes(w))).length;
+  return { score: covered / Math.max(1, Math.min(singleWords.length, 6)), hits: identHits.length + ctxHits.length };
+}
 
 export async function matchSku(fileBase) {
-  const all = await rows(`SELECT s.id, s.sku_code, s.variant, s.product_id, p.name FROM skus s LEFT JOIN products p ON p.id=s.product_id WHERE s.active`);
+  const all = await rows(`SELECT s.id, s.sku_code, s.variant, s.product_id, p.name FROM skus s LEFT JOIN products p ON p.id=s.product_id WHERE s.active AND NOT s.digital`);
   const b = norm(fileBase);
   const exact = all.filter(s => norm(s.sku_code) === b);
   if (exact.length) return { skus: exact, confidence: 1 };
-  const words = new Set(b.split(' ').filter(w => w.length > 2));
+  // a link Eric made once for this file name
+  const alias = await one(`SELECT product_id FROM model_aliases WHERE name_norm=$1`, [b]).catch(() => null);
+  if (alias) { const sk = all.filter(s => s.product_id === alias.product_id); if (sk.length) return { skus: sk, confidence: 1, alias: true }; }
+  const ft = tokens(fileBase);
   const scored = all.map(s => {
-    const nameW = new Set(norm(s.name).split(' ').filter(w => w.length > 2));
-    const varW = new Set(norm(s.variant).split(' ').filter(w => w.length > 2 && w !== 'default'));
-    const hitName = [...words].filter(w => nameW.has(w)).length;
-    const hitVar = [...words].filter(w => varW.has(w)).length;
-    return { s, score: hitName / Math.max(1, Math.min(words.size, nameW.size)), hitVar };
-  }).sort((a, b) => b.score - a.score || b.hitVar - a.hitVar);
+    const m = matchScore(ft, tokens(s.name));
+    const varW = tokens(s.variant); varW.delete('default');
+    return { s, score: m.score, hits: m.hits, hitVar: [...ft].filter(w => varW.has(w)).length };
+  }).sort((a, b) => b.score - a.score || b.hits - a.hits || b.hitVar - a.hitVar);
   const top = scored[0];
-  if (!top || top.score < 0.6) return { skus: [], confidence: top?.score ?? 0, best: top?.s };
+  // confident: covers most of the file's words with 2+ real words, and clearly beats the next product
+  const next = scored.find(x => x.s.product_id !== top?.s.product_id);
+  if (!top || top.score < 0.6 || top.hits < 2 || (next && next.score >= top.score && next.hits >= top.hits)) return { skus: [], confidence: top?.score ?? 0, best: top?.s };
   // Same part in different colors shares geometry: apply to every variant of the product,
   // unless the file name names a specific variant.
   const sameProduct = scored.filter(x => x.s.product_id === top.s.product_id && x.score === top.score);

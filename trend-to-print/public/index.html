@@ -380,6 +380,7 @@ async function exitAct(id, a) {
   if (!confirm(label)) return;
   const r = await api(`/api/exits/${id}/${a}`, { method: 'POST' }); toast(r.result || r.already); render();
 }
+async function linkModel(id, pid) { if (!pid) return; try { const r = await api(`/api/models/${id}/link`, { method: 'POST', body: { product_id: Number(pid) } }); toast(`Linked: ${r.skus.join(', ')}${r.filled.length ? ' (print data filled)' : ''}`); } catch (e) { toast(e.message); } render(); }
 async function clubAct(id, a) { if (!confirm(a === 'send' ? 'Email this to the list now?' : 'Skip this email?')) return; try { toast((await api(`/api/club/${id}/${a}`, { method: 'POST' })).result || 'Done'); } catch (e) { toast(e.message); } render(); }
 async function loadClub() {
   const c = await api('/api/club').catch(() => null), el = $('#clubCard'); if (!el || !c) return;
@@ -458,11 +459,11 @@ V.Profit = async () => {
         <td class="n">${cell(r.sku_id, 'units_per_plate', s.units_per_plate)}</td><td class="n">${cell(r.sku_id, 'extra_cost', s.extra_cost)}</td><td class="n">${cell(r.sku_id, 'shelf_qty', s.shelf_qty)}</td>
         <td><input type="checkbox" ${s.evergreen ? 'checked' : ''} onchange="api('/api/products/${r.product_id}/evergreen',{method:'POST',body:{evergreen:this.checked}}).then(()=>toast('Saved'))"></td></tr>`; }).join('') || '<tr><td colspan=14 class="empty">No SKUs yet. Connect Etsy or load the demo shop.</td></tr>'}
     </table></div>
-    <h2>Models on your PC <small id="calib"></small></h2><div id="models" class="note">Loading…</div>`;
-  api('/api/models').then(({ calibration: c, models }) => {
+    <h2>Models on your PC <small id="calib"></small> <button class="small ghost" onclick="api('/api/models/rematch',{method:'POST',body:{}}).then(r=>{toast(`${r.matched.length} of ${r.checked} unmatched files matched`);render()})">Re-match</button></h2><div id="models" class="note">Loading…</div>`;
+  Promise.all([api('/api/models'), api('/api/products-lite').catch(() => [])]).then(([{ calibration: c, models }, prods]) => { window._prods = prods;
     $('#calib').textContent = c.samples ? `time & grams calibrated from ${c.samples} sliced file${c.samples > 1 ? 's' : ''} (typical error ±${Math.round(c.time_err * 100)}% time, ±${Math.round(c.grams_err * 100)}% g)` : 'estimates are rough until the PC finds 3 sliced .gcode.3mf files';
     $('#models').innerHTML = models.length ? `<div class="tablewrap"><table><tr><th>File</th><th>Folder</th><th class="n">Size mm</th><th class="n">g</th><th class="n">Time</th><th>Basis</th><th>SKU</th></tr>${models.map(m => `<tr><td>${esc(m.name)}</td><td class="note">${esc(String(m.path || '').split(/[\\/]/).slice(-3, -1).join('/'))}</td><td class="n">${m.metrics?.bbox_mm?.map(Math.round).join('×') || ''}</td>
-      <td class="n">${m.sliced ? m.sliced.grams.toFixed(1) : m.estimate?.grams ?? '—'}</td><td class="n">${m.sliced ? hm(m.sliced.seconds / 60) : m.estimate ? hm(m.estimate.minutes) : '—'}</td><td>${m.sliced ? 'Bambu' : m.estimate?.confidence || ''}</td><td>${esc((m.sku_codes || []).join(', ')) || '<span class="note">no match</span>'}</td></tr>`).join('')}</table></div>`
+      <td class="n">${m.sliced ? m.sliced.grams.toFixed(1) : m.estimate?.grams ?? '—'}</td><td class="n">${m.sliced ? hm(m.sliced.seconds / 60) : m.estimate ? hm(m.estimate.minutes) : '—'}</td><td>${m.sliced ? 'Bambu' : m.estimate?.confidence || ''}</td><td>${esc((m.sku_codes || []).join(', ')) || `<select onchange="linkModel(${m.id}, this.value)"><option value="">link to…</option>${(window._prods || []).map(p => `<option value="${p.id}">${esc(p.name.slice(0, 60))}</option>`).join('')}</select>`}</td></tr>`).join('')}</table></div>`
       : 'None yet. The PC scans Documents, Downloads, Desktop and your scan exports every 2 hours (set MODEL_DIRS in the radar .env to change).';
   }).catch(() => {});
   const drop = $('#drop'), out = $('#dropOut');
