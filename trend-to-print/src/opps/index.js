@@ -157,7 +157,7 @@ export async function enrich({ limit = 40, staleDays = 3, ids } = {}) {
 }
 
 // ------------------------------------------------------------------ scoring
-const KEY_W = { google_trend: 0.22, google_rising: 0.22, amazon: 0.2, makerworld: 0.12, thingiverse: 0.1, repeat: 0.1, reddit: 0.15, launch: 0.25, competitor: 0.12, requests: 0.18 };
+const KEY_W = { google_trend: 0.22, google_rising: 0.22, youtube: 0.2, amazon: 0.2, makerworld: 0.12, thingiverse: 0.1, repeat: 0.1, reddit: 0.15, launch: 0.25, competitor: 0.12, requests: 0.18 };
 
 /** Deterministic score so the digest works with no LLM at all. Pure (tested). */
 export function heuristicScore(o, painCount = 0, learned = {}) {
