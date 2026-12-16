@@ -9,6 +9,8 @@ import { detectColor, detectMaterial } from '../lib/colors.js';
 const r2 = n => Math.round(n * 100) / 100;
 const MTO = /personali[sz]|custom (text|name|fit|size)|made to (order|your)|your (text|name|drawer)/i;
 const ts = s => new Date((s || 0) * 1000);
+// Etsy resets created_timestamp on every renewal (auto-renew after a sale or 4 months); the first listing date is original_creation_timestamp.
+export const firstListed = L => { const t = L.original_creation_timestamp || L.created_timestamp; return t ? ts(t) : null; };
 
 // ------------------------------------------------------------------ listings
 export async function upsertEtsyListing(L) {
@@ -23,11 +25,11 @@ export async function upsertEtsyListing(L) {
     if (!productId) {
       const mat = detectMaterial(`${L.title} ${(L.tags || []).join(' ')} ${(L.materials || []).join(' ')}`);
       productId = (await c.query(`INSERT INTO products(name, material, launched_at) VALUES ($1,$2,$3) RETURNING id`,
-        [L.title, mat, L.created_timestamp ? ts(L.created_timestamp) : null])).rows[0].id;
+        [L.title, mat, firstListed(L)])).rows[0].id;
     }
     const lvals = [productId, listingId, L.url || `https://www.etsy.com/listing/${listingId}`, L.title, L.description || null,
       L.tags || [], JSON.stringify(images), images.length, price, L.quantity ?? null, L.views ?? 0, L.num_favorers ?? 0, status,
-      L.created_timestamp ? ts(L.created_timestamp) : null];
+      firstListed(L)];
     lrow = (await c.query(`
       INSERT INTO listings(product_id, channel, external_id, url, title, description, tags, photo_set, photo_count, price, quantity, views, favorites, status, listed_at, updated_at,
                            taxonomy_id, shipping_profile_id, return_policy_id, readiness_state_id)
@@ -35,6 +37,7 @@ export async function upsertEtsyListing(L) {
       ON CONFLICT (channel, external_id) DO UPDATE SET url=EXCLUDED.url, title=EXCLUDED.title, description=EXCLUDED.description,
         tags=EXCLUDED.tags, photo_set=EXCLUDED.photo_set, photo_count=EXCLUDED.photo_count, price=EXCLUDED.price,
         quantity=EXCLUDED.quantity, views=EXCLUDED.views, favorites=EXCLUDED.favorites, status=EXCLUDED.status, updated_at=now(),
+        listed_at=LEAST(listings.listed_at, EXCLUDED.listed_at),
         taxonomy_id=COALESCE(EXCLUDED.taxonomy_id, listings.taxonomy_id), shipping_profile_id=COALESCE(EXCLUDED.shipping_profile_id, listings.shipping_profile_id),
         return_policy_id=COALESCE(EXCLUDED.return_policy_id, listings.return_policy_id), readiness_state_id=COALESCE(EXCLUDED.readiness_state_id, listings.readiness_state_id)
       RETURNING id, product_id`, [...lvals, L.taxonomy_id ?? null, L.shipping_profile_id ?? null, L.return_policy_id ?? null,

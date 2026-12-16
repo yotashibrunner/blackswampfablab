@@ -580,8 +580,8 @@ ${p.views} views, ${p.orders} orders in 30 days. Try $${p.to} (now $${p.from}), 
       const plan = await buildPlan();
       await send(`🌙 <b>Evening load</b>\n${planText(plan, s.timezone)}`);
     }
-    // filament: alert once per day per spool type
-    for (const f of await filamentAlerts()) {
+    // filament: alert once per day per spool type, during the day only (the 7:00 brief already lists reorders)
+    if (h >= 8 && h < 22) for (const f of await filamentAlerts()) {
       await sendOnce(`filament:${f.material}|${f.color}:${day}`, `🧵 ${f.will_stall ? '⛔ Will stall' : 'Reorder'}: <b>${esc(f.material_name)} ${esc(f.color_name)}</b> — ${Math.round(f.grams_left)}g on hand, ${Math.round(f.grams_reserved)}g reserved by queued jobs.`);
     }
   } catch (e) { console.error('tick error', e.message); }

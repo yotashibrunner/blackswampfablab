@@ -178,9 +178,9 @@ export function heuristicScore(o, painCount = 0, learned = {}) {
   const price = f.etsy?.price_median;
   const priceAdj = price == null ? 0 : price < 8 ? -0.1 : price > 15 && price < 70 ? 0.05 : 0;
   let score = 100 * clamp(0.38 * clamp(momentum) + 0.27 * gapN + 0.15 * (painN / 0.25) + 0.2 * fit + compAdj + priceAdj);
-  if (o.ip_risk === 'high') score = 0;
+  if (o.ip_risk === 'high' || isGeneric(o.keyword)) score = 0;
   score = Math.round(score);
-  const verdict = o.ip_risk === 'high' ? 'kill' : score >= 62 ? 'go' : score >= 40 ? 'watch' : 'kill';
+  const verdict = o.ip_risk === 'high' || isGeneric(o.keyword) ? 'kill' : score >= 62 ? 'go' : score >= 40 ? 'watch' : 'kill';
   const window_weeks = daysToLaunch != null ? Math.max(4, Math.round((Math.max(0, daysToLaunch) + 70) / 7))
     : keys.has('google_trend') || keys.has('google_rising') || keys.has('amazon') ? 6 : keys.has('requests') ? 26 : 12;
   return { score, verdict, window_weeks, keys: [...keys] };
@@ -232,7 +232,27 @@ export async function scoringTrack(limit = 8) {
     .map(r => `${r.predicted?.keyword}: ${r.outcome} (${r.actual?.units} sold in ${r.actual?.days}d; signals ${(r.predicted?.signals || []).join('+') || 'none'})${/Lesson:/.test(r.lessons || '') ? ' ' + r.lessons.split('Lesson:')[1].trim() : ''}`);
 }
 
-/** Apply model scores. The IP validator and the heuristic floor always run after the model. */
+// Search phrases that aren't a product ("funny christmas gift", "unique gift ideas", "3d printed").
+const GENERIC = /^(?:3d[ -]?print(?:ed|ing|s)?(?: (?:ideas?|stuff|things|gifts?|accessories|projects?))?|(?:unique |cool |cheap |best |good |funny )?(?:christmas |holiday |birthday )?(?:gift|present)s?(?: ideas?)?(?: for \w+)?|(?:unique |cool |fun )?\w+ ideas?|things to (?:3d )?print|what to (?:3d )?print)$/i;
+export const isGeneric = kw => GENERIC.test(String(kw || '').trim());
+
+/**
+ * Guardrails on the model's verdict. Pure (tested). The local model calls almost everything GO with "low competition",
+ * so the rule-based score is blended in and hard limits apply: generic phrases die, crowded markets can't be GO.
+ */
+export function guardVerdict(o, r, h) {
+  const count = o.features?.etsy?.count;
+  let score = Math.round(0.5 * clamp(Number(r.score) || 0, 0, 100) + 0.5 * (h?.score ?? Number(r.score) ?? 0));
+  let verdict = ['go', 'watch', 'kill'].includes(r.verdict) ? r.verdict : 'watch';
+  const why = [];
+  if (isGeneric(o.keyword)) { verdict = 'kill'; score = Math.min(score, 15); why.push('not a specific product'); }
+  if (count != null && count > 20000 && verdict === 'go') { verdict = 'watch'; score = Math.min(score, 55); why.push(`${count.toLocaleString('en-US')} Etsy listings`); }
+  if (verdict === 'go' && score < 62) verdict = score >= 40 ? 'watch' : 'kill';
+  if (verdict === 'go' && h?.verdict === 'kill') { verdict = 'watch'; why.push('signals too weak'); }
+  return { score, verdict, why };
+}
+
+/** Apply model scores. The IP validator and the rule-based guardrails always run after the model. */
 export async function applyScores(results, scorer) {
   let n = 0;
   for (const r of results || []) {
@@ -240,15 +260,20 @@ export async function applyScores(results, scorer) {
     if (!o) continue;
     const ipFinal = [o.ip_risk, r.ip_risk, ipRisk(`${o.keyword} ${r.idea || ''}`)].includes('high') ? 'high'
       : [o.ip_risk, r.ip_risk].includes('medium') ? 'medium' : 'low';
-    let verdict = ['go', 'watch', 'kill'].includes(r.verdict) ? r.verdict : 'watch';
-    let score = clamp(Number(r.score) || 0, 0, 100);
+    let verdict, score, rationale = String(r.rationale || '');
+    if (scorer === 'heuristic') { verdict = ['go', 'watch', 'kill'].includes(r.verdict) ? r.verdict : 'watch'; score = clamp(Number(r.score) || 0, 0, 100); }
+    else {
+      const g = guardVerdict(o, r, heuristicScore(o, 0, {}));
+      ({ verdict, score } = g);
+      if (g.why.length) rationale = `${rationale} [capped: ${g.why.join(', ')}]`.trim();
+    }
     if (ipFinal === 'high') { verdict = 'kill'; score = Math.min(score, 10); }
     await q(`UPDATE opportunities SET score=$2, verdict=$3, window_weeks=$4, est_margin=$5, ip_risk=$6,
                idea=COALESCE(NULLIF($7,''), idea), rationale=$8, scorer=$9, scored_at=now(), needs_score=false,
                features = features || jsonb_build_object('est_price', $10::numeric)
              WHERE id=$1`,
       [o.id, score, verdict, r.window_weeks ?? null, r.est_margin != null ? clamp(Number(r.est_margin)) : null, ipFinal,
-       String(r.idea || '').slice(0, 300), String(r.rationale || '').slice(0, 400), scorer, r.est_price ?? null]);
+       String(r.idea || '').slice(0, 300), (rationale ?? String(r.rationale || '')).slice(0, 400), scorer, r.est_price ?? null]);
     n++;
   }
   return n;
@@ -312,7 +337,7 @@ export async function pickForDigest({ size } = {}) {
 }
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const k = n => n >= 1e3 ? `${Math.round(n / 100) / 10}k` : String(n);
+const k = n => n >= 1e6 ? `${Math.round(n / 1e5) / 10}M` : n >= 1e3 ? `${Math.round(n / 100) / 10}k` : String(n);
 
 export function cardText(o) {
   const f = o.features || {};
