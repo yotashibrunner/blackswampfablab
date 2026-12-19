@@ -6,7 +6,7 @@ const ETSY_SHOP = 'https://www.etsy.com/shop/BlackSwampFabLab';
 const ETSY_SEARCH = `${ETSY_SHOP}?search_query=black+swamp+scout`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Listing links: Admin > Settings wins; else these; a tier with neither shows "Coming soon".
-const LISTINGS = { built: 'https://www.etsy.com/listing/4643857739', kit: 'https://www.etsy.com/listing/4643849114', stl: '' };
+const LISTINGS = { built: 'https://www.etsy.com/listing/4643857739', kit: 'https://www.etsy.com/listing/4643849114', stl: 'https://www.etsy.com/listing/4643846916' };
 const linkFor = (setting, key) => { const u = String(getSetting(setting) || '').trim(); return /^https:\/\//i.test(u) ? u : LISTINGS[key] || ''; };
 
 const pic = (name, alt, sizes) =>

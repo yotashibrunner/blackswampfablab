@@ -25,9 +25,9 @@ function home(products) {
   const avail = sd.tiers.filter(t => t.url && t.price != null).map(t => t.price);
   const meshFrom = avail.length ? '$' + Math.min(...avail) : 'Shop now';
   const store = (products || []).filter(p => p.images && p.images[0]).slice(0, 8);
-  const TICK = ['New: Black Swamp Scout mesh radio', 'Printed in Toledo, Ohio', 'Gifts ship in 1 to 3 business days', 'Custom sizes and colors on request', 'Free quotes on parts and scanning'];
+  const TICK = ['New: Black Swamp Scout mesh radio', 'Printed in Toledo, Ohio', 'One-off parts from a scan, sketch or file', 'Custom sizes and colors on request', 'Free quotes on parts and scanning'];
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(name)}: mesh radios, personalized gifts, Gridfinity and 3D printing</title>
+<title>${esc(name)}: custom parts, 3D scanning, mesh radios and Gridfinity</title>
 <meta name="description" content="${esc(getSetting('intro'))}">
 <meta name="google-site-verification" content="hpLJDhOUlrcbwiLzObMP2ofXn50IpXzbI9oG2h7oQ_k">${base ? `<link rel="canonical" href="${base}/">` : ''}
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'LocalBusiness', name: name, url: base + '/', image: base + '/static/brand/og.png',
@@ -167,7 +167,7 @@ figcaption b{color:var(--amber);margin-right:6px}
 .uses p{color:var(--mute);margin-top:8px}
 .work{background:var(--moss)}
 .steps-photo{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:44px}
-.steps-photo img{aspect-ratio:4/3}
+.steps-photo img{aspect-ratio:4/3;height:auto}
 .work-pair{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-top:16px}
 .work-pair img{aspect-ratio:4/3}
 .work-pair figure:last-child img{aspect-ratio:auto;max-height:100%}
@@ -263,10 +263,10 @@ footer nav a{font-weight:500;color:var(--paper)}
 ${ann ? `<div class="announce">${esc(ann)}</div>` : ''}
 <header id="top"><div class="wrap nav">
   <a class="logo" href="/" aria-label="${esc(name)}, home"><img src="/static/brand/bsfl-logo-horizontal-reverse.svg" alt="${esc(name)}" width="154" height="36"></a>
-  <nav aria-label="Main"><a class="opt" href="/shop?c=mesh">Mesh radios</a><a class="opt" href="/gifts">Gifts</a><a class="opt" href="/gridfinity">Gridfinity</a><a class="opt" href="#scanning">3D scanning</a>
+  <nav aria-label="Main"><a class="opt" href="/shop?c=mesh">Mesh radios</a><a class="opt" href="/gridfinity">Gridfinity</a><a class="opt" href="#scanning">3D scanning</a>
     <a href="/cart">Cart<span id="cart-count">0</span></a><a class="btn hot" href="#shop">Shop</a></nav>
 </div>
-<nav class="cats" aria-label="Departments"><a href="/shop?c=mesh">Mesh radios</a><a href="/gifts">Gifts</a><a href="/gridfinity">Gridfinity</a><a href="#scanning">3D scanning</a><a href="/request">Get a quote</a></nav></header>
+<nav class="cats" aria-label="Departments"><a href="/shop?c=mesh">Mesh radios</a><a href="/request?type=part_request">Custom parts</a><a href="/gridfinity">Gridfinity</a><a href="#scanning">3D scanning</a><a href="/request">Get a quote</a></nav></header>
 
 <main id="main">
 <section class="hero">
@@ -285,16 +285,24 @@ ${ann ? `<div class="announce">${esc(ann)}</div>` : ''}
 <div class="ticker" aria-hidden="true"><div>${[0, 1].map(() => TICK.map(t => `<span>${t}</span>`).join('')).join('')}</div></div>
 
 <section class="depts" id="shop" aria-label="Shop by department"><div class="wrap dgrid">
+  <a class="dept" href="/request?type=part_request">${pic('installed', 'A printed gauge pod installed in a truck', '(max-width:980px) 50vw, 25vw')}<div><h3>Custom parts</h3><p>Broken, discontinued or never made</p><em>Free quote</em></div></a>
+  <a class="dept" href="/request?type=scan">${pic('scan-mesh-detail', 'A scanned part mesh on screen', '(max-width:980px) 50vw, 25vw')}<div><h3>3D scanning</h3><p>Exact digital copies of real parts</p><em>Book a scan</em></div></a>
   <a class="dept" href="/shop?c=mesh">${pic('scout-back', 'Back of the Scout with the cattail logo', '(max-width:980px) 50vw, 25vw')}<div><h3>Mesh radios</h3><p>Scout handheld, case kits and files</p><em>From ${meshFrom}</em></div></a>
-  <a class="dept" href="/gifts">${pic('gift-plate', 'Custom license plate ornament', '(max-width:980px) 50vw, 25vw')}<div><h3>Personalized gifts</h3><p>Ornaments, keychains, signs, toppers</p><em>From ${gifts.FROM}</em></div></a>
   <a class="dept" href="/gridfinity">${pic('gf-drawer', 'A drawer of Gridfinity bins', '(max-width:980px) 50vw, 25vw')}<div><h3>Gridfinity</h3><p>Bins and drawers cut to fit</p><em>${Number.isFinite(binFrom) ? 'From ' + money(Math.round(binFrom * 100)) : 'Shop bins'}</em></div></a>
-  <a class="dept" href="/request?type=scan">${pic('installed', 'A printed gauge pod installed in a truck', '(max-width:980px) 50vw, 25vw')}<div><h3>Parts and scanning</h3><p>Broken or discontinued? We make it.</p><em>Free quote</em></div></a>
 </div></section>
 
-<section class="gifts" id="gifts"><div class="wrap">
-  <div class="shelf-head"><div><h2>Gifts with a name</h2><p class="lead">Two-color prints with the name built into the piece. Personalize on Etsy and it ships from Toledo in 1 to 3 business days.</p></div>
-    <a class="btn hot" href="/gifts">See all gifts</a></div>
-  <div class="ggrid">${gifts.GIFTS.slice(0, 8).map(gifts.card).join('')}</div>
+<section class="s work" id="work"><div class="wrap">
+  <div class="shelf-head"><div><h2>Made for you</h2><p class="lead">One-off parts nobody sells. Each of these was scanned, modeled to fit the original mounting points, printed and test-fitted before it shipped.</p></div>
+    <a class="btn hot" href="/request">Start a custom job</a></div>
+  <div class="steps-photo">
+    <figure>${pic('scan-mesh', 'Scanned trim panel in CAD software', '(max-width:800px) 100vw, 33vw')}<figcaption><b>01</b> Scan of an interior trim panel</figcaption></figure>
+    <figure>${pic('print-bed', 'The finished print on the printer bed', '(max-width:800px) 100vw, 33vw')}<figcaption><b>02</b> A column shroud with gauge pods, printed</figcaption></figure>
+    <figure>${pic('fit-check', 'The printed part test-fitted against the original', '(max-width:800px) 100vw, 33vw')}<figcaption><b>03</b> Test-fit against the original</figcaption></figure>
+  </div>
+  <div class="work-pair">
+    <figure>${pic('installed', 'The printed gauge pod installed with a gauge fitted')}<figcaption>The gauge pod shroud, installed and in use</figcaption></figure>
+    <figure>${pic('pods', 'A pair of printed trim panels with speaker pods built in')}<figcaption>Trim panels with speaker pods, designed from scans of the originals</figcaption></figure>
+  </div>
 </div></section>
 
 ${store.length ? `<section class="s store" id="store"><div class="wrap">
@@ -344,19 +352,6 @@ ${scout.block(photo)}
 </div>
 </section>
 
-<section class="s work" id="work"><div class="wrap">
-  <h2>From scan to part</h2>
-  <p class="lead">Real jobs from the shop. Each part was scanned, modeled to fit the original mounting points, printed, and test-fitted before it shipped.</p>
-  <div class="steps-photo">
-    <figure>${pic('scan-mesh', 'Scanned trim panel in CAD software', '(max-width:800px) 100vw, 33vw')}<figcaption><b>01</b> Scan of an interior trim panel</figcaption></figure>
-    <figure>${pic('print-bed', 'The finished print on the printer bed', '(max-width:800px) 100vw, 33vw')}<figcaption><b>02</b> A column shroud with gauge pods, printed</figcaption></figure>
-    <figure>${pic('fit-check', 'The printed part test-fitted against the original', '(max-width:800px) 100vw, 33vw')}<figcaption><b>03</b> Test-fit against the original</figcaption></figure>
-  </div>
-  <div class="work-pair">
-    <figure>${pic('installed', 'The printed gauge pod installed with a gauge fitted')}<figcaption>The gauge pod shroud, installed and in use</figcaption></figure>
-    <figure>${pic('pods', 'A pair of printed trim panels with speaker pods built in')}<figcaption>Trim panels with speaker pods, designed from scans of the originals</figcaption></figure>
-  </div>
-</div></section>
 
 <section class="s quote" id="quote"><div class="wrap qgrid">
   <div>
@@ -380,7 +375,7 @@ ${scout.block(photo)}
     <div><img src="/static/brand/bsfl-logo-horizontal-reverse.svg" alt="${esc(name)}" width="188" height="44">
       <p>3D scanning, reverse engineering and printing in Toledo, Ohio.</p>
       ${phone ? `<p><a href="tel:${esc(tel)}">${esc(phone)}</a></p>` : ''}${mail ? `<p><a href="mailto:${esc(mail)}">${esc(mail)}</a></p>` : ''}</div>
-    <nav aria-label="Footer"><a href="/shop">Shop</a><a href="/shop?c=mesh">Mesh radios</a><a href="/request?type=scan">3D scanning</a><a href="/request?type=design">Reverse engineering</a><a href="/request?type=custom_print">3D printing</a><a href="/gridfinity">Gridfinity</a><a href="/gifts">Gifts</a><a href="/request">Get a quote</a></nav>
+    <nav aria-label="Footer"><a href="/shop">Shop</a><a href="/shop?c=mesh">Mesh radios</a><a href="/request?type=scan">3D scanning</a><a href="/request?type=design">Reverse engineering</a><a href="/request?type=custom_print">3D printing</a><a href="/gridfinity">Gridfinity</a><a href="/request?type=part_request">Custom parts</a><a href="/request">Get a quote</a></nav>
   </div>
   <p class="legal">© ${new Date().getFullYear()} ${esc(name)}. Brand and model names describe fitment only. Replacement parts are aftermarket and not made by the original manufacturer.</p>
 </div></footer>

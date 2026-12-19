@@ -80,7 +80,7 @@ const siteBase = () => (process.env.BASE_URL || '').replace(/\/$/, '');
 const xesc = s => String(s ?? '').replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
 app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nDisallow: /cart\nDisallow: /order/\nDisallow: /photo\nDisallow: /relay/\nSitemap: ${siteBase()}/sitemap.xml\n`));
 app.get('/sitemap.xml', (req, res) => {
-  const b = siteBase(), urls = ['/', '/shop', '/shop?c=mesh', '/gifts', '/gridfinity', '/request', '/fix', ...activeProducts().map(p => `/p/${p.slug}`)];
+  const b = siteBase(), urls = ['/', '/shop', '/shop?c=mesh', '/gridfinity', '/request', '/fix', ...activeProducts().map(p => `/p/${p.slug}`)];
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${xesc(b + u)}</loc></url>`).join('')}</urlset>`);
 });
 // Google Merchant Center product feed (free Shopping listings)
