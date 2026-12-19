@@ -1,7 +1,8 @@
 // Black Swamp Fab Lab homepage. The headline "prints" itself layer by layer.
 // Self-contained page with its own styles; the rest of the store keeps using views.layout.
 const { getSetting } = require('./db');
-const { esc, money } = require('./views');
+const { esc, money, photo } = require('./views');
+const scout = require('./scout');
 
 const BRING = [
   ['Parts to scan', 'Brackets, housings, trim and castings captured as an accurate 3D mesh, ready for CAD, a machine shop or your own printer.'],
@@ -244,7 +245,7 @@ footer nav a{font-weight:500;color:var(--paper)}
 ${ann ? `<div class="announce">${esc(ann)}</div>` : ''}
 <header id="top"><div class="wrap nav">
   <a class="logo" href="/" aria-label="${esc(name)}, home"><img src="/static/brand/bsfl-logo-horizontal-reverse.svg" alt="${esc(name)}" width="154" height="36"></a>
-  <nav aria-label="Main"><a class="opt" href="#scanning">3D scanning</a><a class="opt" href="#how">How it works</a><a href="/gridfinity">Gridfinity</a><a class="opt" href="#gifts">Gifts</a>
+  <nav aria-label="Main"><a class="opt" href="#scanning">3D scanning</a><a class="opt" href="/gridfinity">Gridfinity</a><a class="opt" href="#gifts">Gifts</a><a href="/shop"><b>Shop</b></a>
     <a href="/cart">Cart<span id="cart-count">0</span></a><a class="btn hot" href="/request">Get a quote</a></nav>
 </div></header>
 
@@ -255,7 +256,7 @@ ${ann ? `<div class="announce">${esc(ann)}</div>` : ''}
     <div class="print"><h1><span>We'll</span><span class="hot">print it.</span></h1><div class="nozzle"><i></i></div></div>
     <div class="hero-foot">
       <p>3D scanning, reverse engineering and printing in Toledo, Ohio. We scan the part you have, fix what's broken in CAD, and print you a new one.</p>
-      <div class="acts"><a class="btn hot" href="/request?type=scan">Get a scanning quote</a><a class="btn" href="/request">Quote a print</a></div>
+      <div class="acts"><a class="btn hot" href="/request?type=scan">Get a scanning quote</a><a class="btn" href="/shop">Shop</a><a class="btn" href="/request">Quote a print</a></div>
     </div>
   </div>
   <div class="bed"></div>
@@ -280,6 +281,8 @@ ${ann ? `<div class="announce">${esc(ann)}</div>` : ''}
 </div>
 <div class="wrap uses">${SCAN_USES.map(([t, d]) => `<div><h3>${t}</h3><p>${d}</p></div>`).join('')}</div>
 </section>
+
+${scout.block(photo)}
 
 <section class="s work" id="work"><div class="wrap">
   <h2>From scan to part</h2>
@@ -354,7 +357,7 @@ ${ann ? `<div class="announce">${esc(ann)}</div>` : ''}
     <div><img src="/static/brand/bsfl-logo-horizontal-reverse.svg" alt="${esc(name)}" width="188" height="44">
       <p>3D scanning, reverse engineering and printing in Toledo, Ohio.</p>
       ${phone ? `<p><a href="tel:${esc(tel)}">${esc(phone)}</a></p>` : ''}${mail ? `<p><a href="mailto:${esc(mail)}">${esc(mail)}</a></p>` : ''}</div>
-    <nav aria-label="Footer"><a href="/request?type=scan">3D scanning</a><a href="/request?type=design">Reverse engineering</a><a href="/request?type=custom_print">3D printing</a><a href="/gridfinity">Gridfinity</a><a href="${ETSY_SHOP}">Gifts on Etsy</a><a href="/request">Get a quote</a></nav>
+    <nav aria-label="Footer"><a href="/shop">Shop</a><a href="/shop?c=mesh">Mesh radios</a><a href="/request?type=scan">3D scanning</a><a href="/request?type=design">Reverse engineering</a><a href="/request?type=custom_print">3D printing</a><a href="/gridfinity">Gridfinity</a><a href="${ETSY_SHOP}">Gifts on Etsy</a><a href="/request">Get a quote</a></nav>
   </div>
   <p class="legal">© ${new Date().getFullYear()} ${esc(name)}. Brand and model names describe fitment only. Replacement parts are aftermarket and not made by the original manufacturer.</p>
 </div></footer>

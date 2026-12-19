@@ -70,7 +70,7 @@ ${ann && !admin ? `<div class="announce">${esc(ann)}</div>` : ''}
   <nav aria-label="Main">${admin ? `
     <a href="/admin/today"><b>Today</b></a><a href="/admin/books">Books</a><a href="/admin/orders">Orders</a><a href="/admin/requests">Requests</a><a href="/admin/products">Products</a><a href="/admin/jobs">Print queue</a><a href="/admin/make">Make files</a><a href="/admin/photos">Photos</a><a href="/admin/settings">Settings</a><a href="/" target="_blank">View site</a>
   ` : `
-    <a class="hide-sm" href="/#scanning">3D scanning</a><a class="hide-sm" href="/#how">How it works</a><a href="/gridfinity">Gridfinity</a>
+    <a class="hide-sm" href="/#scanning">3D scanning</a><a class="hide-sm" href="/gridfinity">Gridfinity</a><a href="/shop"><b>Shop</b></a>
     <a href="/cart" class="cart-link">Cart <span id="cart-count">0</span></a>
     <a class="btn small-btn" href="/request">Get a quote</a>`}
   </nav>
@@ -198,11 +198,12 @@ function shop(products, { c, type, q }) {
   const tab = (href, label, on) => `<a class="${on ? 'on' : ''}" href="${href}">${esc(label)}</a>`;
   return layout(cur ? cur.label : 'Shop', `
   <div class="page-head"><h1>${esc(cur ? cur.label : type === 'stl' ? 'STL downloads' : 'Parts catalog')}</h1></div>
-  ${!c && !type && !q ? `<div class="gf-promo"><a href="/gridfinity#bins"><b>Gridfinity bins</b><span>Any size, four rim colors, sold individually</span></a><a href="/gridfinity#drawer"><b>Custom drawer</b><span>Enter your drawer size, see the grid and price</span></a></div>` : ''}
+  ${!c && !type && !q ? `<div class="gf-promo"><a href="/shop?c=mesh"><b>Mesh radios</b><span>Black Swamp Scout Meshtastic handheld: built, case kit or STL</span></a><a href="/gridfinity#bins"><b>Gridfinity bins</b><span>Any size, four rim colors, sold individually</span></a><a href="/gridfinity#drawer"><b>Custom drawer</b><span>Enter your drawer size, see the grid and price</span></a></div>` : ''}
   <div class="filters"><div class="chips">${tab('/shop', 'All', !c && !type)}${cats.map(x => tab(`/shop?c=${x.key}`, navLabel(x.label), c === x.key)).join('')}</div>
   <form action="/shop" class="search"><input name="q" value="${esc(q || '')}" placeholder="Search by part, year or OEM #"></form></div>
-  <p class="count muted small">${products.length} item${products.length === 1 ? '' : 's'}</p>
-  ${products.length ? `<div class="grid">${products.map(productCard).join('')}</div>` : `<div class="empty"><p>Nothing here yet.</p><a class="btn" href="/request?type=part_request">Request it</a></div>`}`);
+  ${c === 'mesh' && !products.length ? '' : `<p class="count muted small">${products.length} item${products.length === 1 ? '' : 's'}</p>`}
+  ${c === 'mesh' ? require('./scout').block(photo, { id: 'scout', moreLink: false, boxed: true }) : ''}
+  ${products.length ? `<div class="grid">${products.map(productCard).join('')}</div>` : c === 'mesh' ? `<div class="empty"><p>Solar relays and more mesh gear are on the way. Get one email when they launch.</p><a class="btn" href="/club?i=mesh&amp;src=mesh">Tell me when</a></div>` : `<div class="empty"><p>Nothing here yet.</p><a class="btn" href="/request?type=part_request">Request it</a></div>`}`);
 }
 
 function productSeo(p) {
@@ -463,4 +464,4 @@ function gridfinityPage(cfg) {
   <script src="/static/gridfinity.js"></script>`);
 }
 
-module.exports = { fixForm, gridfinityPage, esc, money, nl2br, layout, home, shop, product, cart, orderPage, requestForm, requestStatus, message, REQUEST_TYPES, REQUEST_STATUS, ORDER_STATUS };
+module.exports = { fixForm, gridfinityPage, esc, money, nl2br, layout, home, shop, product, cart, orderPage, requestForm, requestStatus, message, REQUEST_TYPES, REQUEST_STATUS, ORDER_STATUS, photo };

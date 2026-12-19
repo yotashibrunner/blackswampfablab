@@ -325,7 +325,7 @@ dl.kv dd { margin: 0; }
 .gf-sum { margin: 16px 0 0; border-top: 1px solid var(--rule); }
 .gf-sum div { display: grid; grid-template-columns: 120px 1fr; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--rule); font-size: 15px; }
 .gf-sum dt { font-weight: 600; } .gf-sum dd { margin: 0; color: var(--ink-2); }
-.gf-promo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 8px 0 28px; }
+.gf-promo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 14px; margin: 8px 0 28px; }
 .gf-promo a { display: block; padding: 18px 20px; background: var(--white); border: 1px solid var(--rule); border-radius: 6px; color: var(--ink); text-decoration: none; }
 .gf-promo a:hover { border-color: var(--marsh); }
 .gf-promo b { display: block; font-size: 18px; }

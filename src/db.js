@@ -107,7 +107,9 @@ const DEFAULTS = {
   store_name: 'Black Swamp Fab Lab',
   tagline: '3D scanning and printing in Toledo.',
   announcement: '',
-  categories: "parts|Replacement Parts\nauto|Automotive\norganizers|Gridfinity Organizers\nhome|Home & Shop\nprints|Prints & Gadgets",
+  categories: "parts|Replacement Parts\nauto|Automotive\norganizers|Gridfinity Organizers\nmesh|Meshtastic & Mesh Radios\nhome|Home & Shop\nprints|Prints & Gadgets",
+  scout_price_built: '109', scout_price_kit: '29', scout_price_stl: '8', scout_colors: 'Black, Green, Orange, White',
+  scout_etsy_built: '', scout_etsy_kit: '', scout_etsy_stl: '',
   shipping_flat: '800',
   free_shipping_over: '7500',
   download_days: '30',
@@ -167,6 +169,13 @@ function shortCode(prefix) {
 }
 function slugify(s) {
   return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'item';
+}
+
+// One-time: add the mesh radio category to stores whose category list predates it (won't re-add if removed later).
+if (getSetting('mesh_category_added') !== '1') {
+  const cur = String(getSetting('categories') || '');
+  if (!/^\s*mesh\|/m.test(cur)) setSetting('categories', cur.replace(/\s+$/, '') + '\nmesh|Meshtastic & Mesh Radios');
+  setSetting('mesh_category_added', '1');
 }
 
 module.exports = { db, DATA_DIR, UPLOAD_DIR, FILE_DIR, REQUEST_DIR, getSetting, setSetting, getCategories, parseProduct, token, shortCode, slugify };

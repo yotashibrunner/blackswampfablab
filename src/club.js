@@ -26,13 +26,13 @@ function form(msg = '', vals = {}) {
   ${msg ? `<p class="notice">${msg}</p>` : ''}
   <form method="post" action="/club" class="card" style="max-width:520px">
     <label>Email<input type="email" name="email" required maxlength="254" value="${esc(vals.email || '')}"></label>
-    <fieldset><legend>What are you into? (optional)</legend>${INTERESTS.map(([k, l]) => `<label class="check"><input type="checkbox" name="i_${k}"> ${esc(l)}</label>`).join('')}</fieldset>
+    <fieldset><legend>What are you into? (optional)</legend>${INTERESTS.map(([k, l]) => `<label class="check"><input type="checkbox" name="i_${k}"${vals.i === k ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</fieldset>
     <input type="hidden" name="src" value="${esc(vals.src || '')}"><div style="position:absolute;left:-9999px"><label>Leave empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
     <button class="btn">Join</button></form></div>`);
 }
 
 const hits = new Map();
-router.get('/', (req, res) => res.send(form('', { src: String(req.query.src || '').slice(0, 30) })));
+router.get('/', (req, res) => res.send(form('', { src: String(req.query.src || '').slice(0, 30), i: String(req.query.i || '') })));
 router.post('/', async (req, res) => {
   const ip = req.ip || 'x', now = Date.now(), h = (hits.get(ip) || []).filter(t => now - t < 3600e3);
   if (h.length >= 5) return res.status(429).send(form('Too many tries. Try again in an hour.'));
