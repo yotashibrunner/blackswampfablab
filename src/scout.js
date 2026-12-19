@@ -1,11 +1,16 @@
 // Black Swamp Scout: featured mesh radio. Sold on Etsy for now, so it lives here rather than as a site product.
-// Prices, colors and Etsy links are editable in Admin > Settings; photos are uploaded in Admin > Photos.
+// Prices, colors and Etsy links are editable in Admin > Settings; photos and the water test video live in public/img.
 const { getSetting } = require('./db');
 
 const ETSY_SHOP = 'https://www.etsy.com/shop/BlackSwampFabLab';
 const ETSY_SEARCH = `${ETSY_SHOP}?search_query=black+swamp+scout`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const safeUrl = u => (/^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : ETSY_SEARCH);
+// Listing links: Admin > Settings wins; else these; a tier with neither shows "Coming soon".
+const LISTINGS = { built: 'https://www.etsy.com/listing/4643857739', kit: 'https://www.etsy.com/listing/4643849114', stl: '' };
+const linkFor = (setting, key) => { const u = String(getSetting(setting) || '').trim(); return /^https:\/\//i.test(u) ? u : LISTINGS[key] || ''; };
+
+const pic = (name, alt, sizes) =>
+  `<img src="/static/img/${name}-1600.webp" srcset="/static/img/${name}-800.webp 800w, /static/img/${name}-1600.webp 1600w" sizes="${sizes}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
 
 const SWATCH = { black: '#1E2422', green: '#3D6B4A', orange: '#E8742A', white: '#F4F4F0', red: '#B3322A', blue: '#2F5D8A', gray: '#8A8F8A', grey: '#8A8F8A', tan: '#CDBA8E' };
 
@@ -15,11 +20,11 @@ function data() {
   return {
     colors,
     tiers: [
-      { key: 'built', name: 'Built and flashed', price: price('scout_price_built'), colors: true, url: safeUrl(getSetting('scout_etsy_built')),
+      { key: 'built', name: 'Built and flashed', price: price('scout_price_built'), colors: true, url: linkFor('scout_etsy_built', 'built'),
         what: 'Assembled, flashed with Meshtastic and tested. Charge it, pair it, and it joins your mesh.' },
-      { key: 'kit', name: 'Case kit', price: price('scout_price_kit'), colors: true, url: safeUrl(getSetting('scout_etsy_kit')),
-        what: 'The sealed Scout case, printed in your color, for your own build.' },
-      { key: 'stl', name: 'STL files', price: price('scout_price_stl'), colors: false, url: safeUrl(getSetting('scout_etsy_stl')),
+      { key: 'kit', name: 'Case kit', price: price('scout_price_kit'), colors: true, url: linkFor('scout_etsy_kit', 'kit'),
+        what: 'The sealed Scout case for a Heltec V4, printed in your color, for your own build.' },
+      { key: 'stl', name: 'STL files', price: price('scout_price_stl'), colors: false, url: linkFor('scout_etsy_stl', 'stl'),
         what: 'Print the case yourself. Instant download on Etsy.' },
     ],
   };
@@ -40,9 +45,10 @@ function block(photo, { id = 'scout', moreLink = true, boxed = false } = {}) {
 .scout *{box-sizing:border-box}
 .scout-media{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;min-width:0}
 .scout-media>*:first-child{grid-column:1/-1}
-.scout-media img,.scout-media .ph{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;display:block}
-.scout-media .ph{background:#22302A;color:#9FB2A6;display:flex;align-items:flex-end;padding:14px 16px;box-sizing:border-box}
-.scout-media .ph span{color:#9FB2A6;font-size:14px}
+.scout-media figure{margin:0}
+.scout-media img,.scout-media video{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:14px;display:block;background:#22302A}
+.scout-media .tall img,.scout-media .tall video{aspect-ratio:9/16}
+.scout-media figcaption{margin-top:8px;font-size:14px;color:#9FB2A6}
 .scout .tag{display:inline-block;background:#E8742A;color:#16211B;font-weight:800;font-size:14px;padding:6px 12px;border-radius:999px;margin-bottom:18px}
 .scout h2{margin:0;font-size:clamp(48px,7vw,96px);line-height:.9;font-weight:900;font-stretch:72%;text-transform:uppercase;letter-spacing:-.01em;color:#EEF2EC}
 .scout .lead{margin:18px 0 0;max-width:46ch;font-size:clamp(17px,1.4vw,20px);line-height:1.5;color:#B9C7BE}
@@ -57,6 +63,7 @@ function block(photo, { id = 'scout', moreLink = true, boxed = false } = {}) {
 .scout .price{font-size:clamp(26px,2.6vw,34px);font-weight:900;font-stretch:75%;color:#EEF2EC;white-space:nowrap}
 .scout .btn-etsy{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:#E8742A;color:#16211B;font-weight:800;font-size:15px;text-decoration:none;white-space:nowrap}
 .scout .btn-etsy:hover{background:#F08A45}
+.scout .soon{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid #33463B;color:#B9C7BE;font-weight:700;font-size:15px;white-space:nowrap}
 .scout .btn-etsy:focus-visible,.scout a:focus-visible{outline:2px solid #E8742A;outline-offset:3px}
 .scout .colors{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:#B9C7BE}
 .scout .colors li{display:inline-flex;align-items:center;gap:6px}
@@ -66,17 +73,19 @@ function block(photo, { id = 'scout', moreLink = true, boxed = false } = {}) {
 </style>
 <div class="sw">
   <div class="scout-media">
-    ${photo('scout', 'The Black Swamp Scout Meshtastic handheld', { sizes: '(max-width:900px) 100vw, 48vw' })}
-    ${photo('scout_colors', 'Black Swamp Scout cases in black, green, orange and white', { sizes: '(max-width:900px) 50vw, 24vw' })}
-    ${photo('scout_mount', 'The Scout held on by its magnet mount', { sizes: '(max-width:900px) 50vw, 24vw' })}
+    <figure>${pic('scout-front', 'The Black Swamp Scout with its screen on and antenna attached', '(max-width:900px) 100vw, 48vw')}</figure>
+    <figure>${pic('scout-back', 'The back of the Scout case with the Black Swamp Fab Lab cattail logo', '(max-width:900px) 50vw, 24vw')}<figcaption>Flat back with the cattail</figcaption></figure>
+    <figure>${pic('scout-kit', 'Scout case parts, seals and screws laid out', '(max-width:900px) 50vw, 24vw')}<figcaption>The case parts, seals and screws</figcaption></figure>
+    <figure class="tall"><video src="/static/img/scout-water-test.mp4" poster="/static/img/scout-water-test.jpg" controls playsinline preload="none" aria-label="Water test: the Scout is dunked in water, dried off and opened up"></video><figcaption>Water test: dunked, then opened up</figcaption></figure>
+    <figure class="tall">${pic('scout-seals', 'The Scout seal set: lid gasket, screen seal, button seals and USB cover', '(max-width:900px) 50vw, 24vw')}<figcaption>Seals for the lid, screen, buttons and USB</figcaption></figure>
   </div>
   <div>
     <p class="tag">New: mesh radio</p>
     <h2 id="${esc(id)}-h">Black Swamp Scout</h2>
     <p class="lead">A sealed Meshtastic handheld for texting your group when there's no cell service. Pairs with the Meshtastic app on your phone and talks to every Meshtastic radio in range.</p>
-    <ul class="feat"><li>Sealed, weather-resistant case</li><li>Magnet mount for a truck, toolbox or rack</li><li>Flat back, no belt clip in the way</li></ul>
+    <ul class="feat"><li>Sealed, weather-resistant case, dunk-tested</li><li>Magnet mount for a truck, toolbox or rack</li><li>Flat back, no belt clip in the way</li></ul>
     <ol class="tiers">${d.tiers.map(t => `<li class="tier"><div><b>${esc(t.name)}</b><p>${esc(t.what)}</p>${t.colors ? `<ul class="colors" aria-label="Case colors">${swatches}</ul>` : ''}</div>
-      <div class="buy">${t.price != null ? `<span class="price">${fmt(t.price)}</span>` : ''}<a class="btn-etsy" href="${esc(t.url)}" target="_blank" rel="noopener">Buy on Etsy<span class="sr-only" style="position:absolute;left:-9999px"> (${esc(t.name)})</span></a></div></li>`).join('')}</ol>
+      <div class="buy">${t.price != null ? `<span class="price">${fmt(t.price)}</span>` : ''}${t.url ? `<a class="btn-etsy" href="${esc(t.url)}" target="_blank" rel="noopener">Buy on Etsy<span style="position:absolute;left:-9999px"> (${esc(t.name)})</span></a>` : '<span class="soon">Coming soon</span>'}</div></li>`).join('')}</ol>
     ${moreLink ? `<a class="more" href="/shop?c=mesh">All mesh radios</a>` : ''}
   </div>
 </div>

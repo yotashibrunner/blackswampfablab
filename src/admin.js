@@ -453,7 +453,7 @@ const SETTINGS = [
   ['parcel_default', 'Default box for labels: LxWxH inches, weight lb (e.g. 8x4x3, 0.5)'],
   ['scout_price_built', 'Black Swamp Scout: built and flashed price ($)'], ['scout_price_kit', 'Scout: case kit price ($)'], ['scout_price_stl', 'Scout: STL files price ($)'],
   ['scout_colors', 'Scout case colors (comma-separated)'],
-  ['scout_etsy_built', 'Scout Etsy link: built and flashed (https://…, blank = shop search)'], ['scout_etsy_kit', 'Scout Etsy link: case kit'], ['scout_etsy_stl', 'Scout Etsy link: STL files'],
+  ['scout_etsy_built', 'Scout Etsy link: built and flashed (https://…, blank = built-in link)'], ['scout_etsy_kit', 'Scout Etsy link: case kit'], ['scout_etsy_stl', 'Scout Etsy link: STL files (blank = shows Coming soon)'],
   ['bin_colors', 'Gridfinity rim colors (comma-separated)'],
   ['bin_prices', 'Gridfinity bin sizes and prices, one per line: size|price (e.g. 2x3|11.00)', 'textarea'],
   ['drawer_rate_full', 'Custom drawer, baseplate + bins: $ per sq ft'],

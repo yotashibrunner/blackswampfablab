@@ -16,9 +16,6 @@ const SLOTS = [
   { key: 'installed', label: 'Part installed and working', hint: 'A printed part on a machine, appliance, tool or vehicle.', ratio: '4/3' },
   { key: 'gridfinity', label: 'Gridfinity drawer', hint: 'A full drawer of tools from straight above.', ratio: '4/3' },
   { key: 'detail', label: 'Print quality close-up', hint: 'Layer lines, crisp edges, threads.', ratio: '1/1' },
-  { key: 'scout', label: 'Black Swamp Scout: main shot', hint: 'The Scout handheld, best angle, clean background.', ratio: '4/3' },
-  { key: 'scout_colors', label: 'Black Swamp Scout: all colors', hint: 'Black, green, orange and white cases side by side.', ratio: '4/3' },
-  { key: 'scout_mount', label: 'Black Swamp Scout: magnet mount', hint: 'The Scout stuck to a truck, toolbox or rack.', ratio: '4/3' },
 ];
 const byKey = Object.fromEntries(SLOTS.map(s => [s.key, s]));
 
