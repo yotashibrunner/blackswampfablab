@@ -70,7 +70,7 @@ ${ann && !admin ? `<div class="announce">${esc(ann)}</div>` : ''}
   <nav aria-label="Main">${admin ? `
     <a href="/admin/today"><b>Today</b></a><a href="/admin/books">Books</a><a href="/admin/orders">Orders</a><a href="/admin/requests">Requests</a><a href="/admin/products">Products</a><a href="/admin/jobs">Print queue</a><a href="/admin/make">Make files</a><a href="/admin/photos">Photos</a><a href="/admin/settings">Settings</a><a href="/" target="_blank">View site</a>
   ` : `
-    <a class="hide-sm" href="/#scanning">3D scanning</a><a class="hide-sm" href="/gridfinity">Gridfinity</a><a href="/shop"><b>Shop</b></a>
+    <a class="hide-sm" href="/shop?c=mesh">Mesh radios</a><a class="hide-sm" href="/gifts">Gifts</a><a class="hide-sm" href="/gridfinity">Gridfinity</a><a href="/shop"><b>Shop</b></a>
     <a href="/cart" class="cart-link">Cart <span id="cart-count">0</span></a>
     <a class="btn small-btn" href="/request">Get a quote</a>`}
   </nav>
@@ -198,7 +198,7 @@ function shop(products, { c, type, q }) {
   const tab = (href, label, on) => `<a class="${on ? 'on' : ''}" href="${href}">${esc(label)}</a>`;
   return layout(cur ? cur.label : 'Shop', `
   <div class="page-head"><h1>${esc(cur ? cur.label : type === 'stl' ? 'STL downloads' : 'Parts catalog')}</h1></div>
-  ${!c && !type && !q ? `<div class="gf-promo"><a href="/shop?c=mesh"><b>Mesh radios</b><span>Black Swamp Scout Meshtastic handheld: built, case kit or STL</span></a><a href="/gridfinity#bins"><b>Gridfinity bins</b><span>Any size, four rim colors, sold individually</span></a><a href="/gridfinity#drawer"><b>Custom drawer</b><span>Enter your drawer size, see the grid and price</span></a></div>` : ''}
+  ${!c && !type && !q ? `<div class="gf-promo"><a href="/shop?c=mesh"><b>Mesh radios</b><span>Black Swamp Scout Meshtastic handheld: built, case kit or STL</span></a><a href="/gifts"><b>Personalized gifts</b><span>Ornaments, keychains, signs and toppers, from $12.99</span></a><a href="/gridfinity#bins"><b>Gridfinity bins</b><span>Any size, four rim colors, sold individually</span></a><a href="/gridfinity#drawer"><b>Custom drawer</b><span>Enter your drawer size, see the grid and price</span></a></div>` : ''}
   <div class="filters"><div class="chips">${tab('/shop', 'All', !c && !type)}${cats.map(x => tab(`/shop?c=${x.key}`, navLabel(x.label), c === x.key)).join('')}</div>
   <form action="/shop" class="search"><input name="q" value="${esc(q || '')}" placeholder="Search by part, year or OEM #"></form></div>
   ${c === 'mesh' && !products.length ? '' : `<p class="count muted small">${products.length} item${products.length === 1 ? '' : 's'}</p>`}

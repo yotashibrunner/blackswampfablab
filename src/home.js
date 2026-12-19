@@ -4,54 +4,8 @@ const { getSetting } = require('./db');
 const { esc, money, photo } = require('./views');
 const scout = require('./scout');
 
-const BRING = [
-  ['Parts to scan', 'Brackets, housings, trim and castings captured as an accurate 3D mesh, ready for CAD, a machine shop or your own printer.'],
-  ['Discontinued parts', 'Clips, bezels, covers and trim the manufacturer stopped making. We scan what is left and rebuild it.'],
-  ['Broken household parts', 'Appliance knobs, dryer and dishwasher clips, shelf brackets and battery covers.'],
-  ['Shop and machine parts', 'Guards, jigs, fixtures, spacers and brackets for equipment and tools.'],
-  ['Your own file or idea', 'An STL, STEP or 3MF, or just a sketch with measurements. Prototypes and short runs.'],
-  ['Drawer organizers', 'Gridfinity baseplates and bins cut to fit your toolbox or kitchen drawer.'],
-];
-
-const STEPS = [
-  ['Send it or drop it off', 'Bring the part to the shop in Toledo or ship it in. Broken pieces are fine. Photos and measurements work for simple parts.'],
-  ['We scan and model it', 'A structured-light scanner captures the exact shape. We clean and align the scan, and rebuild worn or broken areas in CAD.'],
-  ['You get a file, a part, or both', 'Take the cleaned scan file for your own CAD work, or have us print the finished part and ship it back.'],
-];
-
-const SCAN_USES = [
-  ['Reverse engineering', 'Capture a part nobody has drawings for, then model it, modify it or have it machined.'],
-  ['Custom fitment', 'Scan the space a part has to fit, then design mounts, pods and brackets that fit the first time.'],
-  ['Hard-to-measure shapes', 'Curves, compound angles and organic surfaces that calipers can\'t capture.'],
-  ['Archiving parts', 'Keep a digital copy of rare or one-off parts before they wear out or break.'],
-];
-
-const ETSY_SHOP = 'https://www.etsy.com/shop/BlackSwampFabLab';
-const GIFTS = [
-  ['xmas_ornament', '4628732063', 'Christmas name ornament', 'Bauble, tree, star or stocking'],
-  ['plate', '4627061139', 'License plate ornament', 'Any plate text, ornament or keychain'],
-  ['gi_ornament', '4628720663', 'Martial arts gi ornament', 'Name plus their belt color'],
-  ['badge_buddy', '4628643194', 'Badge buddy', 'For nurses, teachers and staff'],
-  ['bag_charm', '4628640866', 'Sports bag charm', 'Name and jersey number'],
-  ['pet_tag', '4629230923', 'Pet ID tag', 'Name and phone, bone, round or heart'],
-  ['name_keychain', '4629232789', 'Name keychain', 'Any name, script or serif'],
-  ['desk_plate', '4629233991', 'Desk name plate', 'Name and title, with stand'],
-  ['cake_topper', '4629238409', 'Custom cake topper', "New Year's, birthdays, weddings"],
-  ['couples_keychain', '4629239621', 'Couples keychains', 'Split heart, a name on each half'],
-  ['favor_heart', '4629240763', 'Heart keychain', 'Both names and your date'],
-  ['door_sign', '4629419950', 'Kids door sign', 'Name plus an icon, 8" or 11"'],
-  ['plant_markers', '4629411519', 'Plant markers', 'Herbs, veggies, flowers, sets of 5 or 10'],
-  ['bookmark', '4629310927', 'Bookmark', 'Name, a short line and an icon'],
-  ['neon_keychain', '4629466840', '80s neon keychain', 'Any name or gamer tag, 3 colors'],
-  ['gamer_hook', '4629481098', 'Gamer headset hook', 'Under-desk headset or controller hook'],
-  ['phone_stand', '4630162520', 'Phone stand', 'Name on the front, slots together'],
-  ['cable_labels', '4630164308', 'Cable labels', 'Snap-on cord tags, your words'],
-  ['wine_charms', '4630155895', 'Wine charms', 'A name on every glass'],
-  ['teacher_apple', '4630167352', 'Teacher apple', 'Ornament, magnet or keychain'],
-  ['litho', '4630235555', 'Photo lithophane light', 'Your photo glows in a USB light box'],
-  ['light_box', '4630233679', 'LED name light', 'Glowing name, icon and font choice'],
-  ['qr_sign', '4630231199', 'QR code sign', 'Reviews, Wi-Fi, Venmo, menus'],
-];
+const gifts = require('./gifts');
+const ETSY_SHOP = gifts.ETSY_SHOP;
 const BIN_PHOTOS = [['gf-bin-1x1', '1×1'], ['gf-bin-1x2', '1×2'], ['gf-bin-2x2', '2×2'], ['gf-bin-1x3', '1×3'], ['gf-bin-2x3', '2×3']];
 
 const pic = (name, alt, sizes = '(max-width:800px) 100vw, 50vw', eager = false) =>
@@ -67,8 +21,13 @@ function home(products) {
   const base = (process.env.BASE_URL || '').replace(/\/$/, '');
   const binFrom = Math.min(...String(getSetting('bin_prices') || '').split('\n').map(l => parseFloat(l.split('|')[1])).filter(n => n > 0));
   const drawerRate = parseFloat(getSetting('drawer_rate_full')) || 0;
+  const sd = scout.data(), built = sd.tiers.find(t => t.key === 'built');
+  const avail = sd.tiers.filter(t => t.url && t.price != null).map(t => t.price);
+  const meshFrom = avail.length ? '$' + Math.min(...avail) : 'Shop now';
+  const store = (products || []).filter(p => p.images && p.images[0]).slice(0, 8);
+  const TICK = ['New: Black Swamp Scout mesh radio', 'Printed in Toledo, Ohio', 'Gifts ship in 1 to 3 business days', 'Custom sizes and colors on request', 'Free quotes on parts and scanning'];
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(name)}: 3D scanning and printing in Toledo, Ohio</title>
+<title>${esc(name)}: mesh radios, personalized gifts, Gridfinity and 3D printing</title>
 <meta name="description" content="${esc(getSetting('intro'))}">
 <meta name="google-site-verification" content="hpLJDhOUlrcbwiLzObMP2ofXn50IpXzbI9oG2h7oQ_k">${base ? `<link rel="canonical" href="${base}/">` : ''}
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'LocalBusiness', name: name, url: base + '/', image: base + '/static/brand/og.png',
@@ -240,75 +199,113 @@ footer img{height:44px;width:auto;margin-bottom:12px}
 footer nav{flex-wrap:wrap;gap:18px}
 footer nav a{font-weight:500;color:var(--paper)}
 .legal{margin-top:28px;font-size:13px;opacity:.75}
+
+/* ---- shop-first additions ---- */
+.cats{display:none}
+@media (max-width:720px){.cats{display:flex;gap:8px;overflow-x:auto;padding:0 20px 12px;scrollbar-width:none}.cats::-webkit-scrollbar{display:none}
+.cats a{flex:none;text-decoration:none;font-weight:700;font-size:15px;padding:8px 14px;border-radius:999px;background:var(--marsh-deep);color:var(--paper)}}
+.hero{background:var(--marsh-deep);padding:clamp(28px,4vw,56px) 0 0}
+.hgrid{display:grid;grid-template-columns:1.05fr 1fr;gap:clamp(24px,4vw,56px);align-items:end}
+.htext{padding-bottom:clamp(28px,4vw,56px)}
+@media (max-width:900px){.hgrid{grid-template-columns:1fr}}
+.pill{display:inline-block;background:var(--amber);color:var(--marsh-deep);font-weight:800;font-size:14px;padding:6px 12px;border-radius:999px}
+.hero .print{margin:16px 0 10px}
+.hero .print h1{font-size:clamp(56px,7.4vw,116px)}
+.hero .sub{font-size:clamp(18px,1.6vw,22px);color:#DCE6DF;max-width:34ch}
+.htiers{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 26px;padding:0;list-style:none}
+.htiers li{border:2px solid #3A5446;border-radius:12px;padding:10px 14px;display:grid;gap:0;flex:0 1 150px;min-width:0}
+@media (max-width:520px){.htiers{flex-wrap:nowrap;gap:8px}.htiers li{flex:1;padding:8px 10px}.htiers b{font-size:23px}.htiers span{font-size:12px}}
+.htiers b{font-size:28px;font-weight:900;font-stretch:80%;line-height:1.05;color:var(--paper)}
+.htiers span{font-size:14px;color:#9FB2A6}
+.htiers li:first-child{border-color:var(--amber)}.htiers li:first-child b{color:var(--amber)}
+.hshot{position:relative;align-self:end}
+.hshot img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:22px 22px 0 0}
+@media (max-width:900px){.hshot img{aspect-ratio:4/3}}
+.sticker{position:absolute;left:-14px;top:22px;transform:rotate(-8deg);background:var(--amber);color:var(--marsh-deep);border-radius:50%;width:clamp(104px,11vw,140px);aspect-ratio:1;
+  display:grid;place-content:center;text-align:center;font-weight:900;font-stretch:80%;line-height:.95;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.sticker b{font-size:clamp(34px,3.6vw,46px)}.sticker small{font-size:14px;font-weight:700}
+@media (max-width:900px){.sticker{left:10px}}
+.ticker{background:var(--amber);color:var(--marsh-deep);overflow:hidden;white-space:nowrap;font-weight:800;font-size:17px;border-block:2px solid var(--marsh-deep)}
+.ticker div{display:inline-flex;gap:44px;padding:12px 22px}
+.ticker span::before{content:"";display:inline-block;width:9px;height:9px;background:var(--marsh-deep);transform:rotate(45deg);margin-right:14px;vertical-align:2px}
+@media (prefers-reduced-motion:no-preference){.ticker div{animation:tick 38s linear infinite}@keyframes tick{to{transform:translateX(-50%)}}}
+.depts{padding:clamp(40px,6vw,72px) 0}
+.dgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+@media (max-width:980px){.dgrid{grid-template-columns:repeat(2,1fr)}}
+.dept{position:relative;display:block;border-radius:18px;overflow:hidden;aspect-ratio:3/4;text-decoration:none;color:var(--paper);background:var(--marsh)}
+.dept img{width:100%;height:100%;object-fit:cover;transition:transform .4s}
+.dept:hover img{transform:scale(1.06)}
+.dept div{position:absolute;inset:auto 0 0 0;padding:60px 18px 18px;background:linear-gradient(to top,rgba(14,24,18,.92) 30%,rgba(14,24,18,0))}
+.dept h3{font-size:clamp(24px,2.4vw,32px);font-stretch:78%;text-transform:uppercase}
+.dept p{font-size:15px;color:#DCE6DF;margin-top:4px}
+.dept em{display:inline-block;margin-top:10px;font-style:normal;font-weight:800;background:var(--amber);color:var(--marsh-deep);padding:7px 14px;border-radius:999px;font-size:15px}
+.shelf-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px 32px}
+.shelf-head h2{font-size:clamp(40px,5.6vw,76px)}
+.shelf-head .lead{margin-top:10px}
+.ggrid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:34px}
+@media(max-width:800px){.ggrid{grid-template-columns:repeat(2,1fr);gap:12px}}
+.gcard{display:grid;gap:3px;text-decoration:none;color:var(--ink);align-content:start}
+.gcard img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;transition:transform .2s}
+.gcard:hover img{transform:translateY(-4px)}
+.gcard b{font-size:18px;margin-top:8px;line-height:1.2}.gcard span{color:var(--mute);font-size:14px;line-height:1.35}
+.gcard em{font-style:normal;font-weight:800;color:#C85E1C;font-size:14px;margin-top:4px}
+.gifts{padding:clamp(56px,7vw,96px) 0}
+.store{background:var(--moss)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,45%),1fr));gap:18px;margin-top:34px}
+.pcard{display:grid;gap:4px;text-decoration:none;color:var(--ink);background:var(--paper);border-radius:14px;padding:12px 12px 16px}
+.pcard .im{aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--rule)}
+.pcard .im img{width:100%;height:100%;object-fit:cover;transition:transform .3s}.pcard:hover .im img{transform:scale(1.05)}
+.pcard b{margin-top:8px;font-size:17px;line-height:1.25}.pcard span{font-weight:900;font-size:22px;font-stretch:85%;color:var(--marsh)}
+
+@media (max-width:520px){.dgrid{gap:10px}.dept{aspect-ratio:4/5}.dept div{padding:40px 12px 12px}.dept h3{font-size:20px;overflow-wrap:anywhere}.dept p{font-size:13px}.dept em{font-size:13px;padding:6px 11px}}
 </style></head><body>
 <a class="skip" href="#main">Skip to content</a>
 ${ann ? `<div class="announce">${esc(ann)}</div>` : ''}
 <header id="top"><div class="wrap nav">
   <a class="logo" href="/" aria-label="${esc(name)}, home"><img src="/static/brand/bsfl-logo-horizontal-reverse.svg" alt="${esc(name)}" width="154" height="36"></a>
-  <nav aria-label="Main"><a class="opt" href="#scanning">3D scanning</a><a class="opt" href="/gridfinity">Gridfinity</a><a class="opt" href="#gifts">Gifts</a><a href="/shop"><b>Shop</b></a>
-    <a href="/cart">Cart<span id="cart-count">0</span></a><a class="btn hot" href="/request">Get a quote</a></nav>
-</div></header>
+  <nav aria-label="Main"><a class="opt" href="/shop?c=mesh">Mesh radios</a><a class="opt" href="/gifts">Gifts</a><a class="opt" href="/gridfinity">Gridfinity</a><a class="opt" href="#scanning">3D scanning</a>
+    <a href="/cart">Cart<span id="cart-count">0</span></a><a class="btn hot" href="#shop">Shop</a></nav>
+</div>
+<nav class="cats" aria-label="Departments"><a href="/shop?c=mesh">Mesh radios</a><a href="/gifts">Gifts</a><a href="/gridfinity">Gridfinity</a><a href="#scanning">3D scanning</a><a href="/request">Get a quote</a></nav></header>
 
 <main id="main">
 <section class="hero">
-  <div class="wrap">
-    <p class="ask">Broken, discontinued, or never made in the first place?</p>
-    <div class="print"><h1><span>We'll</span><span class="hot">print it.</span></h1><div class="nozzle"><i></i></div></div>
-    <div class="hero-foot">
-      <p>3D scanning, reverse engineering and printing in Toledo, Ohio. We scan the part you have, fix what's broken in CAD, and print you a new one.</p>
-      <div class="acts"><a class="btn hot" href="/request?type=scan">Get a scanning quote</a><a class="btn" href="/shop">Shop</a><a class="btn" href="/request">Quote a print</a></div>
+  <div class="wrap hgrid">
+    <div class="htext">
+      <span class="pill">New: mesh radio</span>
+      <div class="print"><h1><span>Black Swamp</span><span class="hot">Scout</span></h1><div class="nozzle"><i></i></div></div>
+      <p class="sub">A sealed Meshtastic handheld. Text your crew from the woods, the lake or the job site with no cell service.</p>
+      <ul class="htiers">${sd.tiers.map(t => `<li><b>${t.price != null ? '$' + t.price : ''}</b><span>${esc(t.name)}${t.url ? '' : ' (soon)'}</span></li>`).join('')}</ul>
+      <div class="acts">${built && built.url ? `<a class="btn hot" href="${esc(built.url)}" target="_blank" rel="noopener">Buy the Scout</a>` : ''}<a class="btn" href="#scout">See photos and options</a></div>
     </div>
+    <div class="hshot">${pic('scout-front', 'The Black Swamp Scout handheld with its screen on', '(max-width:900px) 100vw, 48vw', true)}
+      ${built && built.price != null ? `<div class="sticker" aria-hidden="true"><b>$${built.price}</b><small>ready<br>to use</small></div>` : ''}</div>
   </div>
-  <div class="bed"></div>
 </section>
+<div class="ticker" aria-hidden="true"><div>${[0, 1].map(() => TICK.map(t => `<span>${t}</span>`).join('')).join('')}</div></div>
 
-<section class="s scan" id="scanning"><div class="wrap scan-grid">
-  <div class="scan-text">
-    <p class="kicker">3D scanning service</p>
-    <h2>Scan it.<br>Model it.<br>Make it.</h2>
-    <p class="lead">Our structured-light scanner captures parts down to fine detail, including curves and compound angles that calipers can't measure. Every scan is cleaned up and aligned before it leaves the shop.</p>
-    <dl class="deliver">
-      <div><dt>Scan file</dt><dd>Cleaned, aligned STL mesh, ready for CAD or printing</dd></div>
-      <div><dt>CAD model</dt><dd>Rebuilt as editable geometry, with worn or broken areas restored</dd></div>
-      <div><dt>Finished part</dt><dd>Printed in PETG, ASA, nylon or TPU and checked for fit</dd></div>
-    </dl>
-    <div class="acts"><a class="btn dark" href="/request?type=scan">Book a scan</a><a class="btn line" href="/request?type=design">Reverse engineering quote</a></div>
-  </div>
-  <div class="scan-media">
-    <figure class="vid"><video src="/static/img/scan-turntable.mp4" poster="/static/img/scan-turntable.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A part rotating as a fresh 3D scan on screen"></video><figcaption>A steering column shroud, straight off the scanner</figcaption></figure>
-    <figure>${pic('scan-mesh-detail', 'Close-up of a scanned part mesh showing clips and ribs', '(max-width:800px) 50vw, 25vw')}<figcaption>Clips, ribs and mounting tabs captured</figcaption></figure>
-  </div>
-</div>
-<div class="wrap uses">${SCAN_USES.map(([t, d]) => `<div><h3>${t}</h3><p>${d}</p></div>`).join('')}</div>
-</section>
+<section class="depts" id="shop" aria-label="Shop by department"><div class="wrap dgrid">
+  <a class="dept" href="/shop?c=mesh">${pic('scout-back', 'Back of the Scout with the cattail logo', '(max-width:980px) 50vw, 25vw')}<div><h3>Mesh radios</h3><p>Scout handheld, case kits and files</p><em>From ${meshFrom}</em></div></a>
+  <a class="dept" href="/gifts">${pic('gift-plate', 'Custom license plate ornament', '(max-width:980px) 50vw, 25vw')}<div><h3>Personalized gifts</h3><p>Ornaments, keychains, signs, toppers</p><em>From ${gifts.FROM}</em></div></a>
+  <a class="dept" href="/gridfinity">${pic('gf-drawer', 'A drawer of Gridfinity bins', '(max-width:980px) 50vw, 25vw')}<div><h3>Gridfinity</h3><p>Bins and drawers cut to fit</p><em>${Number.isFinite(binFrom) ? 'From ' + money(Math.round(binFrom * 100)) : 'Shop bins'}</em></div></a>
+  <a class="dept" href="/request?type=scan">${pic('installed', 'A printed gauge pod installed in a truck', '(max-width:980px) 50vw, 25vw')}<div><h3>Parts and scanning</h3><p>Broken or discontinued? We make it.</p><em>Free quote</em></div></a>
+</div></section>
+
+<section class="gifts" id="gifts"><div class="wrap">
+  <div class="shelf-head"><div><h2>Gifts with a name</h2><p class="lead">Two-color prints with the name built into the piece. Personalize on Etsy and it ships from Toledo in 1 to 3 business days.</p></div>
+    <a class="btn hot" href="/gifts">See all gifts</a></div>
+  <div class="ggrid">${gifts.GIFTS.slice(0, 8).map(gifts.card).join('')}</div>
+</div></section>
+
+${store.length ? `<section class="s store" id="store"><div class="wrap">
+  <div class="shelf-head"><div><h2>In the shop</h2><p class="lead">Order here, printed in Toledo and shipped to you.</p></div><a class="btn line" href="/shop">Browse the shop</a></div>
+  <div class="pgrid">${store.map(p => `<a class="pcard" href="/p/${esc(p.slug)}"><div class="im">${p.images[0] ? `<img src="${esc(p.images[0])}" alt="" loading="lazy">` : ''}</div><b>${esc(p.title)}</b><span>${p.physical_enabled && p.pricing_mode === 'sqft' ? money(p.sqft_price) + '/sq ft' : money(p.physical_enabled ? p.physical_price : p.digital_price)}</span></a>`).join('')}</div>
+</div></section>` : ''}
 
 ${scout.block(photo)}
 
-<section class="s work" id="work"><div class="wrap">
-  <h2>From scan to part</h2>
-  <p class="lead">Real jobs from the shop. Each part was scanned, modeled to fit the original mounting points, printed, and test-fitted before it shipped.</p>
-  <div class="steps-photo">
-    <figure>${pic('scan-mesh', 'Scanned trim panel in CAD software', '(max-width:800px) 100vw, 33vw')}<figcaption><b>01</b> Scan of an interior trim panel</figcaption></figure>
-    <figure>${pic('print-bed', 'The finished print on the printer bed', '(max-width:800px) 100vw, 33vw')}<figcaption><b>02</b> A column shroud with gauge pods, printed</figcaption></figure>
-    <figure>${pic('fit-check', 'The printed part test-fitted against the original', '(max-width:800px) 100vw, 33vw')}<figcaption><b>03</b> Test-fit against the original</figcaption></figure>
-  </div>
-  <div class="work-pair">
-    <figure>${pic('installed', 'The printed gauge pod installed with a gauge fitted')}<figcaption>The gauge pod shroud, installed and in use</figcaption></figure>
-    <figure>${pic('pods', 'A pair of printed trim panels with speaker pods built in')}<figcaption>Trim panels with speaker pods, designed from scans of the originals</figcaption></figure>
-  </div>
-</div></section>
 
-<section class="s" id="bring"><div class="wrap">
-  <h2>What people bring us</h2>
-  <p class="lead">If you can bring it in, we can scan it. If it broke, we can usually make a new one.</p>
-  <div class="bring">${BRING.map(([t, d], i) => `<div><b>${String(i + 1).padStart(2, '0')}</b><h3>${t}</h3><p>${d}</p></div>`).join('')}</div>
-</div></section>
 
-<section class="s how" id="how"><div class="wrap">
-  <h2>How it works</h2>
-  <ol class="steps">${STEPS.map(([t, d]) => `<li><h3>${t}</h3><p>${d}</p></li>`).join('')}</ol>
-  <p class="note">Quotes are free and usually back within two business days. Nothing is charged until you approve.</p>
-</div></section>
 
 <section class="s parts" id="gridfinity"><div class="wrap gf-grid">
   <div>
@@ -327,12 +324,38 @@ ${scout.block(photo)}
 <div class="wrap bins">${BIN_PHOTOS.map(([n, l]) => `<a href="/gridfinity#bins"><figure>${pic(n, `${l} Gridfinity bin with a red rim`, '(max-width:800px) 50vw, 20vw')}<figcaption>${l}</figcaption></figure></a>`).join('')}</div>
 </section>
 
-<section class="s gifts" id="gifts"><div class="wrap">
-  <p class="kicker">Personalized gifts</p>
-  <h2>Gifts with a name</h2>
-  <p class="lead">Two-color prints with the name built right into the piece. Pick a design on Etsy, type the name, and it ships from our Toledo shop in 1 to 3 business days.</p>
-  <div class="gift-grid">${GIFTS.map(([k, id, t, d]) => `<a href="https://www.etsy.com/listing/${id}" target="_blank" rel="noopener"><figure>${pic('gift-' + k, t, '(max-width:800px) 50vw, 20vw')}<figcaption><b>${t}</b><span>${d}</span></figcaption></figure></a>`).join('')}</div>
-  <div class="acts"><a class="btn hot" href="${ETSY_SHOP}" target="_blank" rel="noopener">Shop gifts on Etsy</a><a class="btn line" href="/request?type=custom_print">Need something custom?</a></div>
+
+<section class="s scan" id="scanning"><div class="wrap scan-grid">
+  <div class="scan-text">
+    <p class="kicker">3D scanning service</p>
+    <h2>Scan it.<br>Model it.<br>Make it.</h2>
+    <p class="lead">Our structured-light scanner captures parts down to fine detail, including curves and compound angles that calipers can't measure. Every scan is cleaned up and aligned before it leaves the shop.</p>
+    <dl class="deliver">
+      <div><dt>Scan file</dt><dd>Cleaned, aligned STL mesh, ready for CAD or printing</dd></div>
+      <div><dt>CAD model</dt><dd>Rebuilt as editable geometry, with worn or broken areas restored</dd></div>
+      <div><dt>Finished part</dt><dd>Printed in PETG, ASA, nylon or TPU and checked for fit</dd></div>
+    </dl>
+    <div class="acts"><a class="btn dark" href="/request?type=scan">Book a scan</a><a class="btn line" href="/request?type=design">Reverse engineering quote</a></div>
+  </div>
+  <div class="scan-media">
+    <figure class="vid"><video src="/static/img/scan-turntable.mp4" poster="/static/img/scan-turntable.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A part rotating as a fresh 3D scan on screen"></video><figcaption>A steering column shroud, straight off the scanner</figcaption></figure>
+    <figure>${pic('scan-mesh-detail', 'Close-up of a scanned part mesh showing clips and ribs', '(max-width:800px) 50vw, 25vw')}<figcaption>Clips, ribs and mounting tabs captured</figcaption></figure>
+  </div>
+</div>
+</section>
+
+<section class="s work" id="work"><div class="wrap">
+  <h2>From scan to part</h2>
+  <p class="lead">Real jobs from the shop. Each part was scanned, modeled to fit the original mounting points, printed, and test-fitted before it shipped.</p>
+  <div class="steps-photo">
+    <figure>${pic('scan-mesh', 'Scanned trim panel in CAD software', '(max-width:800px) 100vw, 33vw')}<figcaption><b>01</b> Scan of an interior trim panel</figcaption></figure>
+    <figure>${pic('print-bed', 'The finished print on the printer bed', '(max-width:800px) 100vw, 33vw')}<figcaption><b>02</b> A column shroud with gauge pods, printed</figcaption></figure>
+    <figure>${pic('fit-check', 'The printed part test-fitted against the original', '(max-width:800px) 100vw, 33vw')}<figcaption><b>03</b> Test-fit against the original</figcaption></figure>
+  </div>
+  <div class="work-pair">
+    <figure>${pic('installed', 'The printed gauge pod installed with a gauge fitted')}<figcaption>The gauge pod shroud, installed and in use</figcaption></figure>
+    <figure>${pic('pods', 'A pair of printed trim panels with speaker pods built in')}<figcaption>Trim panels with speaker pods, designed from scans of the originals</figcaption></figure>
+  </div>
 </div></section>
 
 <section class="s quote" id="quote"><div class="wrap qgrid">
@@ -357,7 +380,7 @@ ${scout.block(photo)}
     <div><img src="/static/brand/bsfl-logo-horizontal-reverse.svg" alt="${esc(name)}" width="188" height="44">
       <p>3D scanning, reverse engineering and printing in Toledo, Ohio.</p>
       ${phone ? `<p><a href="tel:${esc(tel)}">${esc(phone)}</a></p>` : ''}${mail ? `<p><a href="mailto:${esc(mail)}">${esc(mail)}</a></p>` : ''}</div>
-    <nav aria-label="Footer"><a href="/shop">Shop</a><a href="/shop?c=mesh">Mesh radios</a><a href="/request?type=scan">3D scanning</a><a href="/request?type=design">Reverse engineering</a><a href="/request?type=custom_print">3D printing</a><a href="/gridfinity">Gridfinity</a><a href="${ETSY_SHOP}">Gifts on Etsy</a><a href="/request">Get a quote</a></nav>
+    <nav aria-label="Footer"><a href="/shop">Shop</a><a href="/shop?c=mesh">Mesh radios</a><a href="/request?type=scan">3D scanning</a><a href="/request?type=design">Reverse engineering</a><a href="/request?type=custom_print">3D printing</a><a href="/gridfinity">Gridfinity</a><a href="/gifts">Gifts</a><a href="/request">Get a quote</a></nav>
   </div>
   <p class="legal">© ${new Date().getFullYear()} ${esc(name)}. Brand and model names describe fitment only. Replacement parts are aftermarket and not made by the original manufacturer.</p>
 </div></footer>
